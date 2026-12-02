@@ -491,7 +491,7 @@ entry's name.
 | `draw.mjs` | the canvas drawing, StoryDeck's look in the film's theme: the paint lists through `paint.mjs`, the rest by hand |
 | `paint.mjs` | the one canvas painter: a piece's paint list traced, filled and stroked as the list says; a hand-drawn `stroke` filled as footprint-story's ring of the part drawn by now |
 | `motion-read.mjs` | the `motion` entries checked, every refusal naming the entry and the fix; what a block can do (`MOTION_DOS`) |
-| `motion.mjs` | each entry made a footprint-story intent on the frame, planned (`planIntents`), timed on the clock and sampled at t (with its place for the paint order); its record, findings and run |
+| `motion.mjs` | each entry made a footprint-story intent on the frame, planned (`planIntents`), timed on the clock and sampled at t (with its place for the paint order); its record, findings and run — the list plan, the timing rules, the record and the run through `../../kit-motion/core.mjs`, the path a kit that draws its own pieces shares (`planMoves`) |
 | `motion-cover.mjs` | which names a moved block covers, and when (footprint-story's rule at each sample): not drawn, not listed to read, said (`reel:covers`) |
 | `motion-side.mjs` | roll, slide and tumble: each a footprint-story intent side on along its way in the world's px, its checks of levels and edges (footprint-story's `sideFoot` lays its samples back on the floor) |
 | `turn.mjs` | a body turned where it is, as the grid sees it: a turn as a matrix in tiles, a turned block's faces (its paint list) and a ball's outline and marks, a turning block's reach |
