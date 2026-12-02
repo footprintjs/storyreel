@@ -490,7 +490,14 @@ export const REVIEW_CHECKS = Object.freeze({
   // moment the world is on screen (fix/told.mjs), named by its entry with the kit's own fix: a `warn` asks for a fix
   // (`world`), an `info` is advice (`world-note`). WHY: a map's warning that lives only on the film is one nobody reads.
   world: {label: 'What a world says of itself', why: 'a world\'s kit says something of the world it built', when: s => (s.facts.worldNotes ?? 0) > 0, find: worldNotes},
+  // What the film says of its emphasis (attention.mjs · notes, film.emphasisNotes): two focuses at once, two pulses on
+  // one phrase, a keyword with no room beside its subject — each at its moment, naming the entry and the fix. A `warn`
+  // asks for a fix (`emphasis`). WHY: one thing speaks at a time; a recipe that asks for two is a fault the author fixes.
+  emphasis: {label: 'One thing speaks', why: 'the recipe\'s focus or emphasis asks for two things at once, or a word has no room', when: s => (s.facts.emphasisNotes ?? 0) > 0,
+    find: ({film, window}) => emphasisIn(film, window).map(n => ({kind: n.level === 'warn' ? 'emphasis' : 'emphasis-note', t: Math.max(window.from, n.t), what: n.message, where: n.path, fix: n.fix}))},
 });
+/** The film's emphasis notes whose moment lies in the window (a note at the window's end belongs to the next part). */
+const emphasisIn = (film, window) => (film.emphasisNotes ?? []).filter(n => n.t >= window.from - 1e-9 && n.t < window.to - 1e-9);
 
 /**
  * A critic's level (footprint-story/human · FINDING_LEVELS) as the kind of finding the reel gives it: `motion` asks for a
@@ -520,7 +527,7 @@ function frozenWords(film, f) {
 const LABEL = {'under-captions': 'under the captions', 'words-overlap': 'words over words', 'cut-off': 'cut off at the edge', still: 'nothing changes', hook: 'no hook', 'text-density': 'too much to read', silences: 'no breath', stale: 'nothing new', loop: 'the loop jumps', 'frozen-voice': 'a freeze over the voice',
   slideshow: 'held still', geometry: 'the drawing breaks', pure: 'drawn differently twice', contrast: 'too faint to read', differs: 'does not say how it differs', claims: 'no source', 'example-lingers': 'example data over real numbers',
   'words-over-drawing': 'words over a drawing', 'drawing-off-frame': 'a drawing off the frame', motion: 'a move that reads wrong', 'motion-note': 'a note on a move', 'motion-accepted': 'a move accepted as written',
-  director: 'left out by the director', 'director-note': 'held back by the director', world: 'its world warns', 'world-note': 'its world notes'};
+  director: 'left out by the director', 'director-note': 'held back by the director', world: 'its world warns', 'world-note': 'its world notes', emphasis: 'one thing speaks', 'emphasis-note': 'emphasis advice'};
 /** How many faint words the contrast verdict keeps as evidence, each with its ratio (low counts them all). */
 export const FAINT_KEPT = 50;
 
@@ -557,7 +564,7 @@ function findingLine(f) {
 }
 
 /** The findings that are advice, not errors (a held title can be right): listed after the rest in a summary. */
-const ADVICE = new Set(['still', 'stale', 'slideshow', 'hook', 'motion-note', 'motion-accepted', 'director-note', 'world-note']);
+const ADVICE = new Set(['still', 'stale', 'slideshow', 'hook', 'motion-note', 'motion-accepted', 'director-note', 'world-note', 'emphasis-note']);
 /** How many findings a summary lists in full (the rest are counted). */
 export const SUMMARY_TOP = 5;
 /**
@@ -610,7 +617,7 @@ const SAYS = Object.freeze({find: {promise: 'find returned a promise', list: 'fi
 function spans(film, hits, every, lasting) {
   // a move's finding is held too: it is the record's (a critic measured the whole move), not a word seen for a while
   // and so is a key the director left out and a world's note: a moment the record names, not a word seen for a while
-  const held = new Set(['still', 'hook', 'silences', 'stale', 'loop', 'example-lingers', 'motion', 'motion-note', 'motion-accepted', 'director', 'director-note', 'world', 'world-note', ...hits.filter(h => h.held).map(h => h.kind)]);
+  const held = new Set(['still', 'hook', 'silences', 'stale', 'loop', 'example-lingers', 'motion', 'motion-note', 'motion-accepted', 'director', 'director-note', 'world', 'world-note', 'emphasis', 'emphasis-note', ...hits.filter(h => h.held).map(h => h.kind)]);
   const groups = new Map();
   for (const h of hits) { const k = `${h.kind}\u0000${h.what}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(h); }
   const sceneAt = t => { let id = null; film.timings.scenes.forEach((s, i) => { if (film.clock.offsets[i] <= t + 1e-6) id = s.id; }); return id; };
@@ -723,7 +730,8 @@ export async function reviewPart(film, {part = null, from = 0, to = film.total, 
       parts: times.filter(drawsParts).length, claims: Boolean(film.claims), ...(drawings ? {drawings} : {}),
       ...(freezesIn(film, window).length ? {freezes: freezesIn(film, window).length} : {}), ...(film.differs?.length ? {differs: differsReached(film, own).length} : {}), ...(review.lingers.length ? {lingers: review.lingers.length} : {}),
       ...(film.motionRuns?.length ? {motions: film.motionRuns.length} : {}), ...(film.cameraRuns?.length ? {flights: film.cameraRuns.length} : {}),
-      ...(dropsIn(film, window).length ? {dropped: dropsIn(film, window).length} : {}), ...(notesIn(film, window).length ? {worldNotes: notesIn(film, window).length} : {})};
+      ...(dropsIn(film, window).length ? {dropped: dropsIn(film, window).length} : {}), ...(notesIn(film, window).length ? {worldNotes: notesIn(film, window).length} : {}),
+      ...(emphasisIn(film, window).length ? {emphasisNotes: emphasisIn(film, window).length} : {})};
     s.ran = []; s.hits = []; s.failed = []; s.verdicts = [];
   };
   // The picks go on the review too, so a check can leave a finding to another that runs. A when() that throws is a

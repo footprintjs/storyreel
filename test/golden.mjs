@@ -34,6 +34,8 @@ export const FILMS = {
   'iso-looks': {tail: 1.5, kits: [isometricKit]},
   // A kit that draws its own pieces moves them by intent (kit-motion · planMoves): a card drops, slides with a wind-up and a follow-through, and bumps into a wall.
   'kit-moves': {tail: 1.5, kits: [cardsKit]},
+  // One thing speaks: a focus dims the rest to a stated share on its phrase and lets go (until), a pulse, a keyword grown from its subject, a ground shadow.
+  emphasis: {tail: 1.5, kits: [cardsKit]},
 };
 
 /** An example compiled as pinned; `recipe` replaces its recipe (e.g. one with an extra note); `record` as compileFilm's. */

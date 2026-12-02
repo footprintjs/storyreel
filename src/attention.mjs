@@ -42,16 +42,17 @@ import {planFlights, viewAt as flightViewAt, movingOf, flightSeconds, WIDE_VIEW,
 import {flightRunOf} from './flight/run.mjs';
 import {inOut as ease} from './ease.mjs';
 import {rgba, isHex} from './colour.mjs';
+import {FOCUS_SHARE, SHARE_RANGE, KEYWORD, pulseAt, drawPulse, keywordPlace, drawKeyword} from './speaks.mjs';
 
 const W = 1600, H = 900;
-const FOCUS_KEYS = ['strategy', 'feel', 'keys', 'safe'], KEY_KEYS = ['at', 'on', 'size'];
+const FOCUS_KEYS = ['strategy', 'feel', 'keys', 'safe', 'share'], KEY_KEYS = ['at', 'on', 'size', 'until', 'pulse'];
 /** What a key of a focus that moves the camera may say besides: how its shot is reached (`do`, `seconds`) and the critics it accepts. */
 const FLIGHT_WORDS = ['do', 'seconds', 'accept'];
 /** How a key's shot is reached: footprint-story plans a fly; a cut is the key's own. */
 export const FLIGHT_DOS = Object.freeze(['fly', 'cut']);
 /** The critics a key may accept: footprint-story's camera critics and the reel's own. */
 export const FLIGHT_CRITICS = Object.freeze([...CAMERA_CRITICS, ...REEL_FLIGHT_CRITICS]);
-const EMPHASIS_KEYS = ['strategy', 'feel', 'words'], WORD_KEYS = ['at', 'text', 'until'];
+const EMPHASIS_KEYS = ['strategy', 'feel', 'words'], WORD_KEYS = ['at', 'text', 'until', 'from'];
 const clamp01 = v => Math.max(0, Math.min(1, v));
 
 /** A hex colour at an alpha, for a veil (colour.mjs · rgba); anything else, the paper theme's bg. */
@@ -100,8 +101,9 @@ export const FOCUS = Object.freeze({
   camera: Object.freeze({name: 'camera', moves: true, show(ctx, v, paint) {
     ctx.save(); ctx.translate(v.sx, v.sy); ctx.scale(v.z, v.z); ctx.translate(-v.cx, -v.cy); paint(ctx); ctx.restore();
   }}),
-  spotlight: Object.freeze({name: 'spotlight', show(ctx, v, paint) { paint(ctx); veil(ctx, v, 'rgba(18, 16, 26, .58)'); }}),
-  dim: Object.freeze({name: 'dim', show(ctx, v, paint, theme) { paint(ctx); veil(ctx, v, withAlphaOf(theme?.palette?.bg, .62)); }}),
+  // a veil leaves the rest `share` of its contrast (speaks.mjs · FOCUS_SHARE: each veil's strength since it was made, unless the focus states its own)
+  spotlight: Object.freeze({name: 'spotlight', show(ctx, v, paint) { paint(ctx); veil(ctx, v, rgba('#12101a', 1 - (v.share ?? FOCUS_SHARE.spotlight))); }}),
+  dim: Object.freeze({name: 'dim', show(ctx, v, paint, theme) { paint(ctx); veil(ctx, v, withAlphaOf(theme?.palette?.bg, 1 - (v.share ?? FOCUS_SHARE.dim))); }}),
   circle: Object.freeze({name: 'circle', show(ctx, v, paint, theme) { paint(ctx); markerLoop(ctx, v, theme); }}),
   none: Object.freeze({name: 'none', show(ctx, v, paint) { paint(ctx); }}),
 });
@@ -177,6 +179,13 @@ export const EMPHASIS = Object.freeze({
     const spot = on ? [Math.max(16, Math.min(W - w - 16, on[0])), Math.max(12, Math.min(H - 64, on[1] - 52))] : home;
     chip(ctx, word.text, a, theme, {x: home[0] + (spot[0] - home[0]) * f, y: home[1] + (spot[1] - home[1]) * f, k: .7 + .3 * clamp01(pop(t, word.t, 'snappy'))});
   }}),
+  // A key word as big type that grows out of its subject (speaks.mjs · KEYWORD): from the thing's middle to its place
+  // beside it (decided when the film is read, kept beside the thing as it moves), sized as a share of the frame.
+  keyword: Object.freeze({name: 'keyword', draw(ctx, t, word, theme) {
+    if (!word.subjectAt) return;
+    const subject = word.subjectAt(t), [dx0, dy0, dx1, dy1] = word.offset, cx = (subject[0] + subject[2]) / 2, cy = (subject[1] + subject[3]) / 2;
+    drawKeyword(ctx, t, word, {box: [cx + dx0, cy + dy0, cx + dx1, cy + dy1], size: word.size}, subject, theme);
+  }}),
   corner: Object.freeze({name: 'corner', draw(ctx, t, word, theme) { chip(ctx, word.text, clamp01((t - word.t) / .25) * (1 - clamp01((t - (word.next - .25)) / .25)), theme); }}),
   none: Object.freeze({name: 'none', draw() {}}),
 });
@@ -193,6 +202,8 @@ function pick(kind, name, builtIn, mine, needs) {
 }
 /** The box round several boxes. */
 const around = boxes => [Math.min(...boxes.map(b => b[0])), Math.min(...boxes.map(b => b[1])), Math.max(...boxes.map(b => b[2])), Math.max(...boxes.map(b => b[3]))];
+/** The phrase an anchor lands on, as one key (its scene and phrase), or null for a form that names none. */
+const phraseOf = a => (Array.isArray(a) && typeof a[0] === 'string' && typeof a[1] === 'string' ? `${a[0]}\u0000${a[1]}` : a && typeof a === 'object' && typeof a.scene === 'string' && typeof a.phrase === 'string' ? `${a.scene}\u0000${a.phrase}` : null);
 const inOrder = (list, kind) => list.forEach((k, i) => { if (i && k.t < list[i - 1].t) throw new Error(`${kind}[${i}] comes before the one above it; list them in the order they are spoken`); });
 
 /**
@@ -231,6 +242,12 @@ function readFocus(spec, {clock, named, strategies, pushes, theme}) {
   const safe = spec.safe ?? [0, 0, W, H];
   if (!(Array.isArray(safe) && safe.length === 4 && safe.every(Number.isFinite) && safe[0] >= 0 && safe[1] >= 0 && safe[2] <= W && safe[3] <= H && safe[2] - safe[0] >= 200 && safe[3] - safe[1] >= 200))
     throw new Error('focus.safe is [x0, y0, x1, y1] on the 1600×900 frame, at least 200 × 200: where a framed thing may sit (e.g. [0, 0, 1600, 700] above burned-in captions)');
+  // how much of its contrast the rest keeps under a veil (speaks.mjs · FOCUS_SHARE): only a veil has a share to state
+  const share = spec.share ?? null;
+  if (share !== null) {
+    if (!parts.some(p => p.name === 'dim' || p.name === 'spotlight')) throw new Error(`focus.share is how much of its contrast the rest keeps under a veil, and the focus "${strategy.name}" lays none: show it with "dim" or "spotlight" (a list composes them: ["camera", "dim"]), or leave share out`);
+    if (!(typeof share === 'number' && share >= SHARE_RANGE.least && share <= SHARE_RANGE.most)) throw new Error(`focus.share is the share of its contrast the rest of the picture keeps, from ${SHARE_RANGE.least} to ${SHARE_RANGE.most} (left out: ${FOCUS_SHARE.dim} under "dim", ${FOCUS_SHARE.spotlight} under "spotlight") — not ${JSON.stringify(share)}`);
+  }
   if (strategy.moves && pushes.length) throw new Error(`focus "${strategy.name}" moves the camera, and the director's notes push it too: a film has one camera — leave the push notes out, or show the focus with "spotlight" or "dim"`);
   if (!Array.isArray(spec.keys) || !spec.keys.length) throw new Error('focus.keys is a list of {at: beat, on: a named thing or "wide", size?}');
   const keys = spec.keys.map((k, i) => {
@@ -245,15 +262,47 @@ function readFocus(spec, {clock, named, strategies, pushes, theme}) {
     if (Array.isArray(k.on) && names.includes('wide')) throw new Error(`focus.keys[${i}].on lists "wide", which is the whole frame, not a thing: write "on": "wide" alone, or list the things to frame`);
     const on = names.length === 1 ? names[0] : [...names];   // a list of one is its one name
     const t = clock.at(k.at);
-    if (on === 'wide') { if (k.size !== undefined) throw new Error(`focus.keys[${i}]: "wide" is the whole frame; leave the size out`); return {t, on: 'wide', ...WIDE_VIEW, box: [...WIDE_VIEW.box], flight, things: []}; }
+    // `until`: the focus lets go on a phrase, easing back to the whole picture (one thing speaks while it is said);
+    // `pulse`: a short glow round the thing as its key lands (speaks.mjs · PULSE)
+    const until = k.until === undefined ? null : clock.at(k.until);
+    if (until !== null && strategy.moves) throw new Error(`focus.keys[${i}].until: the focus "${strategy.name}" moves the camera, and lets go by flying back to the whole frame — add a key {"at": <where it lets go>, "on": "wide"} in place of until`);
+    if (until !== null && on === 'wide') throw new Error(`focus.keys[${i}]: "wide" holds nothing in focus, so it has no until to let go at: leave until out`);
+    if (until !== null && !(until > t + 1e-9)) throw new Error(`focus.keys[${i}].until is where the focus lets go, after its at (${t.toFixed(2)} s) — not ${until.toFixed(2)} s: anchor it on a later phrase`);
+    if (k.pulse !== undefined && typeof k.pulse !== 'boolean') throw new Error(`focus.keys[${i}].pulse is true (a short glow round the thing as the key lands) or false — not ${JSON.stringify(k.pulse)}`);
+    if (k.pulse && on === 'wide') throw new Error(`focus.keys[${i}]: "wide" names no thing to glow round: leave pulse out, or name the thing`);
+    const asked = {until, pulse: k.pulse === true, path: `focus.keys[${i}]`, phrase: phraseOf(k.at)};
+    if (on === 'wide') { if (k.size !== undefined) throw new Error(`focus.keys[${i}]: "wide" is the whole frame; leave the size out`); return {t, on: 'wide', ...WIDE_VIEW, box: [...WIDE_VIEW.box], flight, things: [], ...asked}; }
     const size = k.size ?? 'medium';
     if (!Object.hasOwn(FRAMINGS, size)) throw new Error(`focus.keys[${i}].size is ${Object.keys(FRAMINGS).join(', ')} (how much of the frame "${names.join('" + "')}" fills), not ${JSON.stringify(size)}`);
     let boxes; try { boxes = names.map(n => named(n, t)); } catch (e) { throw new Error(`focus.keys[${i}]: ${e.message}`, {cause: e}); }
-    return {t, on, size, ...framedView(boxes, size, safe), flight, things: names.map((name, n) => ({name, box: [...boxes[n]]}))};
+    return {t, on, size, ...framedView(boxes, size, safe), flight, things: names.map((name, n) => ({name, box: [...boxes[n]]})), ...asked};
   });
   inOrder(keys, 'focus.keys');
-  const key = t => keys.findLast(k => t >= k.t);
-  const held = (v, t) => { const k = key(t); return {...v, on: k?.on ?? null, thing: k ? k.box : null, since: k ? t - k.t : null}; };
+  // The keys as the focus plays them: each `until` a let-go to the whole picture, unless the next key takes over first —
+  // and a next key that comes while one is still held is two things in focus at once: said (notes), never drawn.
+  const notes = [], played = [];
+  keys.forEach((k, i) => {
+    played.push(k);
+    if (k.until === null) return;
+    const next = keys[i + 1], said = k2 => `"${[k2.on].flat().join('" + "')}"`;
+    if (next && next.t < k.until - 1e-9) notes.push({level: 'warn', path: k.path, t: next.t, message: `${k.path} holds ${said(k)} in focus until ${k.until.toFixed(2)} s, and ${next.path} puts ${next.on === 'wide' ? 'the whole picture' : said(next)} in focus at ${next.t.toFixed(2)} s: two focuses at once, where one thing speaks at a time`, fix: `let ${k.path} go by then (its until on the phrase ${next.path} lands on, or earlier), or leave its until out and let ${next.path} take over`});
+    else if (!next || next.t > k.until + 1e-9) played.push({t: k.until, on: 'wide', ...WIDE_VIEW, box: [...WIDE_VIEW.box], flight: null, things: [], until: null, pulse: false, path: k.path});
+  });
+  // one pulse a phrase: a second glow on the same phrase is two things speaking at once
+  const pulsed = keys.filter(k => k.pulse);
+  pulsed.forEach((k, j) => {
+    const first = pulsed.slice(0, j).find(o => o.phrase !== null && o.phrase === k.phrase);
+    if (first) notes.push({level: 'warn', path: k.path, t: k.t, message: `${k.path} pulses on the phrase ${JSON.stringify(k.phrase.split('\u0000')[1])}, which ${first.path} already pulses on: one glow a phrase, so one thing speaks`, fix: `take pulse off one of them, or move ${k.path} to a phrase of its own`});
+  });
+  const key = t => played.findLast(k => t >= k.t);
+  const held = (v, t) => { const k = key(t); return {...v, on: k?.on ?? null, thing: k ? k.box : null, since: k ? t - k.t : null, ...(share !== null ? {share} : {})}; };
+  // the pulses, drawn on the picture (under a camera's move, round the thing where it is drawn now; under a veil, inside the margin it spares)
+  const glow = theme?.palette?.accent ?? '#2d5c9a';
+  const boxNow = (thing, t) => { try { return named(thing.name, t); } catch { return thing.box; } };
+  const withPulses = (t, paint) => (!pulsed.length ? paint : c => {
+    paint(c);
+    for (const k of pulsed) { const a = pulseAt(t - k.t); if (a > .001) for (const thing of k.things) drawPulse(c, boxNow(thing, t), a, glow); }
+  });
   let viewAt, moving = [], flights = null, run = null;
   if (strategy.moves) {
     // Each key a shot; the flight between two shots is footprint-story's (flight/steps.mjs), the same steps the check runs.
@@ -266,22 +315,31 @@ function readFocus(spec, {clock, named, strategies, pushes, theme}) {
     // While it moves the camera: from each key until its flight arrives (the camera's moves take turns with it: camerawork.mjs).
     moving = movingOf(flights.flights).map(m => ({...m, on: [keys[m.key].on].flat().join('" + "')}));
   } else {
-    const along = pick => [[0, pick({cx: W / 2, cy: H / 2, z: 1, sx: W / 2, sy: H / 2, box: [0, 0, W, H], w: 0})], ...keys.map(k => [k.t, pick(k)])];
+    const along = pick => [[0, pick({cx: W / 2, cy: H / 2, z: 1, sx: W / 2, sy: H / 2, box: [0, 0, W, H], w: 0})], ...played.map(k => [k.t, pick(k)])];
     const tracks = {cx: along(k => k.cx), cy: along(k => k.cy), z: along(k => k.z), sx: along(k => k.sx), sy: along(k => k.sy), w: along(k => k.w), box: [0, 1, 2, 3].map(i => along(k => k.box[i]))};
+    // A named thing that moves while it is in focus (a kit's piece on its motion) is followed: the veil spares it where it
+    // is drawn now, by how far its box has gone since its key (0 for a thing that stands still: such a film draws as before)
+    const followed = t => {
+      const k = key(t); if (!k?.things?.length) return [0, 0, 0, 0];
+      let live; try { live = around(k.things.map(th => named(th.name, t))); } catch { return [0, 0, 0, 0]; }
+      return live.map((v, i) => v - k.box[i]);
+    };
     /** Where the focus is at t, on its springs (it moves no camera, so only its veil, its loop and a label read it). */
     viewAt = t => {
+      const moved = followed(t);
       const z = Math.max(1, track(t, tracks.z, feel)), sx = track(t, tracks.sx, feel), sy = track(t, tracks.sy, feel);
       return held({cx: Math.min(W - (W - sx) / z, Math.max(sx / z, track(t, tracks.cx, feel))), cy: Math.min(H - (H - sy) / z, Math.max(sy / z, track(t, tracks.cy, feel))), z, sx, sy,
-        box: tracks.box.map(b => track(t, b, feel)), w: clamp01(track(t, tracks.w, feel))}, t);
+        box: tracks.box.map((b, i) => track(t, b, feel) + moved[i]), w: clamp01(track(t, tracks.w, feel))}, t);
     };
   }
   const flightOf = i => flights?.[`flight-${i}`] ?? null;
-  return {strategy: strategy.name, moves: Boolean(strategy.moves), moving, viewAt, show: (ctx, t, paint) => strategy.show(ctx, viewAt(t), paint, theme), ...(run ? {run} : {}),
-    record: {strategy: strategy.name, ...(spec.safe ? {safe} : {}), keys: keys.map((k, i) => ({t: +k.t.toFixed(3), on: k.on, ...(k.size ? {size: k.size} : {}), ...(flightOf(i) ? {flight: flightSummary(flightOf(i), k.flight)} : {})}))},
+  const asked = k => ({...(k.until !== null ? {until: +k.until.toFixed(3)} : {}), ...(k.pulse ? {pulse: true} : {})});
+  return {strategy: strategy.name, moves: Boolean(strategy.moves), moving, viewAt, show: (ctx, t, paint) => strategy.show(ctx, viewAt(t), withPulses(t, paint), theme), ...(run ? {run} : {}), notes,
+    record: {strategy: strategy.name, ...(spec.safe ? {safe} : {}), ...(share !== null ? {share} : {}), keys: keys.map((k, i) => ({t: +k.t.toFixed(3), on: k.on, ...(k.size ? {size: k.size} : {}), ...asked(k), ...(flightOf(i) ? {flight: flightSummary(flightOf(i), k.flight)} : {})}))},
     // Each key as it frames the picture (where the camera points, how close, the box it holds, and how its flight goes):
     // what a cached piece's key holds.
-    frames: {strategy: strategy.name, ...(feel ? {feel} : {}), safe, ...(parts.some(p => p.code) ? {code: parts.map(p => p.code ?? p.name)} : {}),
-      keys: keys.map((k, i) => ({t: k.t, on: k.on, size: k.size ?? null, cx: k.cx, cy: k.cy, z: k.z, sx: k.sx, sy: k.sy, box: [...k.box], w: k.w,
+    frames: {strategy: strategy.name, ...(feel ? {feel} : {}), safe, ...(share !== null ? {share} : {}), ...(parts.some(p => p.code) ? {code: parts.map(p => p.code ?? p.name)} : {}),
+      keys: keys.map((k, i) => ({t: k.t, on: k.on, size: k.size ?? null, cx: k.cx, cy: k.cy, z: k.z, sx: k.sx, sy: k.sy, box: [...k.box], w: k.w, ...(k.until !== null ? {until: k.until} : {}), ...(k.pulse ? {pulse: true} : {}),
         ...(flightOf(i) ? {flight: flightFrame(flights.flights[i])} : {})}))}};
 }
 
@@ -309,22 +367,42 @@ function readFlight(k, where) {
 }
 
 /** The emphasis as written, checked and placed on the clock: {strategy, draw(ctx, t), record}. */
-function readEmphasis(spec, {clock, strategies, theme, focus = null}) {
+function readEmphasis(spec, {clock, strategies, theme, focus = null, named = null}) {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) throw new Error('emphasis must be {strategy, words: [{at, text, until?}], feel?}');
   for (const key of Object.keys(spec)) if (!EMPHASIS_KEYS.includes(key)) throw new Error(`emphasis has unsupported key ${key} (emphasis takes ${EMPHASIS_KEYS.join(', ')})`);
-  const strategy = pick('emphasis', spec.strategy, EMPHASIS, strategies?.emphasis, 'draw'), feel = readFeel(spec.feel ?? 'playful');
+  const strategy = pick('emphasis', spec.strategy, EMPHASIS, strategies?.emphasis, 'draw'), feel = readFeel(spec.feel ?? 'playful'), notes = [];
   if (!Array.isArray(spec.words) || !spec.words.length) throw new Error('emphasis.words is a list of {at: beat, text, until?}');
   const words = spec.words.map((w, i) => {
     if (!w || typeof w !== 'object' || Array.isArray(w)) throw new Error(`emphasis.words[${i}] must be {at, text, until?}`);
     for (const key of Object.keys(w)) if (!WORD_KEYS.includes(key)) throw new Error(`emphasis.words[${i}] has unsupported key ${key} (words are {at, text, until?})`);
     if (typeof w.text !== 'string' || !w.text.trim()) throw new Error(`emphasis.words[${i}].text is the words to show`);
-    return {t: clock.at(w.at), text: w.text, until: w.until === undefined ? Infinity : clock.at(w.until), feel};
+    const word = {t: clock.at(w.at), text: w.text, until: w.until === undefined ? Infinity : clock.at(w.until), feel};
+    // a keyword grows from the thing it names (`from`, a thing a kit names in regionsAt); no other strategy reads one
+    if (strategy.name === 'keyword' && w.from === undefined) throw new Error(`emphasis.words[${i}]: a keyword grows out of its subject — name it (from: a thing the picture names, as a focus key's on)`);
+    if (w.from !== undefined && strategy.name !== 'keyword') throw new Error(`emphasis.words[${i}].from is the thing a keyword grows out of, and the emphasis "${strategy.name}" places its words itself: show them with "keyword", or leave from out`);
+    if (w.from !== undefined) Object.assign(word, keywordOf(w.from, word, i, {named, focus, notes}));
+    return word;
   });
   inOrder(words, 'emphasis.words');
   words.forEach((w, i) => { w.next = Math.min(w.until, words[i + 1]?.t ?? Infinity); });
-  return {strategy: strategy.name, draw(ctx, t) { const w = words.findLast(x => t >= x.t); if (w && t < w.next) strategy.draw(ctx, t, w, theme, focus?.viewAt(t) ?? null); },
-    record: {strategy: strategy.name, words: words.map(w => ({t: +w.t.toFixed(3), text: w.text}))},
-    frames: {strategy: strategy.name, feel, ...(strategy.code ? {code: strategy.code} : {}), words: words.map(w => ({t: w.t, text: w.text, next: w.next}))}};
+  return {strategy: strategy.name, notes, draw(ctx, t) { const w = words.findLast(x => t >= x.t); if (w && t < w.next) strategy.draw(ctx, t, w, theme, focus?.viewAt(t) ?? null); },
+    record: {strategy: strategy.name, words: words.map(w => ({t: +w.t.toFixed(3), text: w.text, ...(w.from ? {from: w.from, size: w.size, side: w.side} : {})}))},
+    frames: {strategy: strategy.name, feel, ...(strategy.code ? {code: strategy.code} : {}), words: words.map(w => ({t: w.t, text: w.text, next: w.next, ...(w.from ? {from: w.from, offset: [...w.offset], size: w.size} : {})}))}};
+}
+
+/**
+ * A keyword's place (speaks.mjs · keywordPlace): beside its subject as the picture draws it when the word lands (through
+ * a moving focus's camera), kept as an offset from the subject's middle so the word travels with it and never jumps
+ * side. No room within KEYWORD.reach clear of the caption band is said (a note naming the word and the fix), not hidden.
+ */
+function keywordOf(from, word, i, {named, focus, notes}) {
+  if (typeof from !== 'string' || !from) throw new Error(`emphasis.words[${i}].from names a thing in the picture (a kit names things in regionsAt) — not ${JSON.stringify(from)}`);
+  const onFrameAt = t => { const box = named(from, t), v = focus?.moves ? focus.viewAt(t) : null; return onFrame(box, v); };
+  let subject; try { subject = onFrameAt(word.t); } catch (e) { throw new Error(`emphasis.words[${i}].from: ${e.message}`, {cause: e}); }
+  const place = keywordPlace(word.text, subject), cx = (subject[0] + subject[2]) / 2, cy = (subject[1] + subject[3]) / 2;
+  if (!place.fits) notes.push({level: 'warn', path: `emphasis.words[${i}]`, t: word.t, message: `emphasis.words[${i}] (${JSON.stringify(word.text)}) has no room within ${KEYWORD.reach} px of "${from}" clear of the caption band and the frame's edges at ${place.size} px`, fix: `a shorter word, or land it when "${from}" stands clear of the edges and above the caption band (y ${KEYWORD.safe[3]})`});
+  return {from, size: place.size, side: place.side, offset: [place.box[0] - cx, place.box[1] - cy, place.box[2] - cx, place.box[3] - cy],
+    subjectAt: t => { try { return onFrameAt(t); } catch { return subject; } }};
 }
 
 /**
@@ -334,8 +412,11 @@ function readEmphasis(spec, {clock, strategies, theme, focus = null}) {
 export function readAttention(recipe, {clock, named, strategies = null, pushes = [], theme = null}) {
   if (strategies !== null && (typeof strategies !== 'object' || Array.isArray(strategies))) throw new Error('strategies is {focus?: {name: strategy}, emphasis?: {name: strategy}}');
   const focus = recipe.focus === undefined ? null : readFocus(recipe.focus, {clock, named, strategies, pushes, theme});
-  const emphasis = recipe.emphasis === undefined ? null : readEmphasis(recipe.emphasis, {clock, strategies, theme, focus});
+  const emphasis = recipe.emphasis === undefined ? null : readEmphasis(recipe.emphasis, {clock, strategies, theme, focus, named});
   if (!focus && !emphasis) return null;
-  return {focus, emphasis, record: {...(focus ? {focus: focus.record} : {}), ...(emphasis ? {emphasis: emphasis.record} : {})},
+  // what the film says of its emphasis (two focuses at once, two pulses on a phrase, a keyword with no room): the
+  // review's `emphasis` check says each, naming the entry and the fix
+  const notes = [...(focus?.notes ?? []), ...(emphasis?.notes ?? [])].sort((a, b) => a.t - b.t);
+  return {focus, emphasis, notes, record: {...(focus ? {focus: focus.record} : {}), ...(emphasis ? {emphasis: emphasis.record} : {})},
     frames: {focus: focus?.frames ?? null, emphasis: emphasis?.frames ?? null}};
 }

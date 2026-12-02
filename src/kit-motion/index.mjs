@@ -167,3 +167,4 @@ export function planMoves(list, options = {}) {
 export const momentsOf = (plan) => checkMoments(plan.seconds, plan.start);
 
 export {MOVE_DOS, MOVE_KEYS, MOVE_CRITICS, PIECE_KEYS, PIECE_SHAPES};
+export {shadowOf, drawShadow, SHADOW} from './shadow.mjs';
