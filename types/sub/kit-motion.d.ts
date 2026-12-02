@@ -70,3 +70,9 @@ export const MOVE_KEYS: readonly string[];
 export const MOVE_CRITICS: readonly string[];
 export const PIECE_KEYS: readonly string[];
 export const PIECE_SHAPES: readonly ('ball' | 'disc' | 'ring' | 'box')[];
+/** A ground shadow's numbers: its darkness on the floor, width, spread at height, flatness, the height (in radii) at which it is half as near, its soft edge. */
+export const SHADOW: Readonly<{alpha: number; wide: number; spread: number; flat: number; fade: number; soft: number}>;
+/** A soft ground shadow under a piece, from its pose: centred under it on the floor, darkest and tightest when it rests, lighter and narrower as it rises. */
+export function shadowOf(pose: KitPose, options: {floor: number; radius: number}): {readonly x: number; readonly y: number; readonly rx: number; readonly ry: number; readonly alpha: number; readonly height: number};
+/** The shadow drawn: a flat ellipse in `colour` (#rrggbb), fading out at its edge. */
+export function drawShadow(ctx: any, shadow: ReturnType<typeof shadowOf>, colour?: string): void;

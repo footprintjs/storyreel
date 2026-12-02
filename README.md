@@ -1701,6 +1701,37 @@ strategy says HOW, so the same film can be shown another way by changing one wor
   words and the picture meet.
 - **Emphasis strategies** (`EMPHASIS`): `pop` lands the words big on their beat and settles them into a label in
   the top corner until the next words; `corner` is the label only; `none`.
+- **One thing speaks** (0.52.0): a focus key can say how long it holds, how much the rest steps back, and mark the
+  moment its thing is named; a key word can grow out of its subject. Each is intent the film resolves the same way on
+  every host, and the check says when the recipe asks for two things at once.
+
+```json
+"focus": {"strategy": "dim", "share": 0.3, "keys": [
+  {"at": ["speaks", "Watch the card"], "on": "card", "pulse": true, "until": ["speaks", "Now the wall"]},
+  {"at": ["speaks", "Now the wall"], "on": ["wall", "sign"], "pulse": true, "until": ["speaks", "Then the whole desk"]}]},
+"emphasis": {"strategy": "keyword", "words": [{"at": ["speaks", "and lands"], "text": "LANDS", "from": "card", "until": ["speaks", "Now the wall"]}]}
+```
+
+  - `share` (`dim`, `spotlight`): how much of its contrast the rest of the picture keeps, 0.15 to 0.85. Left out, each
+    veil's strength since it was made (0.38 under `dim`, 0.42 under `spotlight`), so a film that writes none draws as
+    before. WHY about two fifths: the rest stays readable as context while only the subject reads at full strength.
+  - `until` (a key of a focus that moves no camera): the focus lets go on that phrase and eases back to the whole
+    picture. A key still held when the next one lands is two focuses at once: the check says it (`one thing speaks`,
+    naming the key and the fix). A camera focus lets go with a `"wide"` key.
+  - The veil follows a named piece that moves (a kit's piece on its motion): it spares the piece where it is drawn now.
+  - `pulse: true`: a short glow round the thing as its key lands (up in 0.08 s, gone within about 0.7 s), inside the
+    margin a veil spares. One glow a phrase: a second key pulsing on the same phrase is a finding.
+  - `keyword` (an emphasis strategy): each word names its subject (`from`, a thing the picture names) and grows out of
+    it to big type beside it: 0.1 of the frame's height (90 px), 24 px off the subject and never more than 120 px, inside
+    the frame's margins and above the caption band (y 700). Its place is decided from its letters' count, never from a
+    host's font, so every host places it the same. No room on any side is a finding naming the word and the fix. It is a
+    word the review reads: text density, contrast and the caption band apply.
+  - **Dimmed words that must be read:** the contrast check measures the veiled pixels, so a word read only while it is
+    dimmed is said as too faint. `readableShare({ink, ground})` (`footprint-storyreel/attention`) is the least share
+    that keeps 4.5:1 (the paper theme's ink: 0.64); or name the word's thing in the key's `on`.
+  - **A ground shadow** is a kit's drawing: `shadowOf(pose, {floor, radius})` and `drawShadow(ctx, shadow, ink)`
+    (`footprint-storyreel/kit-motion`) put a soft shadow under a piece from its motion pose — darkest and tightest on the
+    floor, lighter and narrower as it rises. Worked example: `examples/emphasis` (`node examples/emphasis/make.mjs`).
 - **Your own strategy** has the same shape, by name: `compileFilm({…, strategies: {focus: {mine: {show(ctx, view,
   paint, theme)}}, emphasis: {mine: {draw(ctx, t, word, theme)}}}})`.
 - **Springs** (`footprint-storyreel/motion`): named feels — `snappy`, `default`, `heavy` (a veil's, the default),

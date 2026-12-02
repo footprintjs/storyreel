@@ -848,3 +848,10 @@ export const kitPose: KitPose | null = kitMoves.poseAt('card', 2);
 export const kitMoments: number[] = kitMoves.plans.length ? kitMomentsOf(kitMoves.plans[0]) : [];
 // @ts-expect-error a drawn piece's do is one of footprint-story's eight moves of a body
 planMoves([{piece: 'card', do: 'fly'}]);
+import {shadowOf} from '../types/sub/kit-motion.js';
+import {readableShare, keywordPlace} from '../types/sub/attention.js';
+export const shade: number = shadowOf({x: 1, y: 2}, {floor: 620, radius: 60}).alpha;
+export const needShare: number | null = readableShare({ink: '#23211c', ground: '#f3eee3'});
+export const keywordSide: 'above' | 'right' | 'below' | 'left' = keywordPlace('LANDS', [360, 500, 480, 572]).side;
+export const speaks: Recipe['focus'] = {strategy: 'dim', share: .3, keys: [{at: ['s', 'Watch'], on: 'card', until: ['s', 'Now'], pulse: true}]};
+export const keyword: Recipe['emphasis'] = {strategy: 'keyword', words: [{at: ['s', 'lands'], text: 'LANDS', from: 'card'}]};

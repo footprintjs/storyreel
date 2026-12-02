@@ -43,6 +43,7 @@ import {flightRunOf} from './flight/run.mjs';
 import {inOut as ease} from './ease.mjs';
 import {rgba, isHex} from './colour.mjs';
 import {FOCUS_SHARE, SHARE_RANGE, KEYWORD, pulseAt, drawPulse, keywordPlace, drawKeyword} from './speaks.mjs';
+export {FOCUS_SHARE, SHARE_RANGE, KEYWORD, PULSE, readableShare, keywordPlace} from './speaks.mjs';
 
 const W = 1600, H = 900;
 const FOCUS_KEYS = ['strategy', 'feel', 'keys', 'safe', 'share'], KEY_KEYS = ['at', 'on', 'size', 'until', 'pulse'];
