@@ -123,3 +123,16 @@ test('the sampling: 15 a second to the millisecond, each later than the last, th
   assert.deepEqual(planOf({choreography: [{given: {plan: {routes: [1], film: 'overview'}, framings: {home: 1}}}, {given: {plan: {routes: [2], film: 'drill-down'}, framings: {home: 2, close: 3}}}]}),
     {plan: {routes: [1, 2], film: 'overview'}, framings: {home: 1, close: 3}});
 });
+
+test('storyreel check on the example as a project: clean reads clean; a fault is advice naming the entry and the fix; a kit that marks nothing is not run', async t => {
+  const {readInputs, check} = await import('../src/tools.mjs'), {tempDir} = await import('./tmp.mjs');
+  const project = fileURLToPath(new URL('./fixtures/choreography/', import.meta.url));
+  const clean = await check(await readInputs({cwd: project, out: tempDir('choreo-clean', t)}));
+  assert.match(clean, /^clean — nothing to fix\nthe whole film: 0\.00–6\.44 s of 6\.44 s — read: .*, choreography\n/);
+  assert.doesNotMatch(clean, /kit draws|choreography:/);
+  const fault = await check(await readInputs({cwd: project, out: tempDir('choreo-fault', t), fault: 'plugs-black'}));
+  assert.match(fault, /^clean — nothing to fix · 2 pieces of advice\n/);
+  assert.match(fault, /\nnote 0:04\.6–0:04\.6 trip · what the kit draws warns: owner-alpha: part "plug-a" of "route" drawn at 0\.80 while its owner is at 0\.07 · at story · fix: draw the part inside its owner's mark so it fades as one group\n/);
+  const blank = await check(await readInputs({cwd: project, out: tempDir('choreo-blank', t), blank: 'true'}));
+  assert.match(blank, /\nnot run · The stage keeps its choreography: the kit marks nothing: draw each piece inside owned\(ctx, \{id, role\}, fn\) \(footprint-storyreel\/drawn\)\n/);
+});

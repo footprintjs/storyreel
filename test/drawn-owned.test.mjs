@@ -125,12 +125,9 @@ test('a render without a record pays nothing for it: the context is exactly as s
   const shippedPath = Object.fromEntries(Object.getOwnPropertyNames(pathProto).map(n => [n, Object.getOwnPropertyDescriptor(pathProto, n)]));
   const draw = c => { owned(c, {id: 'hero', role: 'hero'}, () => { c.fillStyle = '#c33'; c.beginPath(); c.arc(100, 100, 40, 0, 7); c.fill(); c.font = '30px sans-serif'; c.fillText('Hi', 80, 110); }); c.fillRect(200, 50, 30, 30); };
   const plain = createCanvas(300, 200);
-  // a tap that would count every call while nothing records: it is never asked
-  let asked = 0;
   const slot = registry();
   assert.equal(slot.tap, null, 'no record asked: the slot is empty');
   draw(plain.getContext('2d'));
-  assert.equal(asked, 0);
   for (const [n, d] of Object.entries(shipped)) assert.deepEqual(Object.getOwnPropertyDescriptor(proto, n), d, `${n} untouched outside a record`);
   for (const [n, d] of Object.entries(shippedPath)) assert.deepEqual(Object.getOwnPropertyDescriptor(pathProto, n), d, `Path2D.${n} untouched outside a record`);
   // the same paint recorded draws the same pixels: recording only listens
