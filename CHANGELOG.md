@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.53.0 — the drawn record: checks can see what a kit draws
+
+A kit names each piece it draws with one call, and `storyreel check` can then see what was really drawn — each piece's
+box, alpha, owner, role and a digest of its drawing, recorded call by call — and run footprint-story's choreography
+critics over it. Films whose kits do not ask for it check and draw exactly as before (their replies, records and golden
+pins are unchanged).
+
+- **`footprint-storyreel/drawn`** (new door): `owned(ctx, {id, owner?, role}, fn)` names everything `fn` draws on `ctx`
+  — one mark in the drawn record, in one of footprint-story's `DRAWN_ROLES`; `layer(ctx, w, h)` is an offscreen canvas
+  whose drawing keeps its names, real boxes and alpha when stamped (the stamp's alpha multiplied in); `drawnAt(film, t)`
+  gives one frame in exactly the shape `footprint-story/choreography` · `readDrawn` reads: `{t, view: {z, tx, ty}, marks:
+  [{id, owner, role, box, alpha, kind, sig, note?}]}`. A mark is refused before drawing when it cannot be read (a role off
+  the list, an id that is no name, an unknown field, a getter), naming the fix; `owned` is a scope — the transform,
+  alpha, clip and styles `fn` sets end with it, also when `fn` throws. Drawing left outside any mark on a world's sheet
+  is an unowned mark (seen by every check, named by none); a plain canvas stamped, `putImageData` and filters other
+  than one blur are `opaque` marks with a note. At most 4,096 marks a frame: past it `drawnAt` refuses, never cuts short.
+- **Proven on pixels first** (`test/drawn-proof.test.mjs`): the recorded box equals the painted extent within 1 px
+  (largest 0.91 px) for a path under scale, rotate and translate, a clipped path, stroked text (mitred, round,
+  magnified, turned), a shape with a blurred shadow and a stamped recording layer (moved, scaled, cropped, nested, six
+  zooms off the pixel grid); a pure move keeps `sig`, a change of colour, words or inner drawing changes it. The geometry
+  is Skia's own (`Path2D.stroke`, `op`, `computeTightBounds`); only a line's ink and a blurred shadow are measured, by
+  painting them alone on a scratch canvas — never the frame.
+- **The review's `choreography` check** (in `storyreel check` and `review`), asked only by a film whose story kit says
+  `marks: true`: it samples the part 15 times a second (the 0.15 s settle gap holds two samples), runs the ten critics
+  (`quiet-stage`, `labels-clear`, `rest-beside`, `route-shape`, `owner-alpha`, `stray-after-hide`, `home-frame`,
+  `hero-size`, `keyword-hold`, `rests`) and words each finding at the moment its own measure names, at its entry, with
+  its fix: `note 0:04.6–0:04.6 trip · what the kit draws warns: owner-alpha: part "plug-a" of "route" drawn at 0.80 while
+  its owner is at 0.07 · at story · fix: draw the part inside its owner's mark so it fades as one group`. **Drawn checks
+  warn** (the design's decision 7): its findings are advice (`choreography`, `choreography-note`), never an error; it is
+  an advisory verdict that answers `passed` or `not run` — `not run` in words when the kit marks nothing or the record
+  cannot be judged. A world's `choreography: {plan, framings}` hands the critics what the drawing cannot say (routes,
+  reactions, planned rests, key words, the home view); the film carries it as `film.choreography`.
+- **Worked example**: `examples/choreography` — a kit that marks a hero, two stops with badges, a route with plugs and
+  names, clean, with one deliberate fault per critic (`node examples/choreography/make.mjs plugs-black`).
+- **Recording costs a render nothing**: the canvas's prototype is wrapped only while a recorded frame paints (one watch,
+  `src/drawn/watch.mjs`, which the review's word reader now uses too) and put back; outside it, `owned` reads one empty
+  slot. Pinned: the same paint recorded and unrecorded gives byte-identical pixels, and every context and Path2D method
+  is as shipped outside a record.
+- **footprint-story `^0.42.0`** (was `^0.38.0`), for `footprint-story/choreography`. Two pins of footprint-story's own
+  words follow it: the critic list a `motion` entry's `accept` names (0.39–0.42 added `reach-range`, `joint-limit`,
+  `balance`, `foot-slide`, `cadence`) and the keys a move's run writes (`strategy-<i>`, `contacts-<i>`).
+
 ## 0.52.0 — motion by intent for any piece; one thing speaks
 
 A kit that draws its own pieces now moves them with the same planner as the isometric kit's blocks, and a film can

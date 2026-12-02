@@ -127,6 +127,40 @@ export const cardsKit = {name: 'cards', story: {context: true, compile(spec, {cl
   under the kit's scene (`story.motion[3]`), `accept` keeps one as meant, and `storyreel log --run 1 --why duration-0
   --motion story` answers. Refusals name the entry and the fix. Worked example: `examples/kit-moves/`.
 
+## What your kit draws, seen by the checks
+
+The review cannot see a kit's own drawing unless the kit names it. Wrap each piece in `owned` and say `marks: true`:
+`storyreel check` then runs footprint-story's choreography critics over what was really drawn (each box, alpha, owner,
+role and a digest of the drawing, recorded call by call) — one mover at a time, labels clear of devices and the hero, a
+part fading with its owner, a resting piece beside its stop, routes, the home frame, the hero's size, key words held,
+rests. Its findings are advice ("what the kit draws warns"), never an error.
+
+```js
+import {owned, layer} from 'footprint-storyreel/drawn';
+export const stopsKit = {name: 'stops', story: {context: true, marks: true, compile(spec, ctx0) {
+  return {hang: 1,
+    choreography: {plan: {routes: [{id: 'route', from: 'a.out', to: 'b.in', points: [[306, 470], [1204, 470]], width: 6}]}, framings: {home: {z: 1, tx: 0, ty: 0}}},
+    draw(ctx, t) {
+      owned(ctx, {id: 'ground', role: 'ground'}, () => { /* the background */ });
+      owned(ctx, {id: 'route', role: 'route'}, () => { /* the line */ });
+      owned(ctx, {id: 'plug-a', owner: 'route', role: 'part'}, () => { /* a plug: fade it with its route */ });
+      owned(ctx, {id: 'hero', role: 'hero'}, () => { /* the hero */ });
+    }};
+}}};
+```
+
+- Roles: `hero`, `piece`, `stop`, `badge`, `device`, `route`, `part`, `label`, `keyword`, `legend`, `ground`
+  (`DRAWN_ROLES`). A part names its `owner`, or is drawn inside its owner's `owned`. **Mark the background** (`ground`):
+  drawing left outside any mark on the world's sheet is an unowned mark every check sees but none can name.
+- `owned` is a scope: what `fn` sets (transform, alpha, clip, styles) ends with it, also when it throws.
+- An offscreen picture: make it with `layer(ctx, w, h)` and draw it within the frame; a plain canvas stamped is one
+  opaque mark (its content unseen), as are `putImageData` and filters other than one blur.
+- What the drawing cannot say goes in the world's `choreography`: `plan` (routes in world px with their ports and
+  width, `reactions` `[{of, mark, because}]`, `plannedRests`, `keywords` `[{id, text, rides}]`, `moments`, `film`) and
+  `framings` (`home`). `drawnAt(film, t)` shows one frame of the record. Worked example, one deliberate fault per critic:
+  `examples/choreography/` (`node examples/choreography/make.mjs plugs-black`). The folder's README:
+  `node_modules/footprint-storyreel/src/drawn/README.md`.
+
 ## The laws a kit keeps
 
 - **A pure function of time.** `draw(ctx, t)` draws any moment in any order the same way: no state carried from

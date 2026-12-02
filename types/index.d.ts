@@ -529,6 +529,8 @@ export interface Film {
   motionRuns?: readonly {readonly name: string; readonly kit: string; readonly findings: readonly {readonly path: string; readonly from: number; readonly to: number; readonly critic: string; readonly level: string; readonly what: string; readonly fix: string}[];
     run(options?: {sink?: unknown; recorders?: readonly unknown[]}): Promise<{snapshot: unknown; differs: string | null}>}[];
   /** The focus's flights between its shots, run again as a footprintjs run for its record (flight/run.mjs): present only when the focus moves the camera. `storyreel check` runs it; the review's `motion` check reads the findings (paths 'focus.keys[1]'). */
+  /** Each world's `choreography` ({plan, framings}), named by recipe path: present only when a world gives one; the review's choreography check hands it to footprint-story's critics. */
+  choreography?: readonly {readonly name: string; readonly kit: string; readonly given: {plan?: Record<string, unknown>; framings?: Record<string, unknown>}}[];
   /** What the film says of its emphasis (attention.mjs): two focuses at once, two pulses on one phrase, a keyword with no room — present only when it says something; the review's `emphasis` check says each. */
   emphasisNotes?: readonly {readonly level: 'warn'; readonly path: string; readonly t: number; readonly message: string; readonly fix: string}[];
   cameraRuns?: readonly {readonly name: 'focus'; readonly kit: string; readonly findings: readonly {readonly path: string; readonly from: number; readonly to: number; readonly critic: string; readonly level: string; readonly what: string; readonly fix: string}[];
@@ -620,6 +622,12 @@ export interface StoryWorld {
   motionRun?(options?: {sink?: unknown; recorders?: readonly unknown[]}): Promise<{snapshot: unknown; differs: string | null}>;
   /** What the critics found in the world's moves, each naming its entry (relative to the world) and the fix. */
   motionFindings?: readonly {readonly path: string; readonly from: number; readonly to: number; readonly critic: string; readonly level: string; readonly what: string; readonly fix: string}[];
+  /**
+   * What its drawing cannot say, for the review's choreography check (a kit that says `marks: true`): footprint-story's
+   * plan (reactions, movers, groups, plannedRests, routes in world px, keywords, moments, film, safe) and named framings
+   * ({home: {z, tx, ty}}). The film carries it as film.choreography; two worlds' plans are joined.
+   */
+  choreography?: {plan?: Record<string, unknown>; framings?: Record<string, {z: number; tx: number; ty: number}>};
 }
 
 /**
@@ -675,6 +683,8 @@ export interface Kit {
     motion?: string[];
     /** Today's contract: compile(spec, clock, motion). `context: true` is the other contract (ContextKit). */
     context?: false;
+    /** It marks what it draws (each piece inside footprint-storyreel/drawn · owned): the review's choreography check reads its marks. Left out or false, the check is not asked. */
+    marks?: boolean;
     /** What it takes from the director (footprint-storyreel/director): the spec keys for framing and mood keys, for every world or per spec (null: none). */
     direction?: import('./sub/director.js').KitDirection | ((spec: any) => import('./sub/director.js').KitDirection | null);
     compile(spec: any, clock: Clock, motion: {cameraSpeed: number}): StoryWorld;
@@ -699,6 +709,8 @@ export interface ContextKit extends Omit<Kit, 'story'> {
   story: {
     motion?: string[];
     context: true;
+    /** It marks what it draws (each piece inside footprint-storyreel/drawn · owned): the review's choreography check reads its marks. Left out or false, the check is not asked. */
+    marks?: boolean;
     /** What it takes from the director (footprint-storyreel/director): the spec keys for framing and mood keys, for every world or per spec (null: none). */
     direction?: import('./sub/director.js').KitDirection | ((spec: any) => import('./sub/director.js').KitDirection | null);
     compile(spec: any, context: KitContext): StoryWorld;

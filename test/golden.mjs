@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {compileFilm, evenTimings, paceTimings, cartoonKit, frameHashes} from '../src/index.mjs';
 import {isometricKit} from '../src/kits/isometric/index.mjs';
 import {cardsKit} from '../examples/kit-moves/kit.mjs';
+import {stopsKit} from '../examples/choreography/kit.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 /**
@@ -36,6 +37,8 @@ export const FILMS = {
   'kit-moves': {tail: 1.5, kits: [cardsKit]},
   // One thing speaks: a focus dims the rest to a stated share on its phrase and lets go (until), a pulse, a keyword grown from its subject, a ground shadow.
   emphasis: {tail: 1.5, kits: [cardsKit]},
+  // A kit that marks every piece it draws (footprint-storyreel/drawn · owned): a hero travels a route from one stop to the next, then the stop answers.
+  choreography: {tail: 1.2, kits: [stopsKit]},
 };
 
 /** An example compiled as pinned; `recipe` replaces its recipe (e.g. one with an extra note); `record` as compileFilm's. */
