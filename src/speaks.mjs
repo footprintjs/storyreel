@@ -52,7 +52,7 @@ export function readableShare({ink, ground, veil = ground, need = 4.5}) {
  * the voice names the thing and leaves the picture alone after; its ring sits 10 px out, inside the 18 px a veil spares
  * round the thing (attention.mjs · veil), so a dimmed picture never covers it.
  */
-export const PULSE = Object.freeze({attack: .08, decay: .16, margin: 10, width: 10, rings: 4, most: .9});
+export const PULSE = Object.freeze({attack: .08, decay: .14, margin: 10, width: 10, rings: 4, most: .9});
 
 /** The pulse's strength at its age (0 before, a quick rise, an exponential fade; 0 once under a thousandth). */
 export const pulseAt = age => envelope(age, {attack: PULSE.attack, decay: PULSE.decay});
