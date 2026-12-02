@@ -50,6 +50,10 @@ golden pins are unchanged).
 - **Dimmed words that must be read:** the contrast check already measures the veiled pixels, so a word read only while
   dimmed is said as too faint (pinned). `readableShare({ink, ground})` (`footprint-storyreel/attention`) gives the least
   share that keeps 4.5:1 (0.64 on the paper theme). Worked example of all of it: `examples/emphasis`, pinned.
+- **The start-here skill names both** (`plugin/skills/storyreel/SKILL.md`: a row each for `planMoves` and one thing
+  speaks, pointing at the kits and camera pages that teach them). It grows from 5434 to 5692 bytes, past the agent-cost
+  check's 10 % over its baseline, so that one row of `test/agent-cost.baseline.json` is raised to 5692 B, deliberately;
+  the other rows are left as they were.
 
 ## 0.51.0 — the check says what the film knows: the director's drops, a world's notes; a hang from a block
 
