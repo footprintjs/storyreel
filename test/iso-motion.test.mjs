@@ -247,7 +247,7 @@ test('a check runs the moves through footprint-story\'s chart, keeps its record,
   // why the box's model: written by choose
   assert.match(await ask(out, 'model-0', 'story'), /^model-0 = \{"model":"ballistic","family":"fall","by":"usual","rule":"the intent names none: its family's usual","own":false\}\nchoose \(choose#1\)/);
   // a key no step writes names those that are
-  assert.match(await ask(out, 'nothing', 'story'), /the moves' steps write intents, wraps, frame, choices, chose, choseWhy, plans, moves, durations, tracks, checks, findings, and for motion\[i\] alone model-<i>, duration-<i>, findings-<i>/);
+  assert.match(await ask(out, 'nothing', 'story'), /the moves' steps write intents, wraps, frame, choices, chose, choseWhy, plans, moves, durations, tracks, checks, findings, and for motion\[i\] alone model-<i>, strategy-<i>, contacts-<i>, duration-<i>,…\)/);   // footprint-story 0.42 writes more per move; the list is cut there
 });
 
 test('refusals of --motion name what there is', async t => {
@@ -358,7 +358,7 @@ test('an entry accepts a critic it means: the finding is shown as accepted, the 
   assert.deepEqual(w.map.motions[3].accepted, ['arc']);
   assert.ok(!('accepted' in w.map.motions[0]), 'only an entry that accepts one says so');
   const blocks = [{name: 'box', at: [2, 2, 3]}];
-  assert.throws(() => worldOf({blocks, motion: [{piece: 'box', do: 'fall', accept: ['wobble']}]}, 'stage s'), /accept names "wobble", which is no critic — the critics are jerk, pen-speed, arc, spacing, volume, contact, stretch, pen-lifts, stroke-order, hatch-gaps, pace, roll-slip, spin, reel:contact, reel:covers$/);
+  assert.throws(() => worldOf({blocks, motion: [{piece: 'box', do: 'fall', accept: ['wobble']}]}, 'stage s'), /accept names "wobble", which is no critic — the critics are jerk, pen-speed, arc, spacing, volume, contact, stretch, pen-lifts, stroke-order, hatch-gaps, pace, roll-slip, spin, reach-range, joint-limit, balance, foot-slide, cadence, reel:contact, reel:covers$/);
   assert.throws(() => worldOf({blocks, motion: [{piece: 'box', do: 'fall', accept: ['arc']}]}, 'stage s'), /accept names "arc", which its move \(ballistic\) is not checked by — its critics are spacing, contact, reel:contact/);
   assert.throws(() => worldOf({blocks, motion: [{piece: 'box', do: 'fall', accept: 'arc'}]}, 'stage s'), /accept is a list of the critics whose findings this move keeps, \["arc"\]/);
 });
