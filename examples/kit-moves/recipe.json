@@ -1,0 +1,11 @@
+{
+  "story": {
+    "kit": "cards",
+    "pieces": {"card": {"at": [360, -120], "radius": 60}},
+    "motion": [
+      {"piece": "card", "do": "fall", "at": ["desk", "A card drops"], "model": {"name": "bounce", "squash": 0.2}},
+      {"piece": "card", "do": "slide", "to": [900, 560], "at": ["desk", "then slides along"], "wrap": [{"wrapper": "anticipate"}, {"wrapper": "follow-through"}]},
+      {"piece": "card", "do": "slide", "speed": 700, "at": ["desk", "bumps into the wall", -0.4]}
+    ]
+  }
+}

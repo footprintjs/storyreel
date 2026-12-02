@@ -170,6 +170,10 @@
       "types": "./types/sub/moves.d.ts",
       "default": "./src/moves.mjs"
     },
+    "./kit-motion": {
+      "types": "./types/sub/kit-motion.d.ts",
+      "default": "./src/kit-motion/index.mjs"
+    },
     "./principles": {
       "types": "./types/sub/principles.d.ts",
       "default": "./src/principles.mjs"
