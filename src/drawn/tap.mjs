@@ -1,0 +1,25 @@
+/**
+ * The one place the drawn record listens from: a slot on globalThis, under a shared symbol, holding the recorder while
+ * a frame is recorded (`tap`), and the canvases that record on their own (`layers`, and `worlds` — the sheets StoryReel
+ * hangs a kit's world on). `owned(…)` and `layer(…)` reach it here, so a kit that loads its own copy of the library
+ * marks pieces the engine's record reads — the precedent is decorative.mjs's shared symbols.
+ *
+ * WHY a slot read at the call and nothing installed: a frame drawn without a record asks one property and finds it
+ * empty. Nothing else is done, wrapped or allocated (test/drawn-cost.test.mjs pins it).
+ *
+ * The tap's shape, for any copy of the library: `open(ctx, {id, owner, role}) → token`, `close(ctx, token)`.
+ */
+const KEY = Symbol.for('footprint-storyreel.drawn');
+
+/** The shared slot: {tap, layers, worlds}. */
+export function registry() {
+  if (!globalThis[KEY]) Object.defineProperty(globalThis, KEY, {value: {tap: null, layers: new WeakSet(), worlds: new WeakSet()}, enumerable: false});
+  return globalThis[KEY];
+}
+
+/** `fn()` with `tap` listening, then the slot as it was (a throw included). */
+export function withTap(tap, fn) {
+  const r = registry(), was = r.tap;
+  r.tap = tap;
+  try { return fn(); } finally { r.tap = was; }
+}
