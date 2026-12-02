@@ -4,6 +4,7 @@
  * (record.mjs: every drawing call, the path being built, the clip).
  *
  *   watching([[proto, {fillText(original, args) { note(this, args); return original.apply(this, args); }}]], paint)
+ *   watching([[proto, {'set fillStyle'(original, [value]) { original.call(this, value); note(this); }}]], paint)   // a setter
  *
  * Each named method of each prototype is wrapped while `paint()` runs — `this` the context (or path) it is called on,
  * `original` the method as it was — and every one is put back when paint returns or throws. A paint is synchronous (a
@@ -18,15 +19,22 @@ export function watching(pairs, paint) {
   const saved = [];
   try {
     for (const [proto, wrappers] of pairs) {
-      for (const [name, wrap] of Object.entries(wrappers)) {
-        const original = proto[name];
+      for (const [key, wrap] of Object.entries(wrappers)) {
+        if (key.startsWith('set ')) {   // a property's setter: 'set fillStyle'
+          const name = key.slice(4), d = Object.getOwnPropertyDescriptor(proto, name);
+          if (!d?.set || !d.configurable) continue;
+          saved.push([proto, name, d]);
+          Object.defineProperty(proto, name, {...d, set(value) { wrap.call(this, d.set, [value]); }});
+          continue;
+        }
+        const original = proto[key];
         if (typeof original !== 'function') continue;
-        saved.push([proto, name, original]);
-        proto[name] = function (...args) { return wrap.call(this, original, args); };
+        saved.push([proto, key, Object.getOwnPropertyDescriptor(proto, key)]);
+        proto[key] = function (...args) { return wrap.call(this, original, args); };
       }
     }
     return paint();
   } finally {
-    for (const [proto, name, original] of saved.reverse()) proto[name] = original;
+    for (const [proto, name, d] of saved.reverse()) { if (d) Object.defineProperty(proto, name, d); else delete proto[name]; }
   }
 }
