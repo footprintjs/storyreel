@@ -28,8 +28,8 @@ import {registry} from './tap.mjs';
 const KEYS = Object.freeze(['id', 'owner', 'role']);
 const HIDDEN = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Zl}\p{Zp}]/u;   // footprint-story/choreography · readName's rule
 const GUARD = Symbol.for('footprint-storyreel.owned-guard');
-/** The largest side a layer may have, in px (a layer is a native picture: 8192² is 256 MB). */
-export const LAYER_MOST = 8192;
+/** The largest side a layer may have, and the most pixels it may hold (a layer is a native picture: 4 bytes a pixel, 64 MB at the area cap). */
+export const LAYER_MOST = 8192, LAYER_MOST_AREA = 16_777_216;
 
 const shown = v => (typeof v === 'string' ? JSON.stringify(v.length > 60 ? `${v.slice(0, 60)}…` : v) : v === null ? 'null' : Array.isArray(v) ? 'a list' : typeof v === 'object' ? 'an object' : typeof v === 'function' ? 'a function' : String(v));
 const refuse = fix => { throw new Error(`owned(ctx, {id, owner?, role}, fn): ${fix}`); };
@@ -106,11 +106,12 @@ export function owned(ctx, spec, fn) {
 /**
  * An offscreen canvas that records: what is drawn on it within the frame — named inside owned(…) on its own context, or
  * unowned — is carried, with its real boxes and alpha, wherever it is stamped (ctx.drawImage), the stamp's alpha
- * multiplied in. `w` and `h` whole pixels, 1 to LAYER_MOST. A plain canvas stamped on a recording one is one opaque mark.
+ * multiplied in. `w` and `h` whole pixels, 1 to LAYER_MOST, at most LAYER_MOST_AREA pixels in all. A plain canvas stamped on a recording one is one opaque mark.
  */
 export function layer(ctx, w, h) {
   if (!isContext(ctx)) throw new Error(`layer(ctx, w, h): ctx is the canvas context the layer will be stamped on — not ${shown(ctx)}`);
   for (const [name, v] of [['w', w], ['h', h]]) if (!Number.isInteger(v) || v < 1 || v > LAYER_MOST) throw new Error(`layer(ctx, w, h): ${name} is the layer's ${name === 'w' ? 'width' : 'height'} in whole pixels, 1 to ${LAYER_MOST} — not ${shown(v)}`);
+  if (w * h > LAYER_MOST_AREA) throw new Error(`layer(ctx, w, h): a layer holds at most ${LAYER_MOST_AREA} pixels — not ${w} × ${h} (${w * h}); draw the piece smaller, or in two layers`);
   const canvas = createCanvas(w, h);
   registry().layers.add(canvas);
   return canvas;

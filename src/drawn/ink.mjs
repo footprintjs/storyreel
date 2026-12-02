@@ -11,20 +11,37 @@
  * knows; a turned line's box is not its ink's). A blurred shadow fades below one level of alpha at a distance that
  * depends on the shape's mass (a 25 px blur reaches 37 px past a square's edge and 29 px past a circle's). So these two
  * are read off pixels, each alone; every other box is geometry (extent.mjs). The scratch is moved by whole pixels only,
- * so its pixels are the frame's own; what would need more than MOST_AREA px is given its bound instead (the font's box
+ * so its pixels are the frame's own; what would need more than MOST_AREA px (or a side past MOST_SIDE) is given its bound instead (the font's box
  * with room, or the blur's reach: larger than drawn, never smaller).
  */
 import {createCanvas} from '@napi-rs/canvas';
 import {shadowReach} from './extent.mjs';
 import {apply} from './pathlog.mjs';
 
-const MOST = 2048, MOST_AREA = 4_000_000;
+/** The most lines kept measured; the most pixels and the longest side a scratch canvas may have. */
+export const MOST = 2048, MOST_AREA = 4_000_000, MOST_SIDE = 4096;
 const kept = new Map();
 const FONT_KEYS = ['font', 'textAlign', 'textBaseline', 'direction', 'letterSpacing', 'wordSpacing', 'fontKerning', 'fontStretch', 'fontVariantCaps'];
+/** Whether a request of w × h px may be measured at all: each side and the area under the caps. */
+export const fits = (w, h) => w > 0 && h > 0 && w <= MOST_SIDE && h <= MOST_SIDE && w * h <= MOST_AREA;
+/**
+ * The size of the scratch canvas to hold a w × h request, given the one kept ([width, height], or null): the kept one
+ * when it is large enough; else the two grown together — only when the canvas that would ACTUALLY be allocated (the
+ * wider width times the taller height) is itself under the caps; else a fresh w × h. WHY: a wide request then a tall
+ * one grown side by side would allocate wide × tall, far past the area each request was held to.
+ */
+export function scratchSize(have, w, h) {
+  if (have && have[0] >= w && have[1] >= h) return have;
+  const grown = [Math.max(w, have?.[0] ?? 0), Math.max(h, have?.[1] ?? 0)];
+  return fits(...grown) ? grown : [w, h];
+}
 let scratch = null;
-/** A cleared scratch context at least w × h, at identity (one kept, grown as needed). */
+/** The pixels of the scratch canvas kept now (0 when none): what this module holds, for its test. */
+export const scratchArea = () => (scratch ? scratch.width * scratch.height : 0);
+/** A cleared scratch context at least w × h (a request that fits), at identity. */
 function scratchOf(originals, w, h) {
-  if (!scratch || scratch.width < w || scratch.height < h) scratch = createCanvas(Math.max(w, scratch?.width ?? 0), Math.max(h, scratch?.height ?? 0));
+  const [W, H] = scratchSize(scratch && [scratch.width, scratch.height], w, h);
+  if (!scratch || scratch.width !== W || scratch.height !== H) scratch = createCanvas(W, H);
   const x = scratch.getContext('2d');
   x.reset();
   return x;
@@ -62,7 +79,7 @@ export function textInk(ctx, text, x, y, {maxWidth, stroke = null, M}, originals
     const room = 2 + 0.3 * (up + down) + (stroke ? stroke.lineWidth / 2 * (stroke.lineJoin === 'miter' ? Math.max(1, stroke.miterLimit) : 1) : 0);
     const quad = [[-left - room, -up - room], [right + room, -up - room], [right + room, down + room], [-left - room, down + room]].map(([u, v]) => apply(M, x + u, y + v));
     const [X0, Y0, X1, Y1] = boundsOfPoints(quad), ox = Math.floor(X0), oy = Math.floor(Y0), w = Math.ceil(X1) - ox, h = Math.ceil(Y1) - oy;
-    if (!(w > 0 && h > 0) || w * h > MOST_AREA) out = [X0, Y0, X1, Y1];
+    if (!fits(w, h)) out = [X0, Y0, X1, Y1];   // too large to measure: the font's box with room, never smaller than the ink
     else {
       const s = scratchOf(originals, w, h);
       FONT_KEYS.forEach((n, i) => { try { s[n] = fonts[i]; } catch { /* a field this canvas lacks */ } });
@@ -87,7 +104,7 @@ export function shadowInk(path, box, shade, originals) {
   const reach = shadowReach(shade.blur) + 2;
   const all = [Math.min(box[0], box[0] + shade.dx) - reach, Math.min(box[1], box[1] + shade.dy) - reach, Math.max(box[2], box[2] + shade.dx) + reach, Math.max(box[3], box[3] + shade.dy) + reach];
   const ox = Math.floor(all[0]), oy = Math.floor(all[1]), w = Math.ceil(all[2]) - ox, h = Math.ceil(all[3]) - oy;
-  if (!(w > 0 && h > 0) || w * h > MOST_AREA) return [all[0] + 2, all[1] + 2, all[2] - 2, all[3] - 2];
+  if (!fits(w, h)) return [all[0] + 2, all[1] + 2, all[2] - 2, all[3] - 2];   // too large to measure: the blur's reach, never smaller
   const s = scratchOf(originals, w, h);
   Object.assign(s, {shadowColor: shade.colour, shadowBlur: shade.blur, shadowOffsetX: shade.dx, shadowOffsetY: shade.dy, globalAlpha: shade.alpha, fillStyle: '#000'});
   s.translate(-ox, -oy);

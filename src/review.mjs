@@ -52,6 +52,7 @@ import {cutText, quote, unmarked, LINE_MOST, WHERE_MOST, FIX_MOST} from './fix/t
 import {beatFix, holdsFix, geometryFix} from './fix/say.mjs';
 import {wordsIn, readingPace} from './reading.mjs';
 import {isDecorative, isCode} from './decorative.mjs';
+import {watching} from './drawn/watch.mjs';
 
 /**
  * The words a frame draws at t: [{text, box: [x0, y0, x1, y1], alpha, decorative?, code?, differs?}] (decorative: drawn inside
@@ -111,26 +112,30 @@ const clamp01 = v => Math.max(0, Math.min(1, v));
 /** How opaque a fill style is: an rgba()/hsla() alpha or a #rrggbbaa alpha; a solid colour, a gradient or a pattern is opaque. */
 const fillAlpha = style => { if (typeof style !== 'string') return 1; const m = /^(?:rgba|hsla)\(([^)]+)\)$/.exec(style.trim()); if (m) { const p = m[1].split(/[,/\s]+/).filter(Boolean); return p.length === 4 ? Number(p[3]) : 1; } const h = /^#[0-9a-f]{6}([0-9a-f]{2})$/i.exec(style.trim()); return h ? parseInt(h[1], 16) / 255 : 1; };
 function readWords(canvas, paint) {
-  const proto = Object.getPrototypeOf(canvas.getContext('2d')), original = {fillText: proto.fillText, strokeText: proto.strokeText, drawImage: proto.drawImage, clearRect: proto.clearRect, fillRect: proto.fillRect};
+  const proto = Object.getPrototypeOf(canvas.getContext('2d'));
   const notes = new WeakMap(), on = c => { if (!notes.has(c)) notes.set(c, []); return notes.get(c); };
   const note = (ctx, text, x, y) => {
     const s = String(text); if (!s.trim()) return;
     const m = ctx.measureText(s), box = [x - (m.actualBoundingBoxLeft ?? 0), y - (m.actualBoundingBoxAscent ?? 0), x + (m.actualBoundingBoxRight ?? m.width), y + (m.actualBoundingBoxDescent ?? 0)];
     on(ctx.canvas).push({text: s, quad: apply(ctx.getTransform(), corners(box)), alpha: ctx.globalAlpha, ...(isDecorative(ctx) ? {decorative: true} : {}), ...(isCode(ctx) ? {code: true} : {}), ...(labelMark(ctx) ? {differs: labelMark(ctx)} : {})});
   };
-  proto.fillText = function (text, x, y, ...rest) { note(this, text, x, y); return original.fillText.call(this, text, x, y, ...rest); };
-  proto.strokeText = function (text, x, y, ...rest) { note(this, text, x, y); return original.strokeText.call(this, text, x, y, ...rest); };
-  proto.clearRect = function (x, y, w, h) {   // a whole canvas cleared forgets its words (a sheet is reused for every world)
-    const [x0, y0, x1, y1] = bounds(apply(this.getTransform(), corners([x, y, x + w, y + h])));
-    if (x0 <= 0 && y0 <= 0 && x1 >= this.canvas.width && y1 >= this.canvas.height) notes.set(this.canvas, []);
-    return original.clearRect.call(this, x, y, w, h);
+  // the one watch both readers of a frame use (drawn/watch.mjs): each call noted, then made as given; all put back after the paint
+  const wrappers = {
+    fillText(original, [text, x, y, ...rest]) { note(this, text, x, y); return original.call(this, text, x, y, ...rest); },
+    strokeText(original, [text, x, y, ...rest]) { note(this, text, x, y); return original.call(this, text, x, y, ...rest); },
+    clearRect(original, [x, y, w, h]) {   // a whole canvas cleared forgets its words (a sheet is reused for every world)
+      const [x0, y0, x1, y1] = bounds(apply(this.getTransform(), corners([x, y, x + w, y + h])));
+      if (x0 <= 0 && y0 <= 0 && x1 >= this.canvas.width && y1 >= this.canvas.height) notes.set(this.canvas, []);
+      return original.call(this, x, y, w, h);
+    },
+    fillRect(original, [x, y, w, h]) {   // a rectangle filled over words veils them, as much as it is opaque
+      const [x0, y0, x1, y1] = bounds(apply(this.getTransform(), corners([x, y, x + w, y + h]))), a = clamp01(this.globalAlpha * fillAlpha(this.fillStyle));
+      if (a > 0) for (const n of on(this.canvas)) { const [bx0, by0, bx1, by1] = bounds(n.quad); if (bx0 >= x0 - 1 && by0 >= y0 - 1 && bx1 <= x1 + 1 && by1 <= y1 + 1) n.alpha *= 1 - a; }
+      return original.call(this, x, y, w, h);
+    },
+    drawImage(original, [src, ...args]) { return stamped.call(this, original, src, args); },
   };
-  proto.fillRect = function (x, y, w, h) {   // a rectangle filled over words veils them, as much as it is opaque
-    const [x0, y0, x1, y1] = bounds(apply(this.getTransform(), corners([x, y, x + w, y + h]))), a = clamp01(this.globalAlpha * fillAlpha(this.fillStyle));
-    if (a > 0) for (const n of on(this.canvas)) { const [bx0, by0, bx1, by1] = bounds(n.quad); if (bx0 >= x0 - 1 && by0 >= y0 - 1 && bx1 <= x1 + 1 && by1 <= y1 + 1) n.alpha *= 1 - a; }
-    return original.fillRect.call(this, x, y, w, h);
-  };
-  proto.drawImage = function (src, ...args) {   // a canvas drawn here brings its words, mapped from its pixels to these
+  function stamped(original, src, args) {   // a canvas drawn here brings its words, mapped from its pixels to these
     const carried = src && notes.get(src);
     if (carried?.length) {
       let [sx, sy, sw, sh] = [0, 0, src.width, src.height], dx, dy, dw, dh;
@@ -141,9 +146,9 @@ function readWords(canvas, paint) {
         here.push({text: n.text, quad: apply(T, n.quad.map(([x, y]) => [dx + (x - sx) * kx, dy + (y - sy) * ky])), alpha: n.alpha * this.globalAlpha, ...(n.decorative ? {decorative: true} : {}), ...(n.code ? {code: true} : {}), ...(n.differs ? {differs: n.differs} : {})});
       }
     }
-    return original.drawImage.call(this, src, ...args);
-  };
-  try { paint(); } finally { Object.assign(proto, original); }
+    return original.call(this, src, ...args);
+  }
+  watching([[proto, wrappers]], paint);
   const round = p => p.map(v => +v.toFixed(1));
   return (notes.get(canvas) ?? []).map(w => ({text: w.text, box: round(bounds(w.quad)), quad: w.quad.map(round), alpha: +w.alpha.toFixed(3), ...(w.decorative ? {decorative: true} : {}), ...(w.code ? {code: true} : {}), ...(w.differs ? {differs: w.differs} : {})}));
 }
