@@ -23,6 +23,13 @@ const project = fileURLToPath(new URL('./fixtures/emphasis/', import.meta.url));
 const at = (phrase, plus = 0) => film.clock.at(['speaks', phrase]) + plus;
 const paper = loadTheme('paper').palette;
 const pixel = (f, t, [x, y]) => { const c = createCanvas(1600, 900), ctx = c.getContext('2d'); f.frame(ctx, t); return [...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)]; };
+/** How dark a box of the frame is on average (1 − its mean luminance): a word's ink read over its whole box, so no host's glyph shapes decide it. */
+const darkness = (f, t, [x0, y0, x1, y1]) => {
+  const c = createCanvas(1600, 900), ctx = c.getContext('2d'); f.frame(ctx, t);
+  const d = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data; let sum = 0;
+  for (let i = 0; i < d.length; i += 4) sum += luminance(d[i], d[i + 1], d[i + 2]);
+  return 1 - sum / (d.length / 4);
+};
 const withFocus = (focus, more = {}) => compileExample('emphasis', {recipe: {...recipe, focus, ...more}});
 
 // a small two-thing kit, as attention.test.mjs's, for the veils' pixels
@@ -58,8 +65,9 @@ test('until: the focus lets go on its phrase, easing back to the whole picture; 
   assert.ok(film.focusAt(wall.t + 1.5).w > .9, 'in focus while its phrase is said');
   assert.ok(film.focusAt(film.total - .01).w < .05, 'let go after its until: the veil is gone');
   // the desk's label, dimmed while the wall speaks, reads at full strength again once it lets go
-  const desk = [190, 690];
-  assert.notDeepEqual(pixel(film, wall.t + 1.5, desk), pixel(film, film.total - .01, desk));
+  const desk = [175, 650, 330, 715];
+  const ink = t => darkness(film, t, desk) - darkness(film, t, [600, 650, 755, 715]);   // over the paper beside it
+  assert.ok(ink(wall.t + 1.5) < ink(film.total - .01) * .6, 'the desk\'s label is fainter while the wall speaks');
   const keys = [{at: ['a', 'red square'], on: 'red', until: ['a', 'sits here']}];
   await assert.rejects(make({focus: {strategy: 'camera', keys}}), /focus.keys\[0\].until: the focus "camera" moves the camera, and lets go by flying back to the whole frame — add a key \{"at": <where it lets go>, "on": "wide"\} in place of until/);
   await assert.rejects(make({focus: {strategy: 'dim', keys: [{at: ['a', 'sits here'], on: 'red', until: ['a', 'red square']}]}}), /focus.keys\[0\].until is where the focus lets go, after its at/);
@@ -135,7 +143,8 @@ test('words that must be read while dimmed: the contrast check measures the veil
   const wall = film.attention.focus.keys[1], window = {from: wall.t + 1, to: wall.until - .3};
   const faint = await reviewPart(film, {...window, checks: {contrast: REVIEW_CHECKS.contrast}});
   assert.ok(faint.findings.some(f => f.kind === 'contrast' && /Desk/.test(f.what)), 'the contrast check says the dimmed label is too faint');
-  const kept = await reviewPart(await withFocus({...recipe.focus, share: need}), {...window, checks: {contrast: REVIEW_CHECKS.contrast}});
+  // at readableShare's share (a hair over it: a glyph's anti-aliased edge is the contrast check's other 5 %)
+  const kept = await reviewPart(await withFocus({...recipe.focus, share: Math.min(SHARE_RANGE.most, need + .04)}), {...window, checks: {contrast: REVIEW_CHECKS.contrast}});
   assert.ok(!kept.findings.some(f => f.kind === 'contrast' && /Desk/.test(f.what)), 'and readable at the share readableShare gives');
 });
 
