@@ -211,12 +211,15 @@ export interface Recipe {
   listening?: 'report' | 'refuse';
   /** Where the viewer looks (attention.mjs): keys name a thing in the picture (or "wide") on a beat; the strategy shows it (camera, spotlight, dim, none, or your own). */
   focus?: {strategy: string | string[]; /** A focus that does not move the camera only: a camera focus flies at the pace footprint-story's planner sets. */ feel?: string | {k: number; d: number}; safe?: [number, number, number, number];
+    /** Under "dim" or "spotlight": the share of its contrast the rest keeps, 0.15–0.85 (left out: 0.38 dim, 0.42 spotlight — the veils' strengths, so a film draws as before). */ share?: number;
     keys: {at: Beat; /** A named thing, several (the box round all of them), or "wide". */ on: string | string[]; size?: 'medium' | 'close' | 'insert';
+      /** A focus that moves no camera: the phrase it lets go on, easing back to the whole picture (still held when the next key lands: two focuses at once, said by the check). */ until?: Beat;
+      /** A short glow round the thing as the key lands (one a phrase). */ pulse?: boolean;
       /** A camera focus only: how the camera reaches this shot — "fly" (the default: footprint-story/shot · planCameraMove plans its path and seconds) or "cut" (there at once). */ do?: 'fly' | 'cut';
       /** A camera focus only: the flight's own length, 0.2–60 s (left out, the planner sets it). */ seconds?: number;
       /** A camera focus only: the critics this flight keeps as written (shown as accepted, never a fault). */ accept?: ('in-sight' | 'turn-speed' | 'travel-speed' | 'line-of-action' | 'horizon' | 'reel:cut-short')[]}[]};
   /** Words put in front of the viewer on their beat (pop: big, then a label in the corner; corner; none; or your own). */
-  emphasis?: {strategy: string; feel?: string | {k: number; d: number}; words: {at: Beat; text: string; until?: Beat}[]};
+  emphasis?: {strategy: string; feel?: string | {k: number; d: number}; words: {at: Beat; text: string; until?: Beat; /** "keyword" only: the thing the word grows out of (a name the picture gives in regionsAt). */ from?: string}[]};
   /** Camera moves by name (camera.mjs · CAMERA_MOVES), in the order they start: one picture each, one camera (they take turns with a moving focus and the pushes). */
   camera?: CameraMove[];
   /** Found sounds (footprint-storyreel/sounds): allowShareAlike lets CC BY-SA ones play, which puts the whole film under CC BY-SA. */
@@ -471,7 +474,7 @@ export interface Film {
   /** The director's notes as applied, in the order written. */
   notes: Record<string, unknown>[];
   /** The recipe's focus and emphasis as placed on the clock (strategy, keys/words with their times), or null. */
-  attention: {focus?: {strategy: string; keys: {t: number; on: string | string[]; size?: string; /** A camera focus's flight to this key: footprint-story's kind, rule, seconds, the limit that set them and its reason; `cutShort` when the next key landed first. */ flight?: FocusFlight}[]}; emphasis?: {strategy: string; words: {t: number; text: string}[]}} | null;
+  attention: {focus?: {strategy: string; share?: number; keys: {t: number; on: string | string[]; size?: string; until?: number; pulse?: true; /** A camera focus's flight to this key: footprint-story's kind, rule, seconds, the limit that set them and its reason; `cutShort` when the next key landed first. */ flight?: FocusFlight}[]}; emphasis?: {strategy: string; words: {t: number; text: string; from?: string; size?: number; side?: 'above' | 'right' | 'below' | 'left'}[]}} | null;
   /** Where the focus is at t (the camera's point and zoom, the named thing's box, how focused 0–1), or null without a focus. */
   focusAt: ((t: number) => {cx: number; cy: number; z: number; box: [number, number, number, number]; w: number}) | null;
   /** The recipe's camera moves as played (camerawork.mjs), or null without them. */
@@ -526,6 +529,8 @@ export interface Film {
   motionRuns?: readonly {readonly name: string; readonly kit: string; readonly findings: readonly {readonly path: string; readonly from: number; readonly to: number; readonly critic: string; readonly level: string; readonly what: string; readonly fix: string}[];
     run(options?: {sink?: unknown; recorders?: readonly unknown[]}): Promise<{snapshot: unknown; differs: string | null}>}[];
   /** The focus's flights between its shots, run again as a footprintjs run for its record (flight/run.mjs): present only when the focus moves the camera. `storyreel check` runs it; the review's `motion` check reads the findings (paths 'focus.keys[1]'). */
+  /** What the film says of its emphasis (attention.mjs): two focuses at once, two pulses on one phrase, a keyword with no room — present only when it says something; the review's `emphasis` check says each. */
+  emphasisNotes?: readonly {readonly level: 'warn'; readonly path: string; readonly t: number; readonly message: string; readonly fix: string}[];
   cameraRuns?: readonly {readonly name: 'focus'; readonly kit: string; readonly findings: readonly {readonly path: string; readonly from: number; readonly to: number; readonly critic: string; readonly level: string; readonly what: string; readonly fix: string}[];
     run(options?: {sink?: unknown; recorders?: readonly unknown[]}): Promise<{snapshot: unknown; differs: string | null}>}[];
   /** The focus keys and emphasis words as they frame and show the picture (a cached piece's key holds the ones that reach it), or null. `feel` is absent for a camera focus, whose keys carry their flights. */

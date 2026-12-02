@@ -91,7 +91,7 @@ test('emphasis: the words land big on their beat, then settle into a label in th
   assert.ok(big && big.box[3] - big.box[1] > 50 && Math.abs((big.box[0] + big.box[2]) / 2 - 800) < 10, `big and centred: ${JSON.stringify(big)}`);
   assert.ok(small && small.box[0] < 120 && small.box[3] < 80 && small.box[3] - small.box[1] < 30, `a label in the corner: ${JSON.stringify(small)}`);
   assert.equal(wordsAt(film, at(film, 'b', 'the blue one') + .5).some(w => w.text === 'RED'), false, 'gone when the next words come');
-  assert.deepEqual(Object.keys(EMPHASIS), ['pop', 'label', 'corner', 'none']);
+  assert.deepEqual(Object.keys(EMPHASIS), ['pop', 'label', 'keyword', 'corner', 'none']);
 });
 
 test('refusals name the fix; a strategy of your own has the same shape', async () => {

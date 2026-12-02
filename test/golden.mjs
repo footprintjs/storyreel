@@ -6,6 +6,7 @@ import {readFileSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {compileFilm, evenTimings, paceTimings, cartoonKit, frameHashes} from '../src/index.mjs';
 import {isometricKit} from '../src/kits/isometric/index.mjs';
+import {cardsKit} from '../examples/kit-moves/kit.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 /**
@@ -31,6 +32,10 @@ export const FILMS = {
   'iso-sketch': {tail: 8, kits: [isometricKit]},
   // One map in footprint-story's five named looks (0.34, 0.35, 0.37): outlined, line-art, paper-grain, duotone, sketchy, a stage each.
   'iso-looks': {tail: 1.5, kits: [isometricKit]},
+  // A kit that draws its own pieces moves them by intent (kit-motion · planMoves): a card drops, slides with a wind-up and a follow-through, and bumps into a wall.
+  'kit-moves': {tail: 1.5, kits: [cardsKit]},
+  // One thing speaks: a focus dims the rest to a stated share on its phrase and lets go (until), a pulse, a keyword grown from its subject, a ground shadow.
+  emphasis: {tail: 1.5, kits: [cardsKit]},
 };
 
 /** An example compiled as pinned; `recipe` replaces its recipe (e.g. one with an extra note); `record` as compileFilm's. */

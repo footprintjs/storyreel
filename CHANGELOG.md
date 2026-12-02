@@ -1,5 +1,60 @@
 # Changelog
 
+## 0.52.0 — motion by intent for any piece; one thing speaks
+
+A kit that draws its own pieces now moves them with the same planner as the isometric kit's blocks, and a film can
+make one thing speak at a time: the rest of the picture steps back to a stated share while a phrase is said, the thing
+glows once as it is named, and a key word grows out of it. Films that use none of it draw exactly as before (their
+golden pins are unchanged).
+
+- **Motion by intent for a kit's own pieces** (`footprint-storyreel/kit-motion` · `planMoves`). Until now the motion
+  intents (`fall`, `throw`, `hang`, `settle`, `reach`, `roll`, `slide`, `tumble`, with the wrappers `anticipate`,
+  `follow-through`, `hold`, `overshoot`) reached only isometric blocks, so a kit that draws its own pieces wrote falls,
+  springs and wind-ups by hand. Now the recipe writes what happens and the kit only draws:
+
+  ```json
+  {"story": {"kit": "cards", "pieces": {"card": {"at": [360, -120], "radius": 60}},
+    "motion": [{"piece": "card", "do": "fall", "at": ["desk", "A card drops"], "model": {"name": "bounce", "squash": 0.2}},
+               {"piece": "card", "do": "slide", "to": [900, 560], "at": ["desk", "then slides along"], "wrap": [{"wrapper": "anticipate"}, {"wrapper": "follow-through"}]},
+               {"piece": "card", "do": "slide", "speed": 700, "at": ["desk", "bumps into the wall", -0.4]}]}}
+  ```
+
+  `planMoves(spec.motion, {pieces, floor, boxes, clock, where, kit})` returns `poseAt(piece, t)` → `{x, y, angle?,
+  squash?, rope?}` in the kit's own pixels, one plan per entry (`at(t)`, its model and reason), the findings, the record
+  and `world` (`motionRun`, `motionFindings`, `motionIntents`): spread into the kit's world, its findings reach `storyreel
+  check` under the kit's scene naming the entry and the fix (`at story.motion[3] · fix: raise its path …`), `accept`
+  keeps one as meant, the record keeps each move's keys, and `storyreel log --why duration-0 --motion story` answers.
+  The kit's `boxes` are read by footprint-story's own `contact` critic, so a throw through a wall is a finding. **No
+  second planner:** the isometric kit now plans through the same module (`src/kit-motion/core.mjs`: the `wrap` /
+  `model` / `accept` reader, the list plan, the timing rules, the record, the run); its moves, records, refusals and
+  frames are unchanged. Worked example: `examples/kit-moves` (a card dropped, slid with a wind-up and a
+  follow-through, and bumped into a wall), pinned by golden frames.
+- **A ground shadow** (`shadowOf(pose, {floor, radius})`, `drawShadow`, on `kit-motion`): drawing only, from the
+  piece's motion pose — darkest and tightest on the floor (0.28 of the ink, 1.1 radii wide), lighter and narrower as it
+  rises (half as near three radii up), widened by a squash.
+- **A focus states its share** (`"focus": {"strategy": "dim", "share": 0.3, …}`): how much of its contrast the rest
+  of the picture keeps under `dim` or `spotlight`, 0.15 to 0.85. Left out, each veil's strength since it was made
+  (0.38, 0.42), so a film that writes none draws the same pixels (pinned).
+- **A focus lets go on a phrase** (a key's `"until": [scene, phrase]`, a focus that moves no camera): it eases back to
+  the whole picture there. A key still held when the next lands is two focuses at once: the review's new `emphasis`
+  check says it (`one thing speaks: focus.keys[0] holds "card" in focus until 11.70 s, and focus.keys[1] puts "wall" + "sign"
+  in focus at 10.18 s … · fix: let focus.keys[0] go by then …`). **Changed:** the veil now follows a named thing that
+  moves (it spares the piece where it is drawn now); a thing that stands still is veiled exactly as before.
+- **A pulse** (a key's `"pulse": true`): a short glow round the thing as its key lands (up in 0.08 s, gone within
+  about 0.7 s), inside the margin a veil spares. A second pulse on a phrase another key already pulses on is a finding.
+- **A keyword** (`"emphasis": {"strategy": "keyword", "words": [{"at": ["speaks", "and lands"], "text": "LANDS",
+  "from": "card"}]}`): big type that grows out of its subject — 0.1 of the frame's height, 24 px off it and never more
+  than 120 px, inside the frame's margins and above the caption band (y 700). Its place is worked out from its letters'
+  count, never a host's font, so every host places it the same; it travels with its subject. No room on any side is a
+  finding; text density, contrast and the caption band apply as to any word.
+- **Dimmed words that must be read:** the contrast check already measures the veiled pixels, so a word read only while
+  dimmed is said as too faint (pinned). `readableShare({ink, ground})` (`footprint-storyreel/attention`) gives the least
+  share that keeps 4.5:1 (0.64 on the paper theme). Worked example of all of it: `examples/emphasis`, pinned.
+- **The start-here skill names both** (`plugin/skills/storyreel/SKILL.md`: a row each for `planMoves` and one thing
+  speaks, pointing at the kits and camera pages that teach them). It grows from 5434 to 5692 bytes, past the agent-cost
+  check's 10 % over its baseline, so that one row of `test/agent-cost.baseline.json` is raised to 5692 B, deliberately;
+  the other rows are left as they were.
+
 ## 0.51.0 — the check says what the film knows: the director's drops, a world's notes; a hang from a block
 
 Four things StoryReel knew and `storyreel check` never said, or said wrong. Each finding names its recipe entry, its

@@ -121,6 +121,15 @@ The plan is a footprintjs flowchart, so `film.camera` says how the film was play
   once), `"seconds"` (its own length) or `"accept": ["travel-speed"]` (a critic kept as written); no `feel` on a camera
   focus. A key that comes before the flight above it lands is a `reel:cut-short` finding: move it later, or cut.
   `storyreel log --run 1 --why flight-0 --camera focus` says why a flight takes its time.
+- **One thing speaks** (a focus that moves no camera, and the `keyword` emphasis): `"share": 0.3` beside the strategy
+  (`dim`, `spotlight`: how much of its contrast the rest keeps, 0.15–0.85; left out 0.38 / 0.42), a key's `"until":
+  [scene, phrase]` (it lets go there, easing back to the whole picture) and `"pulse": true` (a short glow round the thing
+  as it is named, one a phrase). The veil follows a named piece that moves. A key held past the next key's start is
+  two focuses at once: `storyreel check` says it (`one thing speaks`). `"emphasis": {"strategy": "keyword", "words":
+  [{"at": [scene, phrase], "text": "LANDS", "from": "card"}]}` grows a key word out of its subject, 90 px, within
+  120 px of it and above the caption band. A word that must be read while dimmed needs a share of at least
+  `readableShare({ink, ground})` (`footprint-storyreel/attention`; 0.64 on the paper theme), or its thing in `on`.
+  Worked example: `examples/emphasis/`.
 - **The automatic director** (`"director": "on"`) proposes the framing and the moods from the script itself, so you
   write only the exceptions — restrained: the establishing shot first, a close-up for the first question or exclamation
   of a turn (two a scene: `closeUps`), a two-shot when the other answers, an insert on a thing the narrator names

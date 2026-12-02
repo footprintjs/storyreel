@@ -1701,6 +1701,37 @@ strategy says HOW, so the same film can be shown another way by changing one wor
   words and the picture meet.
 - **Emphasis strategies** (`EMPHASIS`): `pop` lands the words big on their beat and settles them into a label in
   the top corner until the next words; `corner` is the label only; `none`.
+- **One thing speaks** (0.52.0): a focus key can say how long it holds, how much the rest steps back, and mark the
+  moment its thing is named; a key word can grow out of its subject. Each is intent the film resolves the same way on
+  every host, and the check says when the recipe asks for two things at once.
+
+```json
+"focus": {"strategy": "dim", "share": 0.3, "keys": [
+  {"at": ["speaks", "Watch the card"], "on": "card", "pulse": true, "until": ["speaks", "Now the wall"]},
+  {"at": ["speaks", "Now the wall"], "on": ["wall", "sign"], "pulse": true, "until": ["speaks", "Then the whole desk"]}]},
+"emphasis": {"strategy": "keyword", "words": [{"at": ["speaks", "and lands"], "text": "LANDS", "from": "card", "until": ["speaks", "Now the wall"]}]}
+```
+
+  - `share` (`dim`, `spotlight`): how much of its contrast the rest of the picture keeps, 0.15 to 0.85. Left out, each
+    veil's strength since it was made (0.38 under `dim`, 0.42 under `spotlight`), so a film that writes none draws as
+    before. WHY about two fifths: the rest stays readable as context while only the subject reads at full strength.
+  - `until` (a key of a focus that moves no camera): the focus lets go on that phrase and eases back to the whole
+    picture. A key still held when the next one lands is two focuses at once: the check says it (`one thing speaks`,
+    naming the key and the fix). A camera focus lets go with a `"wide"` key.
+  - The veil follows a named piece that moves (a kit's piece on its motion): it spares the piece where it is drawn now.
+  - `pulse: true`: a short glow round the thing as its key lands (up in 0.08 s, gone within about 0.7 s), inside the
+    margin a veil spares. One glow a phrase: a second key pulsing on the same phrase is a finding.
+  - `keyword` (an emphasis strategy): each word names its subject (`from`, a thing the picture names) and grows out of
+    it to big type beside it: 0.1 of the frame's height (90 px), 24 px off the subject and never more than 120 px, inside
+    the frame's margins and above the caption band (y 700). Its place is decided from its letters' count, never from a
+    host's font, so every host places it the same. No room on any side is a finding naming the word and the fix. It is a
+    word the review reads: text density, contrast and the caption band apply.
+  - **Dimmed words that must be read:** the contrast check measures the veiled pixels, so a word read only while it is
+    dimmed is said as too faint. `readableShare({ink, ground})` (`footprint-storyreel/attention`) is the least share
+    that keeps 4.5:1 (the paper theme's ink: 0.64); or name the word's thing in the key's `on`.
+  - **A ground shadow** is a kit's drawing: `shadowOf(pose, {floor, radius})` and `drawShadow(ctx, shadow, ink)`
+    (`footprint-storyreel/kit-motion`) put a soft shadow under a piece from its motion pose — darkest and tightest on the
+    floor, lighter and narrower as it rises. Worked example: `examples/emphasis` (`node examples/emphasis/make.mjs`).
 - **Your own strategy** has the same shape, by name: `compileFilm({…, strategies: {focus: {mine: {show(ctx, view,
   paint, theme)}}, emphasis: {mine: {draw(ctx, t, word, theme)}}}})`.
 - **Springs** (`footprint-storyreel/motion`): named feels — `snappy`, `default`, `heavy` (a veil's, the default),
@@ -3672,6 +3703,61 @@ const picturesKit = {name: 'pictures', story: {context: true,
 // "src": "pics/stall.png" loads; "src": "../film-private/stall.png" refuses: it is outside the root folder
 ```
 
+**Motion by intent for your own pieces** (`footprint-storyreel/kit-motion` · `planMoves`). A kit that draws its own
+pieces — a parcel on a cable, a card on a desk — gets the isometric kit's moves: the recipe writes what happens in
+footprint-story's words (`fall`, `throw`, `hang`, `settle`, `reach`, `roll`, `slide`, `tumble`, with the wrappers
+`anticipate`, `follow-through`, `hold`, `overshoot`), footprint-story decides each move's model, duration and curve,
+and the kit only draws the piece where `poseAt` puts it. WHY: hand-timed falls, springs and wind-ups take many tries,
+drift from one scene to the next, and nothing checks them; here the planner is the one the isometric kit plans through,
+its critics' findings reach `storyreel check` under the kit's scene naming the entry and the fix, `accept` keeps a
+finding as meant, the record keeps each move's keys, and `storyreel log --why duration-0 --motion story` answers from
+the run's record. The places are the kit's own pixels, side on: each piece's starting point (`pieces`), the floor line a
+fall lands on (`floor`) and the solid things in the picture (`boxes`, read by footprint-story's `contact` critic, so a
+throw through a wall is a finding).
+
+```json
+{"story": {"kit": "cards", "pieces": {"card": {"at": [360, -120], "radius": 60}},
+  "motion": [{"piece": "card", "do": "fall", "at": ["desk", "A card drops"], "model": {"name": "bounce", "squash": 0.2}},
+             {"piece": "card", "do": "slide", "to": [900, 560], "at": ["desk", "then slides along"],
+              "wrap": [{"wrapper": "anticipate"}, {"wrapper": "follow-through"}]},
+             {"piece": "card", "do": "slide", "speed": 700, "at": ["desk", "bumps into the wall", -0.4]}]}}
+```
+
+```js
+import {planMoves} from 'footprint-storyreel/kit-motion';
+const WALL = {x: 1240, y: 420, w: 50, h: 200};
+export const cardsKit = {name: 'cards', story: {context: true, compile(spec, {clock, theme, where}) {
+  const moves = planMoves(spec.motion, {pieces: spec.pieces, floor: 620, boxes: [WALL], clock, where, kit: 'cards'});
+  return {hang: 1,
+    ...moves.world,                        // motionRun, motionFindings, motionIntents: what check and log read
+    summary: {motions: moves.summary},     // the record keeps each move's piece, do, model, start and seconds
+    draw(ctx, t) {
+      const p = moves.poseAt('card', t);   // {x, y, angle?, squash?: {sx, sy}, rope?} in the kit's px
+      const sx = p.squash?.sx ?? 1, sy = p.squash?.sy ?? 1, w = 120 * sx, h = 72 * sy;
+      ctx.fillStyle = theme.palette.bg; ctx.fillRect(0, 0, 1600, 900);
+      ctx.fillStyle = theme.palette.ink; ctx.fillRect(WALL.x, WALL.y, WALL.w, WALL.h);
+      ctx.strokeRect(p.x - w / 2, p.y + 60 - h, w, h);   // squashed about its foot, 60 px (its radius) under its point
+    }};
+}}};
+```
+
+- **What it returns:** `plans` (one per entry: `{path, piece, do, start, seconds, end, model, reason, at(t)}`),
+  `poseAt(piece, t)` (the piece's starting point until its first move, then its moves, then where the last ended),
+  `findings` (`{path, from, to, critic, level, what, fix}`; `accepted` for a critic the entry accepts), `record`,
+  `summary`, `intents` (as footprint-story was handed them), `run` and `world`. `momentsOf(plan)` lists the moments
+  footprint-story checks a move at, for a kit's own check of its picture.
+- **The pose:** `x`, `y` is the piece's point, which footprint-story moves as a body of the piece's `radius` (a fall
+  rests `radius` above the floor; a slide stops with its edge at a box's face): draw the piece that size about it.
+  `angle` only for a roll (distance / radius) and a tumble, kept after; `squash` (area kept) only for a model that
+  squashes (`bounce`); `rope` (pin first) for a hang. A move starts where the piece's last move ended; a piece makes one
+  move at a time.
+- **Each entry:** `piece`, `do`, `at` (an anchor or seconds; left out, the film's start), `to` (`[x, y]`), `from` (a
+  hang's pin), `floor` (a fall's, else the kit's), `speed` (a slide's or a roll's, + right, in place of `to`), `wrap`,
+  `model`, `accept`. A roll and a tumble need the piece's `radius`. Every refusal names the entry and the fix (`the story:
+  cards motion[1] ("card"): it begins at 2.58 s, while motion[0] still moves "card" until 2.781 s (footprint-story
+  planned it 2.481 s) — anchor it at 2.781 s or later …`). A kit with no motion gets an empty `world`, so its film is as
+  it was. The worked example: `examples/kit-moves/kit.mjs` (`node examples/kit-moves/make.mjs`), pinned by golden frames.
+
 **Eases.** One table names how a change speeds up and settles (`footprint-storyreel/ease` ·
 `EASES`, `easeNamed(name, where)`): `linear`; `in` (starts slow); `out` (slows into place); `inOut` (slow,
 fast, slow: exactly the whiteboard's `ease`, which is now this curve under its old name); `back` (overshoots
@@ -4021,6 +4107,7 @@ the default because it rarely does; there is no swap repair.
 | `footprint-storyreel/ease` → `EASES` · `easeNamed(name, where?)` · `bezier(x1, y1, x2, y2)` · `overshoots(name)` · `inOut` | the one ease table (`linear in out inOut back walk jump spring bounce outCubic outQuint outExpo outBack inOutCubic standard emphasized`), and four-number curves as CSS writes them |
 | `footprint-storyreel/moves` → `moveAt(move, t, {start, seconds?, feel?, reduced?})` · `stagger(items, gap)` · `movesBy({feel, use, kind})` · `readMove` · `applyMove` · `MOVES` | motion asked for by name: 30 moves as data, by feel and use, with the practitioners' timing rules |
 | `footprint-storyreel/principles` → `anticipate` · `squash` · `envelope` · `burst` · `arc` · `BURSTS` | anticipation, volume-keeping squash and stretch, one-shot events that add, paths that curve like a hand |
+| `footprint-storyreel/kit-motion` → `planMoves(entries, {pieces, frame?, clock?, floor?, boxes?, where?, kit?, path?})` · `momentsOf(plan)` · `MOVE_DOS` · `KIT_FRAME` | motion by intent for a kit that draws its own pieces: the isometric kit's planner, poses in the kit's px, findings for `storyreel check`, the run for `log --why --motion` |
 | `footprint-storyreel/acting` → `moodAt(keys, t)` · `idleAt(t, {seed})` · `follows(f, delay?)` · `mouthAt(clock, t, who)` · `fingersAt(keys, t, options?)` · `reactionAt(clock, t, who, options?)` · `ACTING` · `FINGERS` · `FINGER_NAMES` · `COUNTING_ORDERS` · `REACTING` | a mood change acted (anticipation, a take, a cross-fade), an idle layer that never moves in step, a mouth that moves with its owner's words, fingers counted on a beat, listeners who nod, lean in and brighten |
 | `footprint-storyreel/director` → `direct({storyboard, timings?, guesses?, names?, director?, lang?, rules?, moods?, rest?, groups?})` · `readRules({lang, rules, tables})` · `matchLine(line, table)` · `readDirector(spec)` · `NEUTRAL_RULES` · `FRAMING` | the automatic director: framing keys and moods proposed from the script, each with its rule; the recipe's `"director": "on"` lands them where a kit takes them (explicit keys win) |
 | `footprint-storyreel/beats` → `beatMap(file, {bpm?, drop?, range?})` · `beatMapOf(samples, 22050)` · `safeBeats(map)` · `likelyTempi(map)` · `beatMapText(map)` · `peakOf(file)` · `peakOfSamples` · `BEATS` | a song's tempo, beats, bars and drop, with the alternatives and how sure (its record: every verdict with its evidence); the beats an unsure map may be cut on, and the tempi to settle it with (`storyreel beats <song>`); a sound's peak; a bad option throws with `code: 'BEAT_OPTIONS'` |

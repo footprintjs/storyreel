@@ -25,7 +25,7 @@
  * (`footprint-story/humanflow` · runHumanFlow), so `storyreel check` keeps a record that answers why (check/motions.mjs).
  */
 import {planIntents, sampleMove} from 'footprint-story/human';
-import {firstDifference} from './flow.mjs';
+import {frozen, refusal, planList, checkMoves, recordsOf, runOf} from '../../kit-motion/core.mjs';
 import {footOf, topOf, cornerOf, landingUnder, ridesOn, offFrame, drawnOff, footTiles, sideFoot, worldPx, checkMoments, deepestPass, passFinding} from 'footprint-story/isometric';
 import {coversOf} from './motion-cover.mjs';
 import {hangPin} from './motion-hang.mjs';
@@ -37,8 +37,6 @@ import {UNTURNED, turnAxis, turning, compose, isUnturned, reachOver, drawnOutlin
 export const MOTION_FRAME = Object.freeze([1600, 900]);
 
 const named = (model, name) => model === name || model?.name === name;
-/** A plain value frozen at every level: the intents are handed out (motionIntents) and run again later (runOf), so nothing may change them in between. */
-const frozen = (v) => { if (v && typeof v === 'object' && !Object.isFrozen(v)) { Object.freeze(v); Object.values(v).forEach(frozen); } return v; };
 const round3 = (v) => Math.round(v * 1000) / 1000;
 const tilesText = (t) => `[${t.map((v) => round3(v)).join(', ')}]`;
 
@@ -86,12 +84,6 @@ export const INTENT_OF = Object.freeze({
   },
   ...SIDE_ROWS,
 });
-
-/** footprint-story's refusal in the kit's words: its "human: " off, the entry's name in front when it does not say it. */
-function refusal(e, where, entry) {
-  const said = String(e?.message ?? e).replace(/^human: /, '');
-  return new Error(`${where}: ${entry && !said.startsWith(entry.who.slice(where.length + 2)) ? `${entry.who.slice(where.length + 2)}: ` : ''}${said}`, {cause: e});
-}
 
 /**
  * The moves placed in the order they begin: each made into an intent from what the world knows then (where every block
@@ -165,12 +157,8 @@ export function planMotions(map, motions, clock, where) {
   });
   const {intents, spans} = placeMoves(map, motions, starts, where);
   frozen(intents);
-  let planned;
-  try { planned = planIntents(intents, {frame: [...MOTION_FRAME]}); } catch (e) {
-    // a refusal that names no entry (a model's option out of range): each intent alone finds the one it is about
-    const culprit = motions.find((m, i) => { try { planIntents([intents[i]], {frame: [...MOTION_FRAME]}); return false; } catch { return true; } });
-    throw refusal(e, where, culprit);
-  }
+  // planned in one list, as every moving piece is (kit-motion/core.mjs: the one path, shared with a kit that draws its own)
+  const planned = planList(intents, MOTION_FRAME, where, motions);
   const moves = motions.map((m, i) => ({path: m.path, piece: m.piece, do: m.do, start: starts[i], seconds: planned.durations[i].seconds, move: planned.moves[i], ...spans[i]}));
   // a side-on move's rest is known before the list is planned (a roll's and a slide's `to`; a tumble's from its intent
   // planned alone: placeMoves): the list's plan must end it there too, within a millionth of a tile, or the block would
@@ -179,25 +167,14 @@ export function planMotions(map, motions, clock, where) {
     const end = sideFoot(m.side, sampleMove(m.move, m.seconds));
     if (end.some((v, k) => Math.abs(v - m.end[k]) > 1e-6)) throw new Error(`${motions[moves.indexOf(m)].who}: footprint-story planned this move to end at tiles ${tilesText(end)} in its list and at ${tilesText(m.end)} alone — the kit cannot draw both: report it to footprint-story`);
   }
-  const until = (m) => m.start + m.seconds;
-  for (const [i, m] of moves.entries()) {
-    // one move at a time a piece, and the blocks a move relies on (its target, what it lands on) stand still meanwhile:
-    // it was placed where they stand once their earlier moves end
-    for (const other of moves) {
-      if (other === m || other.start > m.start || (other.start === m.start && moves.indexOf(other) > i)) continue;
-      if (other.piece === m.piece && m.start < until(other) - 1e-9) throw new Error(`${motions[i].who}: it begins at ${round3(m.start)} s, while ${other.path} still moves "${m.piece.name}" until ${round3(until(other))} s (footprint-story planned it ${round3(other.seconds)} s) — anchor it at ${round3(until(other))} s or later: a later phrase, or ["scene", "phrase", ${round3(until(other) - m.start)}] after this one`);
-    }
-    for (const b of m.leans) for (const other of moves.filter((o) => o.piece === b)) {
-      if (other.start < until(m) - 1e-9 && until(other) > m.start + 1e-9) throw new Error(`${motions[i].who}: it relies on "${b.name}" standing still from ${round3(m.start)} s to ${round3(until(m))} s, and ${other.path} moves it from ${round3(other.start)} s to ${round3(until(other))} s — anchor this one at ${round3(until(other))} s or later (["scene", "phrase", seconds after]), or that one after ${round3(until(m))} s`);
-    }
-    // an accepted critic is one this move is checked by: a name it is not would accept nothing, silently
-    const checks = [...planned.moves[i].checks, ...REEL_CRITICS];
-    for (const name of motions[i].accept) if (!checks.includes(name)) throw new Error(`${motions[i].who}: accept names "${name}", which its move (${planned.choices[i].model}) is not checked by — its critics are ${checks.join(', ')}`);
-  }
+  // one move at a time a piece, the blocks a move relies on standing still, an accepted critic one its move is checked by
+  checkMoves(moves, motions, planned, REEL_CRITICS);
   const poseAt = poseAtOf(moves, map);
   keepOnFrame(map, moves, motions, poseAt);
   const through = throughFindings(map, moves, poseAt), covers = coversOf(map, moves.map((m) => ({...m, times: samplesOf(m)})), poseAt);
-  return {intents: frozen(intents), planned, moves, ...recordsOf(motions, moves, planned, [...through, ...covers.findings]), hidden: turningHidden(covers.hidden, moves), poseAt, run: runOf(intents, planned)};
+  // a hang from a block: which block, by which rule (motion-hang.mjs: under it, or beside its top edge), and the pin in tiles
+  const hung = (m) => (m.hung ? {hung: Object.freeze({on: m.hung.on, rule: m.hung.rule, pin: Object.freeze([...m.hung.pin])})} : {});
+  return {intents: frozen(intents), planned, moves, ...recordsOf(motions, moves, planned, [...through, ...covers.findings], hung), hidden: turningHidden(covers.hidden, moves), poseAt, run: runOf(intents, planned, MOTION_FRAME)};
 }
 
 /**
@@ -299,31 +276,6 @@ function stretchesOf(m, t0, t1, poseAt, placeAt) {
 }
 
 /**
- * What the world's record keeps of the moves (`record`: each move's model, how it was chosen, its reason, its seconds,
- * its start on the film's clock and the critics its entry accepts, all footprint-story's data but the last), what its
- * summary keeps (`summary`: the few words of each), and the findings — footprint-story's critics' and the kit's own
- * (`through`) — each naming its entry, when it is seen and the fix. A finding of a critic its entry accepts keeps its
- * words and is marked `accepted`: the check shows it as accepted, never as a fault.
- */
-function recordsOf(motions, moves, planned, through) {
-  const record = moves.map((m, i) => Object.freeze({path: m.path, piece: m.piece.name, do: motions[i].do, at: round3(m.start), seconds: round3(m.seconds),
-    model: planned.choices[i].model, by: planned.choices[i].by, reason: planned.moves[i].reason, wrappers: Object.freeze([...planned.durations[i].wrappers]),
-    ...(motions[i].accept.length ? {accepted: Object.freeze([...motions[i].accept])} : {}),
-    // a hang from a block: which block, by which rule (motion-hang.mjs: under it, or beside its top edge), and the pin in tiles
-    ...(m.hung ? {hung: Object.freeze({on: m.hung.on, rule: m.hung.rule, pin: Object.freeze([...m.hung.pin])})} : {})}));
-  const summary = record.map((r) => Object.freeze({piece: r.piece, do: r.do, model: r.model, at: r.at, seconds: r.seconds}));
-  const said = [...planned.findings.map((f) => {
-    const who = planned.intents[f.intent].who;
-    return {...f, what: f.message.startsWith(`${who}: `) ? f.message.slice(who.length + 2) : f.message};
-  }), ...through];
-  const findings = said.sort((a, b) => a.intent - b.intent).map((f) => {
-    const m = moves[f.intent];
-    return Object.freeze({path: m.path, from: m.start, to: m.start + m.seconds, critic: f.critic, level: motions[f.intent].accept.includes(f.critic) ? 'accepted' : f.level, what: f.what, fix: f.fix});
-  });
-  return {record: Object.freeze(record), summary: Object.freeze(summary), findings: Object.freeze(findings)};
-}
-
-/**
  * Where a piece is drawn at t: null before its first move begins (drawn as built), else its pose — `dx`, `dy` (how far
  * the tie point has come from where the block was built), `pivot` (that point, as built), `sx`, `sy` (a bounce's squash,
  * its area kept: 1 when none), `rope` (a hang's points, the pin first) and `at` (where the block stands now in tiles,
@@ -367,19 +319,6 @@ function poseAtOf(moves, map) {
     // a hang from beside a block's top edge: its arm from the edge to the pin, drawn and framed with the rope
     return {dx, dy, pivot, sx: s.sx ?? 1, sy: s.sy ?? 1, ...(m.tie === 'top' ? {rope: m.hung?.arm ? [px(m.hung.arm), ...s.points] : s.points} : {}),
       at: cornerOf(place, piece.size), ...(isUnturned(turn) ? {} : {turn}), ...(m.turns ? {angle: s.angle} : {})};
-  };
-}
-
-/**
- * The same intents run through footprint-story's intent decider as a footprintjs chart (runHumanFlow), so the run's
- * record answers why: `storyreel check` runs it (check/motions.mjs). Its result must equal the compile's: `differs` is
- * null, or where they first part (flow.mjs · firstDifference). Loaded when first run: a film that never asks pays nothing.
- */
-function runOf(intents, planned) {
-  return async ({sink, recorders = []} = {}) => {
-    const {runHumanFlow} = await import('footprint-story/humanflow');
-    const {result, snapshot} = await runHumanFlow(intents, {frame: [...MOTION_FRAME], ...(sink ? {sink} : {}), recorders});
-    return {snapshot, differs: firstDifference(result, planned)};
   };
 }
 

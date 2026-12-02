@@ -52,7 +52,10 @@ export function filmOf(state) {
     // The focus's flights between its shots (attention.mjs, flight/): when the focus moves the camera. WHY on the film:
     // `storyreel check` runs them again as a chart for its record (check/cameras.mjs), and the review's `motion` check
     // reads their critics' findings, as it reads a world's moves'. A film whose focus moves no camera is as it was.
-    ...(attention?.focus?.run ? {cameraRuns: Object.freeze([attention.focus.run])} : {})};
+    ...(attention?.focus?.run ? {cameraRuns: Object.freeze([attention.focus.run])} : {}),
+    // What the film says of its emphasis (attention.mjs · notes): two focuses at once, two pulses on one phrase, a keyword
+    // with no room. Only when it says something, so a film whose emphasis is sound is as it was.
+    ...(attention?.notes?.length ? {emphasisNotes: Object.freeze(attention.notes.map(n => Object.freeze({...n})))} : {})};
 }
 
 /** The recipe's worlds as [path, world]: the story's (its path `story`), then each stage's (`stages[1]`). */

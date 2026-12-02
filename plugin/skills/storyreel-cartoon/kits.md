@@ -93,6 +93,40 @@ it, a piece the kit draws is keyed by `makeFilm`'s `code`, or only spot-checked.
 Words a kit draws that claim nothing (line numbers, a step counter) go inside `footprint-storyreel/decorative` ·
 `decorative`, and code inside `code`, so the numbers check reads them rightly ([checks.md](checks.md#every-number-has-a-source)).
 
+## Pieces of your own that move by intent
+
+A kit that draws its own pieces (a parcel on a cable, a card on a desk) moves them by intent with
+`footprint-storyreel/kit-motion` · `planMoves` — the isometric kit's planner, not a second one. The recipe writes what
+happens; footprint-story decides the model, duration and curve; the kit draws the piece where `poseAt` puts it. Never
+hand-time a fall, a spring or a wind-up in a kit: write the move.
+
+```json
+{"story": {"kit": "cards", "pieces": {"card": {"at": [360, -120], "radius": 60}},
+  "motion": [{"piece": "card", "do": "fall", "at": ["desk", "A card drops"], "model": {"name": "bounce", "squash": 0.2}},
+             {"piece": "card", "do": "slide", "to": [900, 560], "wrap": [{"wrapper": "anticipate"}, {"wrapper": "follow-through"}]},
+             {"piece": "card", "do": "slide", "speed": 700, "at": ["desk", "bumps into the wall", -0.4]}]}}
+```
+
+```js
+import {planMoves, shadowOf, drawShadow} from 'footprint-storyreel/kit-motion';
+export const cardsKit = {name: 'cards', story: {context: true, compile(spec, {clock, theme, where}) {
+  const moves = planMoves(spec.motion, {pieces: spec.pieces, floor: 620, boxes: [{x: 1240, y: 420, w: 50, h: 200}], clock, where, kit: 'cards'});
+  return {hang: 1, ...moves.world, summary: {motions: moves.summary}, draw(ctx, t) {
+    const p = moves.poseAt('card', t);                 // {x, y, angle?, squash?: {sx, sy}, rope?} in the kit's px
+    drawShadow(ctx, shadowOf(p, {floor: 620, radius: 60}), theme.palette.ink);   // optional: a ground shadow from the pose
+    /* draw the card about (p.x, p.y), squashed about its foot, as wide as its radius */ }};
+}}};
+```
+
+- `do`: `fall` (lands on `floor`), `throw`, `hang` (`from`: its pin), `settle`, `reach`, `roll` and `tumble` (need the
+  piece's `radius`), `slide` (`to` or `speed`, + right); `wrap`, `model`, `accept` as an isometric world's. `at` is an
+  anchor or seconds. A move starts where the piece's last ended; one move at a time a piece.
+- The point moves as a body of the piece's radius: a fall rests `radius` above the floor, a slide stops with its edge on
+  a box. `boxes` are read by footprint-story's `contact` critic (a throw through a wall is a finding).
+- Spreading `moves.world` hands the film `motionRun`, `motionFindings`, `motionIntents`: findings reach `storyreel check`
+  under the kit's scene (`story.motion[3]`), `accept` keeps one as meant, and `storyreel log --run 1 --why duration-0
+  --motion story` answers. Refusals name the entry and the fix. Worked example: `examples/kit-moves/`.
+
 ## The laws a kit keeps
 
 - **A pure function of time.** `draw(ctx, t)` draws any moment in any order the same way: no state carried from

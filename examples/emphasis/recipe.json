@@ -1,0 +1,18 @@
+{
+  "story": {
+    "kit": "cards",
+    "shadow": true,
+    "pieces": {"card": {"at": [420, -140], "radius": 60}},
+    "labels": [{"name": "desk", "text": "Desk", "at": [180, 700]}, {"name": "sign", "text": "Wall", "at": [1180, 380]}],
+    "motion": [
+      {"piece": "card", "do": "fall", "at": ["speaks", "it drops in"], "model": {"name": "bounce", "squash": 0.2}}
+    ]
+  },
+  "focus": {"strategy": "dim", "share": 0.3, "keys": [
+    {"at": ["speaks", "Watch the card"], "on": "card", "pulse": true, "until": ["speaks", "Now the wall"]},
+    {"at": ["speaks", "Now the wall"], "on": ["wall", "sign"], "pulse": true, "until": ["speaks", "Then the whole desk"]}
+  ]},
+  "emphasis": {"strategy": "keyword", "words": [
+    {"at": ["speaks", "and lands"], "text": "LANDS", "from": "card", "until": ["speaks", "Now the wall"]}
+  ]}
+}

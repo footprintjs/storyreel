@@ -619,5 +619,27 @@
     "says": "note \"push across start of sketchy\": the push runs from 36.48 s to 39.66 s, across the fade into sketchy (37.76 s); a push stays on one picture: end it before 37.76 s, or start it after the change"
    }
   ]
+ },
+ "kit-moves": {
+  "reading": [],
+  "moments": [
+   {
+    "t": 7.36,
+    "kind": "settled",
+    "label": "Moved by intent"
+   }
+  ],
+  "pushes": []
+ },
+ "emphasis": {
+  "reading": [],
+  "moments": [
+   {
+    "t": 8.5,
+    "kind": "settled",
+    "label": "One thing speaks"
+   }
+  ],
+  "pushes": []
  }
 }

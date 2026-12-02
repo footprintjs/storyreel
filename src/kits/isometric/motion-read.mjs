@@ -15,7 +15,8 @@
  * and `to` / `from` as the world's own places — a block's name or tiles — never pixels: the kit works the pixels out
  * from the built map (motion.mjs).
  */
-import {HUMAN_DOS, HUMAN_CRITICS, MOST_INTENTS, MOST_WRAPPERS} from 'footprint-story/human';
+import {HUMAN_DOS, HUMAN_CRITICS, MOST_INTENTS} from 'footprint-story/human';
+import {readIntentWords} from '../../kit-motion/core.mjs';
 import {anchorLike, keysOf, shown} from './words.mjs';
 
 /** The keys a motion entry takes. */
@@ -67,7 +68,6 @@ const PEN_DOS = Object.freeze(['draw', 'write', 'sketch']);
 export const MOST_MOTIONS = MOST_INTENTS;
 
 const own = (o, k) => Object.hasOwn(o, k) && o[k] !== undefined;
-const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const either = (names) => names.map((n) => `"${n}"`).join(', ').replace(/, ([^,]*)$/, ' or $1');
 const nums = (v, lengths) => Array.isArray(v) && lengths.includes(v.length) && v.every((n) => Number.isFinite(n) && Math.abs(n) <= 1e6);
 
@@ -118,23 +118,9 @@ function readMotion(m, i, where, {blocks, floors, wires}) {
     return takes[key] ? placeOf(m[key], key, who, {blocks, self: piece}) : null;
   };
   const to = place('to'), from = place('from');
-  let wrap = [];
-  if (own(m, 'wrap')) {
-    if (!Array.isArray(m.wrap) || m.wrap.length > MOST_WRAPPERS || !m.wrap.every(isObject)) throw new Error(`${who}: wrap is a list of at most ${MOST_WRAPPERS} wrappers, [{"wrapper": "anticipate"}] — footprint-story's: anticipate, follow-through, hold, overshoot; not ${shown(m.wrap)}`);
-    wrap = structuredClone(m.wrap);
-  }
-  // a model is footprint-story's to check (its name, its options, the family it serves): its refusal comes back in this entry's name
-  if (own(m, 'model') && !(typeof m.model === 'string' || isObject(m.model))) throw new Error(`${who}: model names one of footprint-story's models, "bounce" or {"name": "bounce", …its options} — or leave it out and the usual is chosen; not ${shown(m.model)}`);
-  // a critic the author means to keep (a straight slide is wanted): its finding is shown as accepted, never as a fault;
-  // motion.mjs checks, once the move is planned, that its model is checked by it
-  let accept = [];
-  if (own(m, 'accept')) {
-    if (!Array.isArray(m.accept) || m.accept.length > CRITIC_NAMES.length || !m.accept.every((c) => typeof c === 'string')) throw new Error(`${who}: accept is a list of the critics whose findings this move keeps, ["arc"] — not ${shown(m.accept)}`);
-    for (const c of m.accept) if (!CRITIC_NAMES.includes(c)) throw new Error(`${who}: accept names ${shown(c)}, which is no critic — the critics are ${CRITIC_NAMES.join(', ')}`);
-    if (new Set(m.accept).size !== m.accept.length) throw new Error(`${who}: accept names a critic twice — name each once`);
-    accept = [...m.accept];
-  }
-  return {index: i, path, who, piece, do: doWord, at, to, from, wrap, model: own(m, 'model') ? structuredClone(m.model) : null, accept};
+  // wrap, model and accept are read as every moving piece's are (kit-motion/core.mjs: one reader, shared with a kit that draws its own)
+  const {wrap, model, accept} = readIntentWords(m, who, {shown, critics: CRITIC_NAMES});
+  return {index: i, path, who, piece, do: doWord, at, to, from, wrap, model, accept};
 }
 
 /**
