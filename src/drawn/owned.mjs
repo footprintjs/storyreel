@@ -116,12 +116,3 @@ export function layer(ctx, w, h) {
   registry().layers.add(canvas);
   return canvas;
 }
-
-/** A canvas StoryReel hangs a kit's world on (its sheet): it records like a layer, and its stamp on the frame is the view. */
-export function worldSheet(canvas) {
-  const r = registry();
-  r.layers.add(canvas); r.worlds.add(canvas);
-  return canvas;
-}
-/** A canvas StoryReel draws a kit's world into piece by piece (a depth move's layers): it records like a layer. */
-export function kitSheet(canvas) { registry().layers.add(canvas); return canvas; }

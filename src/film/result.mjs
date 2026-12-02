@@ -55,7 +55,17 @@ export function filmOf(state) {
     ...(attention?.focus?.run ? {cameraRuns: Object.freeze([attention.focus.run])} : {}),
     // What the film says of its emphasis (attention.mjs · notes): two focuses at once, two pulses on one phrase, a keyword
     // with no room. Only when it says something, so a film whose emphasis is sound is as it was.
-    ...(attention?.notes?.length ? {emphasisNotes: Object.freeze(attention.notes.map(n => Object.freeze({...n})))} : {})};
+    ...(attention?.notes?.length ? {emphasisNotes: Object.freeze(attention.notes.map(n => Object.freeze({...n})))} : {}),
+    // What a world says its drawing cannot (a world's `choreography`: {plan, framings}, footprint-story/choreography's
+    // shapes): the review's choreography check hands it to the critics beside the drawn record. Only when a world gives one.
+    ...choreographyOfWorlds(storyPathName, storyWorld, stages)};
+}
+
+/** Every world's optional `choreography` ({plan, framings}), named by its recipe path: {choreography: [{name, kit, given}]} when any gives one, else {}. */
+function choreographyOfWorlds(storyPath, storyWorld, stages) {
+  const given = worldsOf(storyPath, storyWorld, stages).filter(([, w]) => w?.instance?.choreography && typeof w.instance.choreography === 'object')
+    .map(([name, w]) => Object.freeze({name, kit: w.kit, given: w.instance.choreography}));
+  return given.length ? {choreography: Object.freeze(given)} : {};
 }
 
 /** The recipe's worlds as [path, world]: the story's (its path `story`), then each stage's (`stages[1]`). */

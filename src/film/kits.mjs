@@ -28,6 +28,7 @@ export function loadKits(state) {
     if (!kit) throw new Error(`No story kit "${spec?.kit}" for ${where} (have: ${Object.keys(storyKits).join(', ')})`);
     // A camera speed covers EVERY camera move, so a world whose kit cannot follow it refuses the note.
     if (notes.speed !== 1 && !kit.motion?.includes('cameraSpeed')) throw new Error(`note "${notes.speedNote.note}": ${where} is drawn by the kit "${spec.kit}", which does not take a camera speed (a story kit that does lists motion: ['cameraSpeed'] and divides its camera moves' seconds by motion.cameraSpeed)`);
+    usesMarks(kit, spec.kit);
     worldKits.add(spec.kit);
     // A context kit's context also says which recipe entry the world is for (`where`: the story, or stage <scene>).
     const instance = usesContext(kit, spec.kit) ? kit.compile(spec, Object.freeze({...context, where})) : kit.compile(spec, clock, motion);
@@ -65,6 +66,16 @@ function usesContext(storyKit, name) {
   const asked = storyKit.context ?? false;
   if (typeof asked !== 'boolean') throw new Error(`The story kit "${name}" declares context: ${JSON.stringify(asked)}; context is true (compile(spec, context)) or false / left out (compile(spec, clock, motion))`);
   return asked;
+}
+
+/**
+ * Whether a story kit says it marks what it draws (`marks: true`: its pieces drawn inside footprint-storyreel/drawn ·
+ * owned), which asks the review's choreography check to read them; false or left out, the check is not asked.
+ */
+function usesMarks(storyKit, name) {
+  const said = storyKit.marks ?? false;
+  if (typeof said !== 'boolean') throw new Error(`The story kit "${name}" declares marks: ${JSON.stringify(said)}; marks is true (its pieces are drawn inside owned(…), and the review's choreography check reads them) or false / left out`);
+  return said;
 }
 
 /** A world's optional `cameraMoves` (when its kit's own camera moves: [{from, to}] in seconds), checked. */

@@ -231,6 +231,10 @@
       "types": "./types/sub/decorative.d.ts",
       "default": "./src/decorative.mjs"
     },
+    "./drawn": {
+      "types": "./types/sub/drawn.d.ts",
+      "default": "./src/drawn.mjs"
+    },
     "./captions": {
       "types": "./types/sub/captions.d.ts",
       "default": "./src/captions.mjs"
