@@ -74,7 +74,7 @@ export function planFor({raw, story, spec, name, where, clock, ends, hand = null
     return now;
   };
   const viewAt = (t) => (standsBack ? home : at(t).view);
-  return Object.freeze({mode: side.mode, room: side.room, plan, intent, kit: deepFreeze(kit), paths, things, standsBack, findingsFor,
+  return Object.freeze({mode: side.mode, room: side.room, until: Number.isFinite(ends) ? ends : Infinity, marks: story.marks === true, plan, intent, kit: deepFreeze(kit), paths, things, standsBack, findingsFor,
     at, viewAt, cameraMoves: standsBack ? [] : pushMoves(plan), handle: Object.freeze({plan, at}), name, path});
 }
 

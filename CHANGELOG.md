@@ -45,6 +45,19 @@ pin unchanged). Design note: `docs/design/2026-12-choreography-recipe.md`; the f
   […] at 5.3 s, and its declared box under the frame's view {…} is […] (40 px apart, at most 1.5): the kit draws under
   another view than the plan's`). A planned kit that does not say `marks: true` is planned and drawn, and the plan check
   says the drawing is not checked against it.
+- **Only while the story is on screen**: a time the intent anchors past the story's screen time is refused at its path,
+  naming the scene it lands in (`story.choreography.beats[3].until: ["rule","That is the idea"] falls at 6.74 s, in scene
+  "rule" — the story is on screen 0.00–6.44 s: …`); the drawn check judges a planned world's samples only while it is on
+  screen (when every marking world is planned), so a page after the story is no fault of the plan's. A label's or key
+  word's words are at most 200 characters, refused at their field before anything measures them; a kit font the canvas
+  cannot read is refused at `text.label`.
+- **Drawn as planned**: besides presence and the view, the drawn check holds each planned piece and label to the plan at
+  t — its box beside the plan's under the frame's view (1.5 frame px, and in sheet mode the sheet's own 1.5 px × the zoom:
+  a sheet's marks are its whole pixels) and its alpha within 0.02: `drawn: "hero" is drawn at […] at 0 s, and the plan
+  puts it at […] under the frame's view {…} (270.7 px apart, at most 3.5): the kit draws it away from its plan`. A shadow
+  or an outline outside a piece's box is drawn as a part of it. A sheet hung under 1 is cut to its own box before the
+  plan's view is laid in, and a view past its edge is said. The plan's notes about still stretches the drawn check judged
+  are left out; the "a zoom applied inside owned" note is not said over a world whose camera StoryReel applies.
 - **The record**: `making-of.json` keeps `choreography` (each mover, stand, label, route and push with its why, the views,
   the decisions, the findings); `storyreel check` runs the plan again as a footprintjs chart (`runChoreographyFlow`),
   keeps its record beside the run (`<run>.choreography-<k>.record.jsonl`), and `storyreel log --run 1 --why callouts
@@ -60,7 +73,7 @@ pin unchanged). Design note: `docs/design/2026-12-choreography-recipe.md`; the f
 - `story.choreography` is the film's key now: a story kit that read a spec key of that name gets it no more.
 - The drawn check's summary lists the script critics footprint-story 0.44.0 reports as not run (`said-again (there are
   no lines …), one-name (there is no glossary …)`), and counts what it judged from footprint-story's own list (twelve
-  critics), so a record no critic could judge is `not run` again — 0.53.0 counted ten and could miss it.
+  critics), so a record no critic could judge is `not run` — counting ten (right with footprint-story 0.42) would have missed it under 0.44, which reports twelve; the miss came only with the bump, and never shipped.
 - `verdictLine({warnings})` takes a count per warning kind (`{'choreography-plan': n, choreography: m}`); a number is
   still the drawn check's.
 - A kit-camera world's marks are recorded as drawn (not rounded to the sheet's whole pixels, not cut at its edge); a

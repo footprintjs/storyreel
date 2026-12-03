@@ -35,7 +35,7 @@ test('C1: the example planned clean — the plan in one pass with no warning, th
   assert.equal(verdict(r, 'choreography').verdict, 'passed');
   assert.equal(verdict(r, 'choreography-plan').verdict, 'passed');
   assert.deepEqual(warnings(r).map(x => x.what), []);
-  assert.match(verdict(r, 'choreography-plan').summary, /^planned: story \(the sheet, clean in one pass\); 0 warnings, \d+ notes?$/);
+  assert.equal(verdict(r, 'choreography-plan').summary, 'planned: story (the sheet, clean in one pass)', 'its still-stretch notes left to the drawn check, which judged them');
 });
 
 test('C1: the drawn record\'s view is the plan\'s, and each declared thing is drawn where its view puts it', async () => {
@@ -93,7 +93,7 @@ test('C3, C25: storyreel check on the example as a project — clean reads clean
   const {readInputs, check, log} = await import('../src/tools.mjs'), {tempDir} = await import('./tmp.mjs');
   const project = fileURLToPath(new URL('./fixtures/choreography-planned/', import.meta.url));
   const out = tempDir('choreo-planned', t), clean = await check(await readInputs({cwd: project, out}));
-  assert.match(clean, /^clean — nothing to fix · \d+ pieces of advice\nthe whole film: 0\.00–6\.44 s of 6\.44 s — read: .*, choreography, choreography-plan\n/);
+  assert.match(clean, /^clean — nothing to fix · 1 piece of advice\nthe whole film: 0\.00–6\.44 s of 6\.44 s — read: .*, choreography, choreography-plan\n/);
   assert.match(clean, /\nchoreography: story — why each thing is where and when it is: storyreel log --run \S+ --why callouts --choreography story/);
   assert.doesNotMatch(clean, /drift/);
   const why = await log({cwd: project, out, run: 1, why: 'callouts', choreography: 'story'});
@@ -113,4 +113,50 @@ test('C26: a film without the key hands out nothing of a plan, and its review as
   const r = await reviewPart(f);
   assert.ok(!verdict(r, 'choreography-plan'));
   assert.ok(!r.ran.includes('choreography-plan'));
+});
+
+// ── the fix round (PR #146 review): S1 and the small items ──
+
+/** The example kit drawing against the plan in one way: `change(now)` is what its draw is handed instead of the plan. */
+const liar = change => ({...stopsKit, story: {...stopsKit.story, compile(spec, context) {
+  const world = stopsKit.story.compile(spec, context);
+  return {...world, draw: (ctx, t, spot, now) => world.draw(ctx, t, spot, change(now))};
+}}});
+const lied = async change => reviewPart(await compileFilm({storyboard, timings: evenTimings(storyboard, {tail: 1.2}), recipe, kits: [liar(change)], root: dir}));
+const drawnWords = r => r.findings.filter(f => f.what.startsWith('drawn: ')).map(f => f.what);
+
+test('S1: a piece or label drawn away from its planned box, or at an alpha of its own, is said once, where it is worst', async () => {
+  const up = await lied(now => ({...now, pieces: now.pieces.map(p => ({...p, box: [p.box[0], p.box[1] - 200, p.box[2], p.box[3] - 200]}))}));
+  assert.deepEqual(drawnWords(up).length, 1);
+  assert.match(drawnWords(up)[0], /^drawn: "hero" is drawn at \[\d+, -?\d+, \d+, -?\d+\] at \d+(\.\d)? s, and the plan puts it at \[\d+, \d+, \d+, \d+\] under the frame's view \{z: 1\.35, tx: -280, ty: -264\.5\} \(27\d(\.\d)? px apart, at most 3\.5\): the kit draws it away from its plan$/);
+  const aside = await lied(now => ({...now, labels: now.labels.map(l => (l.id === 'name-b' ? {...l, ink: {...l.ink, origin: [l.ink.origin[0] - 300, l.ink.origin[1] + 40]}} : l))}));
+  assert.ok(drawnWords(aside).some(w => /^drawn: "name-b" is drawn at .* \(\d{3}(\.\d)? px apart, at most 3\.5\): the kit draws it away from its plan$/.test(w)), JSON.stringify(drawnWords(aside)));
+  const faint = await lied(now => ({...now, pieces: now.pieces.map(p => ({...p, alpha: p.alpha * .3}))}));
+  assert.ok(drawnWords(faint).some(w => /^drawn: "hero" is drawn at alpha 0\.3 at [\d.]+ s, and the plan has it at 1 \(0\.7 apart, at most 0\.02\): the kit draws it at an alpha of its own$/.test(w)), JSON.stringify(drawnWords(faint)));
+  assert.equal(faint.findings.find(f => f.what.startsWith('drawn: "hero" is drawn at alpha')).fix, 'draw "hero" at the alpha the plan hands the draw (now\'s alpha), with an opaque colour');
+});
+
+test('S1: the clean example draws every piece and label where the plan puts them: no drawn: finding (the kit camera\'s own: choreography-kit-camera.test.mjs, C17)', async () => {
+  assert.deepEqual(drawnWords(await reviewPart(await film())), []);
+});
+
+test('small: the plan\'s notes about still stretches the drawn check judged are left out; a kit that does not mark keeps them', async () => {
+  const r = await reviewPart(await film());
+  assert.deepEqual(r.findings.filter(f => f.kind === 'choreography-plan-note').map(f => f.what), []);
+  assert.equal(verdict(r, 'choreography-plan').summary, 'planned: story (the sheet, clean in one pass)');
+  const unmarked = {...stopsKit, story: {...stopsKit.story, marks: false}};
+  const u = await reviewPart(await compileFilm({storyboard, timings: evenTimings(storyboard, {tail: 1.2}), recipe, kits: [unmarked], root: dir}));
+  assert.ok(u.findings.some(f => f.kind === 'choreography-plan-note' && f.what.startsWith('schedule: the plan changes nothing from')));
+});
+
+test('small: a planned sheet-mode world is laid under StoryReel\'s camera — no "a zoom applied inside owned" note while it is on screen', async () => {
+  // the rule on its own (drawn/check.mjs · unseenOf): a mark whose digest changes at each sample while its box scales
+  const {unseenOf} = await import('../src/drawn/check.mjs');
+  const frames = [0, .1, .2, .3, .4].map((t, k) => ({t, view: {z: 1 + k / 10, tx: 0, ty: 0}, marks: [{id: 'badge-b', owner: 'b', role: 'badge', box: [100, 100, 100 + 30 * (1 + k / 10), 100 + 30 * (1 + k / 10)], alpha: 1, kind: 'path', sig: `s${k}`}]}));
+  const places = {sceneEntry: () => 'story'}, window = {from: 0, to: .4}, zoom = h => h.what.includes('changes its drawing at every sample its box scales');
+  assert.equal(unseenOf({choreography: [{name: 'story', kit: 'stops', overlay: false}]}, frames, {window, places}).filter(zoom).length, 1, 'a kit\'s own world: said, as in 0.53.0');
+  const planned = {choreography: [{name: 'story', kit: 'stops', overlay: false, planned: {mode: 'sheet', until: 6}}]};
+  assert.equal(unseenOf(planned, frames, {window, places}).filter(zoom).length, 0, 'a planned sheet world: StoryReel applies its camera, the fix could not be done');
+  const kitCamera = {choreography: [{name: 'story', kit: 'map', overlay: false, planned: {mode: 'kit', until: 6}}]};
+  assert.equal(unseenOf(kitCamera, frames, {window, places}).filter(zoom).length, 1, 'a kit camera applies its own view: still said');
 });

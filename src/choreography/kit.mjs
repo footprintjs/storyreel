@@ -16,6 +16,7 @@
  * under (the drawn check's view cross-check). Everything else is footprint-story's to check (readKit): its refusals
  * come back in the kit's name.
  */
+import {createCanvas} from '@napi-rs/canvas';
 import {CHOREOGRAPHY} from 'footprint-story/choreography';
 import {plainCopy, shown} from './read.mjs';
 
@@ -26,6 +27,7 @@ export const CAMERA_MODES = Object.freeze(['sheet', 'kit']);
 /** The sheet a kit's world is drawn on (sheet mode: the world itself). */
 export const SHEET = Object.freeze([0, 0, 1600, 900]);
 const FONT_MOST = 200;
+const fontReader = createCanvas(1, 1).getContext('2d');
 
 /**
  * The kit's side, read: {mode, room, kit: footprint-story's kit argument (without `measured`), fonts: {label, keyword}}.
@@ -65,6 +67,8 @@ export function readKitSide(story, spec, {name, where, theme = null}) {
   for (const [k, f] of Object.entries(text)) {
     if (!['label', 'keyword'].includes(k)) throw new Error(`${who}.text has ${JSON.stringify(k)} — it takes label and keyword (the font each is drawn in)`);
     if (!(typeof f === 'string' && f.trim() && f.length <= FONT_MOST)) throw new Error(`${who}.text.${k} is a canvas font, "600 28px sans-serif" — not ${shown(f)}`);
+    // the canvas's own reading of a font, asked here so its refusal names the field (it would come bare from the measure)
+    try { fontReader.font = f; } catch (e) { throw new Error(`${who}.text.${k} is a canvas font, "600 28px sans-serif" — not ${shown(f)} (the canvas reads no font in it)`, {cause: e}); }
   }
   const kit = {things: side.things, pieces: side.pieces, ...(side.safe !== undefined ? {safe: side.safe} : {}), ...(side.routeWidth !== undefined ? {routeWidth: side.routeWidth} : {})};
   return Object.freeze({mode, room, kit, fonts: Object.freeze({label: text.label ?? null, keyword: text.keyword ?? null}), who});

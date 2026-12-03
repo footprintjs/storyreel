@@ -212,7 +212,8 @@ await assert.rejects(compileFilm({storyboard, recipe, kits: [stops], timings: ev
   until?}`, `{hide, at}`, `{keyword: id, text, on, at, until?}`, `{change: piece, stop, from, to, beats: [out, struck,
   in]}`, `{spot: thing, at, until}`, `{close: thing, at, until, why}`. Every time is an anchor: `["scene", "words"]` is
   the phrase as said (the move may happen anywhere in it), `["scene", "words", 1.5]` or `["scene", "{moment}"]` one
-  moment, or seconds. The story's world only: a world stage with `choreography` is refused, saying why.
+  moment, or seconds — each while the story is on screen (one past it is refused, naming the scene it lands in). The
+  story's world only: a world stage with `choreography` is refused, saying why.
 - **The kit's side**: `choreography` beside `compile` (an object, or a function of the spec, as `direction` is):
   `{things, pieces, text, camera?, room?, safe?, routeWidth?}` in world px; it compiles with `context: true` and gets
   `context.choreography = {plan, at(t)}` (routes' points, a mover's times for a sound). `draw(ctx, t, spot, now)` (and

@@ -27,9 +27,26 @@ function momentOf(plan, who) {
   return piece?.shown[0]?.enters ?? null;
 }
 
-/** One planned world's findings as the review's hits (see the module's header). */
+/**
+ * The still stretch a planner's note is about, [from, to], or null: footprint-story names it in `who` — `opening` (a
+ * stretch inside the first 6 s) or `still at 4.91 s` (one that starts there).
+ */
+function stretchOf(f, until) {
+  if (f.level !== 'note' || f.planner !== 'schedule' || typeof f.who !== 'string') return null;
+  if (f.who === 'opening') return [0, Math.min(6, until)];
+  const m = /^still at (\d+(?:\.\d+)?) s$/.exec(f.who);
+  return m ? [+m[1], +m[1]] : null;
+}
+
+/**
+ * One planned world's findings as the review's hits (see the module's header). A note about a still stretch the drawn
+ * check judges in this window (the kit marks its drawing: the rests critic reads what was really drawn there) is left
+ * out — the plan only said the stretch would be judged if the kit moved something, and now it has been.
+ */
 export function planHits(entry, window) {
-  const {plan, findings, paths} = entry;
+  const {plan, paths} = entry, until = entry.until ?? Infinity;
+  const judged = (f) => { const st = entry.marks ? stretchOf(f, until) : null; return Boolean(st) && st[0] >= window.from - 1e-9 && st[1] <= window.to + 1e-9; };
+  const findings = entry.findings.filter((f) => !judged(f));
   return findings.map((f) => {
     const t = momentOf(plan, f.who) ?? (Number.isFinite(f.at) ? f.at : window.from);
     const where = paths.ids.get(f.who) ?? (/^(focus\.keys|camera|notes)\[\d+\]$/.test(f.who ?? '') ? f.who : paths.root);

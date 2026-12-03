@@ -118,6 +118,9 @@ warning naming it and the fix `camera: 'kit' with a room larger than the sheet`.
     its declared box under the frame's view {z, tx, ty} is [x0, y0, x1, y1]: the kit draws under another view than the
     plan's · fix: apply now.view before drawing, and draw each thing at its declared box`. In kit mode this keeps "the
     record is what was drawn" true; in sheet mode it catches a declaration that is not the drawing.
+  - *drawn* (review round): each planned piece's and label's box beside the plan's at t under the frame's view (1.5
+    frame px, plus the sheet's own 1.5 px × zoom in sheet mode) and its alpha within 0.02. All of these judge a planned
+    world only while it is on screen; an anchor past the story's screen time is refused, naming its scene.
 - **A film without the key**: nothing runs or is added; compile, record, pins and review byte-identical (row C26).
 
 ## 6. The record

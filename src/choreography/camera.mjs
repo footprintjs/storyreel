@@ -63,20 +63,20 @@ export function standsBackFinding(plan, hand) {
 }
 
 /**
- * Sheet mode: each view (home, each close) that shows the frame past the sheet's edge, as a warning naming it — nothing
- * is drawn past a sheet, so the paper shows there. `hang` is the world's: a sheet hung under 1 shows the paper by design,
- * and is not judged.
+ * Sheet mode: each view (home, each close) that shows the frame — or a sheet hung under 1, its own box — past the
+ * sheet's edge, as a warning naming it: nothing is drawn past a sheet, so the paper shows there (drawWorld cuts a hung
+ * sheet's view to its box). `hang` is the world's.
  */
 export function sheetEdges(plan, hang = 1) {
-  if (hang < 1) return [];
-  const out = [];
+  const out = [], hung = hang < 1;
   for (const [name, v] of Object.entries(plan.framings)) {
+    // in the sheet's own px: what the view leaves of the sheet's box, which is the frame (hang 1) or the hung sheet's box
     const box = [SHEET[0] * v.z + v.tx, SHEET[1] * v.z + v.ty, SHEET[2] * v.z + v.tx, SHEET[3] * v.z + v.ty];
     const past = [['left', box[0]], ['top', box[1]], ['right', 1600 - box[2]], ['bottom', 900 - box[3]]].filter(([, d]) => d > .5).map(([side, d]) => `${side} ${Math.ceil(d)} px`);
     if (!past.length) continue;
     const push = plan.pushes.find((p) => p.framing === name);
     out.push({planner: 'camera', critic: null, who: name, level: 'warn', at: push ? push.at : 0,
-      message: `the view "${name}" {z: ${r2(v.z)}, tx: ${r2(v.tx)}, ty: ${r2(v.ty)}} shows the frame past the sheet's edge (${past.join(', ')}): in sheet mode nothing is drawn past the sheet, so the paper shows there`,
+      message: `the view "${name}" {z: ${r2(v.z)}, tx: ${r2(v.tx)}, ty: ${r2(v.ty)}} shows ${hung ? `the sheet's hung box (hang ${hang})` : 'the frame'} past the sheet's edge (${past.join(', ')}${hung ? ' of the sheet' : ''}): in sheet mode nothing is drawn past the sheet, so the paper shows there`,
       fix: 'say camera: "kit" with a room larger than the sheet in the kit\'s choreography (a kit camera\'s world may be larger than the sheet), or move the stops in from the edges'});
   }
   return out;

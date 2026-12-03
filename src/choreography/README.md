@@ -67,6 +67,9 @@ planner could not do).
   Within the drawn record's 1 px rule.
 - **Ink**: a label is measured at (0, 0) in its font, default alignment and baseline; the sample hands
   `ink: {font, origin}` so `fillText(text, ...origin)` lays the ink on the planned box (within 1 px: the example's test).
+- **On screen only.** Every time the intent anchors must fall while the story is on screen (to the scene before its first
+  stage, or a pushIn's board end): past it, refused naming the scene it lands in. The drawn check judges a planned world's
+  samples only while it is on screen.
 - **The story only.** footprint-story judges a film's opening on the film clock; a later world is not in it. A world stage
   with `choreography` is refused, saying so.
 - **The recipe's getters**: the intent's reader never runs one, but a recipe as a whole is copied (strings, cast) before

@@ -201,3 +201,47 @@ test('the plan at t in the draw: a flight\'s middle is on the way, travelling; t
   const want = [now.box[0] * v.z + v.tx, now.box[1] * v.z + v.ty, now.box[2] * v.z + v.tx, now.box[3] * v.z + v.ty];
   assert.ok(want.every((x, i) => Math.abs(x - hero.box[i]) <= 1 + v.z), `${JSON.stringify(hero.box)} beside ${JSON.stringify(want)}`);
 });
+
+// ── the fix round (PR #146 review): B1, S2, S3 ──
+
+const twoScenes = {title: 'Planned, then a page', scenes: [...board.scenes, {id: 'rule', narration: 'That is the idea: one mover at a time, and the stop answers after.'}]};
+const withStage = (choreography, kit = plannedKit()) => compileFilm({storyboard: twoScenes, timings: evenTimings(twoScenes, {tail: 1.2}),
+  recipe: {story: {kit: kit.name, choreography}, stages: [{type: 'code', scene: 'rule', title: 'The rule', code: {file: 'hello/rule.ts'}}]}, kits: [kit], root: new URL('../examples/', import.meta.url).pathname});
+
+test('B1: a story followed by a stage — the drawn check judges the plan only while the story is on screen: no word about what a later picture does not draw', async () => {
+  // the example film, with a second scene drawn as a code page (the probe of the review)
+  const {stopsKit} = await import('../examples/choreography/kit.mjs'), {readFileSync} = await import('node:fs');
+  const ex = new URL('../examples/choreography/', import.meta.url), read = n => JSON.parse(readFileSync(new URL(n, ex), 'utf8'));
+  const sb = read('storyboard.json'), recipe = read('recipe.json');
+  sb.scenes.push({id: 'rule', narration: 'That is the idea: one mover at a time, and the stop answers after.'});
+  const f = await compileFilm({storyboard: sb, timings: evenTimings(sb, {tail: 1.2}), recipe: {...recipe, stages: [{type: 'code', scene: 'rule', title: 'The rule', code: {file: 'hello/rule.ts'}}]}, kits: [stopsKit], root: new URL('../examples/', import.meta.url).pathname});
+  const story = plan(f).until;
+  assert.ok(story < f.total - 3, `the story ends at ${story} s of ${f.total}`);
+  const r = await reviewPart(f), said = r.findings.filter(x => x.kind === 'choreography' || x.kind === 'choreography-plan');
+  assert.deepEqual(said.map(x => x.what), [], 'no planned:, view:, drawn: or critic warning about the page after the story');
+  assert.match(r.verdicts.find(v => v.check === 'choreography').summary, /^9\d frames at 15 a second/, 'the samples judged are the story\'s');
+});
+
+test('B1: a time past the story\'s screen time is refused at its path, naming the scene it lands in', async () => {
+  const late = intentOf({beats: [...BEATS, {close: 'b', at: ['trip', 'it answers'], until: ['rule', 'That is the idea'], why: 'x'}]});
+  await assert.rejects(withStage(late), {message: /^story\.choreography\.beats\[3\]\.until: \["rule","That is the idea"\] falls at \d+\.\d\d s, in scene "rule" — the story is on screen 0\.00–\d+\.\d\d s: anchor it on a phrase the story's own scenes say$/});
+  await assert.rejects(withStage(intentOf({beats: [...BEATS, {show: 'name-a', at: ['rule', 'one mover']}]})), {message: /^story\.choreography\.beats\[3\]\.at: \["rule","one mover"\] falls at \d+\.\d\d s, in scene "rule"/});
+  await assert.rejects(withStage(intentOf({ends: ['rule', 'after']})), {message: /^story\.choreography\.ends: \["rule","after"\] falls at \d+\.\d\d s, in scene "rule"/});
+});
+
+test('S3: a kit font the canvas cannot read, and a label of a million characters, are refused at their own field', async () => {
+  await assert.rejects(film(intentOf(), plannedKit({text: {label: 'not a font at all'}})), {message: 'the story: the kit "planned"\'s choreography.text.label is a canvas font, "600 28px sans-serif" — not "not a font at all" (the canvas reads no font in it)'});
+  const t0 = performance.now();
+  await assert.rejects(film(intentOf({labels: [{id: 'name-a', of: 'a', text: 'x'.repeat(1e6)}, LABELS[1]]})), {message: 'story.choreography.labels[0].text is a label\'s words, at most 200 characters — not 1000000: write a shorter label'});
+  assert.ok(performance.now() - t0 < 200, 'refused before anything measures it');
+});
+
+test('S2: sheet mode, a sheet hung under 1 — the plan\'s view is cut to the hung sheet, and a view past its edge is said', async () => {
+  const {drawnAt} = await import('../src/drawn/frame.mjs'), sheet = [240, 142.5, 1360, 772.5];
+  const f = await film(intentOf({beats: [...BEATS, CLOSE]}), plannedKit({}, {extra: {hang: .7}}));
+  const p = plan(f).plan.pushes[0], frame = drawnAt(f, p.at + p.inSeconds + .1);
+  for (const m of frame.marks) assert.ok(m.box[0] >= sheet[0] - 1 && m.box[1] >= sheet[1] - 1 && m.box[2] <= sheet[2] + 1 && m.box[3] <= sheet[3] + 1, `"${m.id}" at ${JSON.stringify(m.box)} spills past the hung sheet ${JSON.stringify(sheet)}`);
+  const wide = {things: {a: {role: 'stop', box: [10, 410, 130, 530], ports: {out: [130, 470]}}, b: {role: 'stop', box: [1470, 410, 1590, 530], ports: {in: [1470, 470]}}}};
+  const w = warns(await film(intentOf(), plannedKit(wide, {extra: {hang: .7}}))).find(x => x.planner === 'camera');
+  assert.match(w.message, /^the view "home" \{z: 0\.\d+, tx: [-\d.]+, ty: [-\d.]+\} shows the sheet's hung box \(hang 0\.7\) past the sheet's edge \(.+ px of the sheet\): in sheet mode nothing is drawn past the sheet, so the paper shows there$/);
+});

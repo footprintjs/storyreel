@@ -34,7 +34,8 @@ export function worldDrawing(state) {
     if (camera) aim(ctx, camera);
     ctx.drawImage(blank, 0, 0);
     const stamp = planned?.mode === 'sheet'
-      ? c => { c.save(); c.translate(w.BX, w.BY); c.scale(w.S, w.S); c.translate(view.tx, view.ty); c.scale(view.z, view.z); c.drawImage(sheet, 0, 0); c.restore(); }
+      // a sheet hung under 1 (or in its cloud) shows only its own box: the plan's view is laid inside it, cut to it
+      ? c => { c.save(); c.translate(w.BX, w.BY); c.scale(w.S, w.S); if (w.S < 1 || w.frame) { c.beginPath(); c.rect(0, 0, 1600, 900); c.clip(); } c.translate(view.tx, view.ty); c.scale(view.z, view.z); c.drawImage(sheet, 0, 0); c.restore(); }
       : c => c.drawImage(sheet, w.BX, w.BY, 1600 * w.S, 900 * w.S);
     if (w.frame) drawThought(ctx, w.frame.cloud, stamp, {age: t - w.thoughtFrom, color: w.frame.color, ink: w.frame.ink, backdrop: w.frame.backdrop, theme: paper});
     else if (w.S < 1) { ctx.save(); ctx.shadowColor = SHEET_SHADOW; ctx.shadowBlur = 26; ctx.shadowOffsetY = 8; stamp(ctx); ctx.restore(); }
