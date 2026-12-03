@@ -9,10 +9,11 @@ import {compileFilm, evenTimings} from '../src/index.mjs';
 import {reviewPart} from '../src/review.mjs';
 import {drawnAt} from '../src/drawn/frame.mjs';
 import {stopsKit, FAULTS, withFault} from '../examples/choreography/kit.mjs';
+import {widened, WIDTHS} from './fixtures/widen.mjs';
 
 const dir = fileURLToPath(new URL('../examples/choreography/', import.meta.url));
 const read = f => JSON.parse(readFileSync(dir + f, 'utf8')), storyboard = read('storyboard.json'), recipe = read('recipe.json');
-const film = (fault = null) => compileFilm({storyboard, timings: evenTimings(storyboard, {tail: 1.2}), recipe: withFault(recipe, fault), kits: [stopsKit], root: dir});
+const film = (fault = null, width = 1) => compileFilm({storyboard, timings: evenTimings(storyboard, {tail: 1.2}), recipe: withFault(recipe, fault), kits: [widened(stopsKit, width)], root: dir});
 const verdict = (r, check) => r.verdicts.find(v => v.check === check);
 const warnings = r => r.findings.filter(f => f.kind === 'choreography' || f.kind === 'choreography-plan');
 
@@ -21,8 +22,8 @@ test('C1: the recipe holds no coordinate and no start time — only ids, words a
   walk(recipe.story.choreography, 'story.choreography');
 });
 
-test('C1: the example planned clean — the plan in one pass with no warning, the drawn check passed with none, the verdicts advisory', async () => {
-  const f = await film(), [entry] = f.choreographyPlans, plan = entry.plan;
+for (const width of WIDTHS) test(`C1: the example planned clean — the plan in one pass with no warning, the drawn check passed with none, the verdicts advisory (every text measured ${width} × as wide)`, async () => {
+  const f = await film(null, width), [entry] = f.choreographyPlans, plan = entry.plan;
   assert.equal(entry.mode, 'sheet');
   assert.equal(plan.decisions.label, 'clean in one pass');
   assert.deepEqual(entry.findings.filter(x => x.level === 'warn'), []);
@@ -136,14 +137,16 @@ test('S1: a piece or label drawn away from its planned box, or at an alpha of it
   assert.equal(faint.findings.find(f => f.what.startsWith('drawn: "hero" is drawn at alpha')).fix, 'draw "hero" at the alpha the plan hands the draw (now\'s alpha), with an opaque colour');
 });
 
-test('S1: the clean example draws every piece and label where the plan puts them: no drawn: finding (the kit camera\'s own: choreography-kit-camera.test.mjs, C17)', async () => {
-  assert.deepEqual(drawnWords(await reviewPart(await film())), []);
+for (const width of WIDTHS) test(`S1: the clean example draws every piece and label where the plan puts them: no drawn: finding, every text measured ${width} × as wide (the kit camera's own: choreography-kit-camera.test.mjs, C17)`, async () => {
+  assert.deepEqual(drawnWords(await reviewPart(await film(null, width))), []);
 });
 
 test('small: the plan\'s notes about still stretches the drawn check judged are left out; a kit that does not mark keeps them', async () => {
-  const r = await reviewPart(await film());
-  assert.deepEqual(r.findings.filter(f => f.kind === 'choreography-plan-note').map(f => f.what), []);
-  assert.equal(verdict(r, 'choreography-plan').summary, 'planned: story (the sheet, clean in one pass)');
+  for (const width of WIDTHS) {
+    const r = await reviewPart(await film(null, width));
+    assert.deepEqual(r.findings.filter(f => f.kind === 'choreography-plan-note').map(f => f.what), [], `${width} × as wide`);
+    assert.equal(verdict(r, 'choreography-plan').summary, 'planned: story (the sheet, clean in one pass)', `${width} × as wide`);
+  }
   const unmarked = {...stopsKit, story: {...stopsKit.story, marks: false}};
   const u = await reviewPart(await compileFilm({storyboard, timings: evenTimings(storyboard, {tail: 1.2}), recipe, kits: [unmarked], root: dir}));
   assert.ok(u.findings.some(f => f.kind === 'choreography-plan-note' && f.what.startsWith('schedule: the plan changes nothing from')));

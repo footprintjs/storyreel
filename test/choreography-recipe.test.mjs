@@ -208,9 +208,10 @@ const twoScenes = {title: 'Planned, then a page', scenes: [...board.scenes, {id:
 const withStage = (choreography, kit = plannedKit()) => compileFilm({storyboard: twoScenes, timings: evenTimings(twoScenes, {tail: 1.2}),
   recipe: {story: {kit: kit.name, choreography}, stages: [{type: 'code', scene: 'rule', title: 'The rule', code: {file: 'hello/rule.ts'}}]}, kits: [kit], root: new URL('../examples/', import.meta.url).pathname});
 
-test('B1: a story followed by a stage — the drawn check judges the plan only while the story is on screen: no word about what a later picture does not draw', async () => {
-  // the example film, with a second scene drawn as a code page (the probe of the review)
-  const {stopsKit} = await import('../examples/choreography/kit.mjs'), {readFileSync} = await import('node:fs');
+for (const width of [1, 1.15, 1.3]) test(`B1: a story followed by a stage — the drawn check judges the plan only while the story is on screen: no word about what a later picture does not draw (every text measured ${width} × as wide)`, async () => {
+  // the example film, with a second scene drawn as a code page (the probe of the review); WIDTHS (test/fixtures/widen.mjs)
+  const {stopsKit: kit} = await import('../examples/choreography/kit.mjs'), {readFileSync} = await import('node:fs'), {widened} = await import('./fixtures/widen.mjs');
+  const stopsKit = widened(kit, width);
   const ex = new URL('../examples/choreography/', import.meta.url), read = n => JSON.parse(readFileSync(new URL(n, ex), 'utf8'));
   const sb = read('storyboard.json'), recipe = read('recipe.json');
   sb.scenes.push({id: 'rule', narration: 'That is the idea: one mover at a time, and the stop answers after.'});

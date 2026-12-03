@@ -11,14 +11,15 @@ import {reviewPart} from '../src/review.mjs';
 import {drawnAt} from '../src/drawn/frame.mjs';
 import {VIEW_TOLERANCE} from '../src/drawn/planned.mjs';
 import {mapKit, STOPS} from './fixtures/choreography-kit-camera/kit.mjs';
+import {widened, WIDTHS} from './fixtures/widen.mjs';
 
 const dir = fileURLToPath(new URL('./fixtures/choreography-kit-camera/', import.meta.url));
 const read = f => JSON.parse(readFileSync(dir + f, 'utf8')), storyboard = read('storyboard.json'), recipe = read('recipe.json');
-const film = (spec = {}) => compileFilm({storyboard, timings: evenTimings(storyboard, {tail: .8}), recipe: {story: {...recipe.story, ...spec}}, kits: [mapKit], root: dir});
+const film = (spec = {}, width = 1) => compileFilm({storyboard, timings: evenTimings(storyboard, {tail: .8}), recipe: {story: {...recipe.story, ...spec}}, kits: [widened(mapKit, width)], root: dir});
 const warnings = r => r.findings.filter(f => f.kind === 'choreography' || f.kind === 'choreography-plan');
 
-test('C17: a world twice the sheet wide, home under 1, a close at the planner\'s most — planned and drawn clean, no warning for the zoom alone', async () => {
-  const f = await film(), [entry] = f.choreographyPlans, {plan} = entry;
+for (const width of WIDTHS) test(`C17: a world twice the sheet wide, home under 1, a close at the planner's most — planned and drawn clean, no warning for the zoom alone (every text measured ${width} × as wide)`, async () => {
+  const f = await film({}, width), [entry] = f.choreographyPlans, {plan} = entry;
   assert.equal(entry.mode, 'kit');
   assert.ok(plan.framings.home.z < 1, `home ${plan.framings.home.z}`);
   const close = plan.framings[plan.pushes[0].framing];
@@ -26,6 +27,7 @@ test('C17: a world twice the sheet wide, home under 1, a close at the planner\'s
   assert.deepEqual(entry.findings.filter(x => x.level === 'warn'), []);
   assert.equal(plan.decisions.label, 'clean in one pass');
   assert.deepEqual(f.kits.map.story.choreography({}).room, [0, 0, 3200, 900]);
+  assert.deepEqual(plan.callouts.map(c => [c.id, c.side, c.clear]), [['name-a', 'below', true], ['name-c', 'below', true]]);
   const r = await reviewPart(f);
   assert.deepEqual(warnings(r).map(x => x.what), []);
   assert.equal(r.verdicts.find(v => v.check === 'choreography').verdict, 'passed');

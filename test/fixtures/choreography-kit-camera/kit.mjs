@@ -3,7 +3,8 @@
  * the first to the last, and a close on the middle one. The world is the kit's room [0, 0, 3200, 900]; the planner's home
  * zooms out under 1 to hold it, and the close goes in to the planner's most. The kit applies the plan's view itself
  * (now.view) before it draws; `wrongView: true` in its spec draws under another (40 px off), which the drawn check's view
- * cross-check finds. For test/choreography-kit-camera.test.mjs (case table C17, C18, C19).
+ * cross-check finds. Its names are short and set in a font that leaves room beneath each stop at any plausible glyph width
+ * (the test plans it with every text measured up to 1.3 × wider: test/fixtures/widen.mjs). For test/choreography-kit-camera.test.mjs (case table C17, C18, C19).
  */
 import {owned} from 'footprint-storyreel/drawn';
 
@@ -13,7 +14,7 @@ export const STOPS = Object.freeze([{id: 'a', x: 300}, {id: 'b', x: 1600}, {id: 
 export const mapKit = {name: 'map', story: {context: true, marks: true,
   choreography: spec => ({camera: 'kit', room: spec.room ?? ROOM,
     things: Object.fromEntries(STOPS.map(s => [s.id, {role: 'stop', box: [s.x - R, Y - R, s.x + R, Y + R], ports: {in: [s.x - R, Y], out: [s.x + R, Y]}}]).concat(spec.outside ? [['far', {role: 'device', box: [3300, 100, 3400, 200]}]] : [])),
-    pieces: {hero: {role: 'hero', size: [360, 216]}}, text: {label: '600 64px sans-serif'}}),
+    pieces: {hero: {role: 'hero', size: [360, 216]}}, text: {label: '600 48px sans-serif'}}),
   compile(spec, {choreography}) {
     const {plan} = choreography, off = spec.wrongView ? 40 : 0;
     return {hang: 1, draw(ctx, t, spot, now) {
