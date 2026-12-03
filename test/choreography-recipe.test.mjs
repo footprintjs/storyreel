@@ -23,7 +23,7 @@ function plannedKit(side = {}, {name = 'planned', marks = true, extra = {}, stor
   return {name, story: {context: true, marks, choreography: () => declared, ...story,
     compile: (spec, ctx) => ({hang: 1, ...extra, draw(c, t, spot, now) {
       for (const [id, th] of Object.entries(declared.things)) owned(c, {id, role: th.role, ...(th.owner ? {owner: th.owner} : {})}, () => { c.fillStyle = '#2d5c9a'; c.fillRect(th.box[0], th.box[1], th.box[2] - th.box[0], th.box[3] - th.box[1]); });
-      for (const l of now.labels) if (l.alpha > 0 && !(spec.skip ?? []).includes(l.id)) owned(c, {id: l.id, role: l.role}, () => { c.globalAlpha = l.alpha; c.fillStyle = '#1d2733'; c.font = l.ink.font; c.fillText(l.text, ...l.ink.origin); });
+      for (const l of now.labels) if (l.alpha > 0 && !(spec.skip ?? []).includes(l.id)) owned(c, {id: l.id, role: l.role}, () => { c.globalAlpha = l.alpha; c.fillStyle = '#1d2733'; if (l.ink) { c.font = l.ink.font; c.fillText(l.text, ...l.ink.origin); } else c.fillRect(l.box[0], l.box[1], l.box[2] - l.box[0], l.box[3] - l.box[1]); });
       for (const p of now.pieces) if (p.alpha > 0) owned(c, {id: p.id, role: p.role}, () => { c.globalAlpha = p.alpha; c.fillStyle = '#c8553d'; c.fillRect(p.box[0], p.box[1], p.box[2] - p.box[0], p.box[3] - p.box[1]); });
     }})}};
 }
@@ -58,7 +58,8 @@ test('C3: a go on a phrase shorter than its need warns at its beat, with the pla
 });
 
 test('C4: a label with no clear place warns naming each side\'s blocker, and is placed where it overlaps least', async () => {
-  const tight = {things: {a: {role: 'stop', box: [214, 424, 306, 516], ports: {out: [306, 470]}}, b: {role: 'stop', box: [1204, 424, 1296, 516], ports: {in: [1204, 470]}}}, text: {label: '600 40px sans-serif'}};
+  // the names' sizes handed (the kit's measured: no machine's glyphs), each wider than its stop at the room's edge
+  const tight = {things: {a: {role: 'stop', box: [214, 424, 306, 516], ports: {out: [306, 470]}}, b: {role: 'stop', box: [1204, 424, 1296, 516], ports: {in: [1204, 470]}}}, measured: {'name-a': [113, 30], 'name-b': [113, 30]}};
   const f = await film(intentOf(), plannedKit(tight));
   const w = warns(f).find(x => x.planner === 'callout' && x.who === 'name-a');
   assert.match(w.message, /^label "name-a" has no clear place within \d+ px of "a": below .+, above .+, right .+, left .+$/);
@@ -208,10 +209,10 @@ const twoScenes = {title: 'Planned, then a page', scenes: [...board.scenes, {id:
 const withStage = (choreography, kit = plannedKit()) => compileFilm({storyboard: twoScenes, timings: evenTimings(twoScenes, {tail: 1.2}),
   recipe: {story: {kit: kit.name, choreography}, stages: [{type: 'code', scene: 'rule', title: 'The rule', code: {file: 'hello/rule.ts'}}]}, kits: [kit], root: new URL('../examples/', import.meta.url).pathname});
 
-for (const width of [1, 1.15, 1.3]) test(`B1: a story followed by a stage — the drawn check judges the plan only while the story is on screen: no word about what a later picture does not draw (every text measured ${width} × as wide)`, async () => {
-  // the example film, with a second scene drawn as a code page (the probe of the review); WIDTHS (test/fixtures/widen.mjs)
-  const {stopsKit: kit} = await import('../examples/choreography/kit.mjs'), {readFileSync} = await import('node:fs'), {widened} = await import('./fixtures/widen.mjs');
-  const stopsKit = widened(kit, width);
+for (const width of [1, 1.15, 1.3]) test(`B1: a story followed by a stage — the drawn check judges the plan only while the story is on screen: no word about what a later picture does not draw (its names sized ${width} × the fixed table)`, async () => {
+  // the example film, with a second scene drawn as a code page (the probe of the review); sizes fixed: test/fixtures/sizes.mjs
+  const {stopsKit: kit} = await import('../examples/choreography/kit.mjs'), {readFileSync} = await import('node:fs'), {sized, EXAMPLE_SIZES} = await import('./fixtures/sizes.mjs');
+  const stopsKit = sized(kit, EXAMPLE_SIZES, width);
   const ex = new URL('../examples/choreography/', import.meta.url), read = n => JSON.parse(readFileSync(new URL(n, ex), 'utf8'));
   const sb = read('storyboard.json'), recipe = read('recipe.json');
   sb.scenes.push({id: 'rule', narration: 'That is the idea: one mover at a time, and the stop answers after.'});

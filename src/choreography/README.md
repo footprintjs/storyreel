@@ -67,6 +67,9 @@ planner could not do).
   Within the drawn record's 1 px rule.
 - **Ink**: a label is measured at (0, 0) in its font, default alignment and baseline; the sample hands
   `ink: {font, origin}` so `fillText(text, ...origin)` lays the ink on the planned box (within 1 px: the example's test).
+- **Sizes a kit hands** (`measured: {id: [w, h]}` beside `text`): a text the kit draws its own way — a sign, words fitted
+  to a box — is not measured and gets no `ink`. It is also how a test states sizes that no machine's glyphs change
+  (`test/fixtures/sizes.mjs`): a claim about the plan must not depend on the fonts of the machine running it.
 - **On screen only.** Every time the intent anchors must fall while the story is on screen (to the scene before its first
   stage, or a pushIn's board end): past it, refused naming the scene it lands in. The drawn check judges a planned world's
   samples only while it is on screen.

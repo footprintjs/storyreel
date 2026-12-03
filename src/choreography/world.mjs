@@ -34,11 +34,11 @@ function refusalOf(e, {path, who}) {
 }
 
 /** The texts a plan places, each with the font its role is drawn in: every label, every key word. */
-function textsOf(intent, fonts, who) {
-  const out = [];
+function textsOf(intent, fonts, who, given = {}) {
+  const out = [], own = (id) => Object.hasOwn(given, id);   // a text the kit hands the size of is its own to draw: not measured
   const font = (role, id) => { const f = fonts[role]; if (!f) throw new Error(`${who}.text.${role}: the intent places the ${role} "${id}", so the kit names the font it draws ${role}s in ("600 28px sans-serif")`); return f; };
-  for (const l of Array.isArray(intent.labels) ? intent.labels : []) if (typeof l?.id === 'string' && typeof l?.text === 'string') out.push({id: l.id, text: l.text, font: font('label', l.id)});
-  for (const b of Array.isArray(intent.beats) ? intent.beats : []) if (typeof b?.keyword === 'string' && typeof b?.text === 'string') out.push({id: b.keyword, text: b.text, font: font('keyword', b.keyword)});
+  for (const l of Array.isArray(intent.labels) ? intent.labels : []) if (typeof l?.id === 'string' && typeof l?.text === 'string' && !own(l.id)) out.push({id: l.id, text: l.text, font: font('label', l.id)});
+  for (const b of Array.isArray(intent.beats) ? intent.beats : []) if (typeof b?.keyword === 'string' && typeof b?.text === 'string' && !own(b.keyword)) out.push({id: b.keyword, text: b.text, font: font('keyword', b.keyword)});
   return out;
 }
 
@@ -50,7 +50,10 @@ function textsOf(intent, fonts, who) {
 export function planFor({raw, story, spec, name, where, clock, ends, hand = null, theme = null, path = 'story.choreography'}) {
   const {intent, paths} = readIntent(raw, {clock, ends, path});
   const side = readKitSide(story, spec, {name, where, theme});
-  const {measured, ink} = measureTexts(textsOf(intent, side.fonts, side.who));
+  const {measured: drawnSizes, ink} = measureTexts(textsOf(intent, side.fonts, side.who, side.given));
+  // the sizes the kit hands for texts it draws its own way, then each measured one (an id like __proto__ stays an own key)
+  const measured = {};
+  for (const [id, wh] of [...Object.entries(side.given), ...Object.entries(drawnSizes)]) Object.defineProperty(measured, id, {value: [...wh], enumerable: true, writable: true, configurable: true});
   const kit = {...side.kit, measured};
   let plan;
   try { plan = planChoreography(intent, kit); } catch (e) { throw refusalOf(e, {path, who: side.who}); }

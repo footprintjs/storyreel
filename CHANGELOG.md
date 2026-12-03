@@ -27,7 +27,9 @@ pin unchanged). Design note: `docs/design/2026-12-choreography-recipe.md`; the f
   the ink on the planned box (proven within 1 px on the example's labels). Mark each piece with the plan's id and the
   critics read the plan's routes, key words and reactions against it with no mapping.
 - **Texts measured by the drawn record**: each label and key word drawn once in its font inside `owned(…)`, its
-  recorded box handed to the planner as `measured` — the very measure the drawn check applies to the kit's drawing.
+  recorded box handed to the planner as `measured` — the very measure the drawn check applies to the kit's drawing. A kit
+  that draws a text its own way (a sign, words fitted to a box) hands its size in `measured` beside `text`: that one is
+  not measured, and its label comes with no `ink`.
 - **The plan's view is the world's own camera**: its pushes are the world's `cameraMoves`, so push notes and camera
   moves by name take turns with them in today's words, and a planned world owns its camera for the director. When the
   author's own key moves the camera while the story is on screen (a `camera` focus key, a camera move, a push note),

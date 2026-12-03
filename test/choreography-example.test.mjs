@@ -9,11 +9,12 @@ import {compileFilm, evenTimings} from '../src/index.mjs';
 import {reviewPart} from '../src/review.mjs';
 import {drawnAt} from '../src/drawn/frame.mjs';
 import {stopsKit, FAULTS, withFault} from '../examples/choreography/kit.mjs';
-import {widened, WIDTHS} from './fixtures/widen.mjs';
+import {sized, WIDTHS, EXAMPLE_SIZES} from './fixtures/sizes.mjs';
 
 const dir = fileURLToPath(new URL('../examples/choreography/', import.meta.url));
 const read = f => JSON.parse(readFileSync(dir + f, 'utf8')), storyboard = read('storyboard.json'), recipe = read('recipe.json');
-const film = (fault = null, width = 1) => compileFilm({storyboard, timings: evenTimings(storyboard, {tail: 1.2}), recipe: withFault(recipe, fault), kits: [widened(stopsKit, width)], root: dir});
+/** The example film: with `width`, its names' sizes are the fixed table × width (test/fixtures/sizes.mjs: no machine's glyphs); without, the machine's real font. */
+const film = (fault = null, width = null) => compileFilm({storyboard, timings: evenTimings(storyboard, {tail: 1.2}), recipe: withFault(recipe, fault), kits: [width === null ? stopsKit : sized(stopsKit, EXAMPLE_SIZES, width)], root: dir});
 const verdict = (r, check) => r.verdicts.find(v => v.check === check);
 const warnings = r => r.findings.filter(f => f.kind === 'choreography' || f.kind === 'choreography-plan');
 
@@ -22,7 +23,7 @@ test('C1: the recipe holds no coordinate and no start time — only ids, words a
   walk(recipe.story.choreography, 'story.choreography');
 });
 
-for (const width of WIDTHS) test(`C1: the example planned clean — the plan in one pass with no warning, the drawn check passed with none, the verdicts advisory (every text measured ${width} × as wide)`, async () => {
+for (const width of WIDTHS) test(`C1: the example planned clean — the plan in one pass with no warning, the drawn check passed with none, the verdicts advisory (its names sized ${width} × the fixed table)`, async () => {
   const f = await film(null, width), [entry] = f.choreographyPlans, plan = entry.plan;
   assert.equal(entry.mode, 'sheet');
   assert.equal(plan.decisions.label, 'clean in one pass');
@@ -44,6 +45,19 @@ test('C1: the drawn record\'s view is the plan\'s, and each declared thing is dr
   assert.deepEqual(frame.view, plan.framings.home);
   const a = frame.marks.find(m => m.id === 'a'), v = frame.view, box = [240, 410, 360, 530].map((x, i) => x * v.z + (i % 2 ? v.ty : v.tx));
   assert.ok(box.every((x, i) => Math.abs(x - a.box[i]) <= 1.5), `${JSON.stringify(a.box)} beside ${JSON.stringify(box)}`);
+});
+
+test('the real font, end to end: the example measured and drawn with this machine\'s glyphs plans every name and draws it as planned (only what no glyph width changes)', async () => {
+  const f = await film(), [entry] = f.choreographyPlans, plan = entry.plan, warned = new Set(entry.findings.filter(x => x.level === 'warn').map(x => x.who));
+  assert.deepEqual(plan.callouts.map(c => c.id), ['name-a', 'name-b']);
+  for (const c of plan.callouts) {
+    assert.equal(c.placed, true, `${c.id} placed`);
+    assert.ok(c.clear || warned.has(c.id), `${c.id}: clear, or the plan says why`);
+    assert.ok(c.box[2] - c.box[0] > 20, `${c.id} measured (${c.box[2] - c.box[0]} px wide)`);
+  }
+  const r = await reviewPart(f);
+  assert.deepEqual(r.findings.filter(x => /^(drawn|view|planned): /.test(x.what)).map(x => x.what), [], 'every name drawn as measured and planned');
+  assert.equal(verdict(r, 'choreography').verdict, 'passed');
 });
 
 /** What each fault must make the plan or the critics say (the words that matter; the rest of the line is their own). */
@@ -137,7 +151,7 @@ test('S1: a piece or label drawn away from its planned box, or at an alpha of it
   assert.equal(faint.findings.find(f => f.what.startsWith('drawn: "hero" is drawn at alpha')).fix, 'draw "hero" at the alpha the plan hands the draw (now\'s alpha), with an opaque colour');
 });
 
-for (const width of WIDTHS) test(`S1: the clean example draws every piece and label where the plan puts them: no drawn: finding, every text measured ${width} × as wide (the kit camera's own: choreography-kit-camera.test.mjs, C17)`, async () => {
+for (const width of WIDTHS) test(`S1: the clean example draws every piece and label where the plan puts them: no drawn: finding, its names sized ${width} × the fixed table (the kit camera's own: choreography-kit-camera.test.mjs, C17)`, async () => {
   assert.deepEqual(drawnWords(await reviewPart(await film(null, width))), []);
 });
 

@@ -10,6 +10,8 @@ export interface KitChoreography {
   pieces: ChoreographyKit['pieces'];
   /** The canvas font each label and key word is drawn in, and measured in ("600 28px sans-serif"). */
   text?: {label?: string; keyword?: string};
+  /** The size, world px, of each text the kit draws its own way (a sign, words fitted to a box): not measured, and handed no `ink` — the kit draws it into the plan's box. */
+  measured?: Readonly<Record<string, readonly [number, number]>>;
   /** 'sheet' (left out): the world is the 1600 × 900 sheet, StoryReel lays it under the plan's view. 'kit': the world is `room`, the kit applies now.view in its draw. */
   camera?: 'sheet' | 'kit';
   /** A kit camera's world, [x0, y0, x1, y1] in world px (within footprint-story's worldMost). */
@@ -23,7 +25,7 @@ export type KitChoreographyDeclaration = KitChoreography | ((spec: any, context:
 
 /** The plan at t as a kit's draw gets it: footprint-story's sample, each label with where its ink goes. */
 export interface ChoreographyNow extends Omit<ChoreographyMoment, 'labels'> {
-  readonly labels: readonly (ChoreographyMoment['labels'][number] & {readonly ink: {readonly font: string; readonly origin: readonly [number, number]}})[];
+  readonly labels: readonly (ChoreographyMoment['labels'][number] & {/** absent for a text whose size the kit hands (its `measured`) */ readonly ink?: {readonly font: string; readonly origin: readonly [number, number]}})[];
 }
 /** What a planned kit's compile gets as context.choreography. */
 export interface ChoreographyHandle { readonly plan: ChoreographyPlanned; at(t: number): ChoreographyNow }

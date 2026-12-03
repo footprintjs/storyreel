@@ -2,10 +2,12 @@
  * kit — what a kit that takes a plan says it draws still: its `choreography` beside `compile` (an object, or a function
  * of the world's spec, as `direction` is declared), read into footprint-story's kit argument.
  *
- *   choreography(spec, {where, theme}) → {things, pieces, text, camera?, room?, safe?, routeWidth?}
+ *   choreography(spec, {where, theme}) → {things, pieces, text, measured?, camera?, room?, safe?, routeWidth?}
  *     things  {id: {role: 'stop' | 'device' | 'badge' | 'legend', box, owner?, ports?}}   world px
  *     pieces  {id: {role: 'hero' | 'piece', size}}                                        world px
  *     text    {label?: font, keyword?: font}   the canvas font each label and key word is drawn in (and measured in)
+ *     measured {id: [w, h]}   the size of a text the kit draws its own way (a sign, a picture of words, words fitted to a
+ *             box): StoryReel measures it not, and hands no `ink` for it — the kit draws it into the box the plan gives
  *     camera  'sheet' (left out): the world is the 1600 × 900 sheet, StoryReel lays it under the plan's view;
  *             'kit': the world is the `room` [x0, y0, x1, y1] (larger than the sheet if it likes), the kit applies the
  *             plan's view in its draw
@@ -21,7 +23,7 @@ import {CHOREOGRAPHY} from 'footprint-story/choreography';
 import {plainCopy, shown} from './read.mjs';
 
 /** The keys a kit's choreography takes. */
-export const KIT_KEYS = Object.freeze(['things', 'pieces', 'text', 'camera', 'room', 'safe', 'routeWidth']);
+export const KIT_KEYS = Object.freeze(['things', 'pieces', 'text', 'measured', 'camera', 'room', 'safe', 'routeWidth']);
 /** The two camera modes. */
 export const CAMERA_MODES = Object.freeze(['sheet', 'kit']);
 /** The sheet a kit's world is drawn on (sheet mode: the world itself). */
@@ -39,7 +41,7 @@ export function readKitSide(story, spec, {name, where, theme = null}) {
   if (story.context !== true) throw new Error(`${who}: a kit that takes a plan is compiled with its context (context: true beside compile), where the plan is handed to it (context.choreography)`);
   let given;
   try { given = typeof story.choreography === 'function' ? story.choreography(spec, Object.freeze({where, theme})) : story.choreography; } catch (e) { throw new Error(`${who} threw: ${e?.message ?? e}`, {cause: e}); }
-  if (given === null || typeof given !== 'object' || Array.isArray(given) || typeof given.then === 'function') throw new Error(`${who} is {things, pieces, text, camera?, room?, safe?, routeWidth?} — not ${shown(given)}`);
+  if (given === null || typeof given !== 'object' || Array.isArray(given) || typeof given.then === 'function') throw new Error(`${who} is {things, pieces, text, measured?, camera?, room?, safe?, routeWidth?} — not ${shown(given)}`);
   const side = plainCopy(given, who, {lists: {}});
   for (const k of Object.keys(side)) if (!KIT_KEYS.includes(k)) throw new Error(`${who} has ${JSON.stringify(k)} — it takes ${KIT_KEYS.join(', ')}`);
   const mode = side.camera ?? 'sheet';
@@ -70,6 +72,10 @@ export function readKitSide(story, spec, {name, where, theme = null}) {
     // the canvas's own reading of a font, asked here so its refusal names the field (it would come bare from the measure)
     try { fontReader.font = f; } catch (e) { throw new Error(`${who}.text.${k} is a canvas font, "600 28px sans-serif" — not ${shown(f)} (the canvas reads no font in it)`, {cause: e}); }
   }
+  // the sizes a kit hands for texts it draws its own way: footprint-story's own `measured` shape, world px, each bounded
+  const sizes = side.measured ?? {};
+  if (sizes === null || typeof sizes !== 'object' || Array.isArray(sizes)) throw new Error(`${who}.measured is {id: [w, h]}: the size, in world px, of each text the kit draws its own way — not ${shown(sizes)}`);
+  for (const [id, wh] of Object.entries(sizes)) if (!(Array.isArray(wh) && wh.length === 2 && wh.every((v) => Number.isFinite(v) && v > 0 && v <= most))) throw new Error(`${who}.measured.${id} is [w, h], two sizes in world px above 0 and within ${most} — not ${Array.isArray(wh) ? JSON.stringify(wh).slice(0, 60) : shown(wh)}`);
   const kit = {things: side.things, pieces: side.pieces, ...(side.safe !== undefined ? {safe: side.safe} : {}), ...(side.routeWidth !== undefined ? {routeWidth: side.routeWidth} : {})};
-  return Object.freeze({mode, room, kit, fonts: Object.freeze({label: text.label ?? null, keyword: text.keyword ?? null}), who});
+  return Object.freeze({mode, room, kit, given: Object.freeze(sizes), fonts: Object.freeze({label: text.label ?? null, keyword: text.keyword ?? null}), who});
 }

@@ -11,14 +11,15 @@ import {reviewPart} from '../src/review.mjs';
 import {drawnAt} from '../src/drawn/frame.mjs';
 import {VIEW_TOLERANCE} from '../src/drawn/planned.mjs';
 import {mapKit, STOPS} from './fixtures/choreography-kit-camera/kit.mjs';
-import {widened, WIDTHS} from './fixtures/widen.mjs';
+import {sized, WIDTHS, MAP_SIZES} from './fixtures/sizes.mjs';
 
 const dir = fileURLToPath(new URL('./fixtures/choreography-kit-camera/', import.meta.url));
 const read = f => JSON.parse(readFileSync(dir + f, 'utf8')), storyboard = read('storyboard.json'), recipe = read('recipe.json');
-const film = (spec = {}, width = 1) => compileFilm({storyboard, timings: evenTimings(storyboard, {tail: .8}), recipe: {story: {...recipe.story, ...spec}}, kits: [widened(mapKit, width)], root: dir});
+/** The fixture's film: with `width`, its names' sizes are the fixed table × width (test/fixtures/sizes.mjs); without, the machine's real font. */
+const film = (spec = {}, width = null) => compileFilm({storyboard, timings: evenTimings(storyboard, {tail: .8}), recipe: {story: {...recipe.story, ...spec}}, kits: [width === null ? mapKit : sized(mapKit, MAP_SIZES, width)], root: dir});
 const warnings = r => r.findings.filter(f => f.kind === 'choreography' || f.kind === 'choreography-plan');
 
-for (const width of WIDTHS) test(`C17: a world twice the sheet wide, home under 1, a close at the planner's most — planned and drawn clean, no warning for the zoom alone (every text measured ${width} × as wide)`, async () => {
+for (const width of WIDTHS) test(`C17: a world twice the sheet wide, home under 1, a close at the planner's most — planned and drawn clean, no warning for the zoom alone (its names sized ${width} × the fixed table)`, async () => {
   const f = await film({}, width), [entry] = f.choreographyPlans, {plan} = entry;
   assert.equal(entry.mode, 'kit');
   assert.ok(plan.framings.home.z < 1, `home ${plan.framings.home.z}`);
@@ -31,6 +32,16 @@ for (const width of WIDTHS) test(`C17: a world twice the sheet wide, home under 
   const r = await reviewPart(f);
   assert.deepEqual(warnings(r).map(x => x.what), []);
   assert.equal(r.verdicts.find(v => v.check === 'choreography').verdict, 'passed');
+});
+
+test('the real font, end to end: the kit camera\'s names measured and drawn with this machine\'s glyphs are planned and drawn as planned (only what no glyph width changes)', async () => {
+  const f = await film(), [entry] = f.choreographyPlans, warned = new Set(entry.findings.filter(x => x.level === 'warn').map(x => x.who));
+  for (const c of entry.plan.callouts) {
+    assert.equal(c.placed, true, `${c.id} placed`);
+    assert.ok(c.clear || warned.has(c.id), `${c.id}: clear, or the plan says why`);
+  }
+  const r = await reviewPart(f);
+  assert.deepEqual(r.findings.filter(x => /^(drawn|view|planned): /.test(x.what)).map(x => x.what), []);
 });
 
 test('C17: the record\'s view is the plan\'s view the kit applied — at home and mid-push — and its marks stay put in the world while the camera moves', async () => {

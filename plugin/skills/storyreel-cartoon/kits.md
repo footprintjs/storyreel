@@ -220,7 +220,8 @@ await assert.rejects(compileFilm({storyboard, recipe, kits: [stops], timings: ev
   `drawLayer(…, now)`) is handed `now`: each piece's box and alpha, each label's box, plate, pointer, alpha, `struck` and
   `ink: {font, origin}` (`fillText(text, ...origin)` lays the ink on the planned box — the text is measured with the
   drawn record's own measure, in that font), spots and change beats. Mark each piece with the plan's id (`hero`, `a`,
-  `a→b`, `name-b`).
+  `a→b`, `name-b`). A text the kit draws its own way (a sign, words fitted to a box) gives its size in `measured:
+  {id: [w, h]}` beside `text`: StoryReel does not measure it, and hands no `ink` for it — draw it into its box.
 - **Two camera modes.** `camera: 'sheet'` (left out): the world is the sheet, StoryReel lays it under the plan's view —
   never apply `now.view` yourself; a box off the sheet is refused. `camera: 'kit'` with `room: [x0, y0, x1, y1]`: a world
   larger than the sheet (a map several frames wide; home may zoom out under 1), and the kit applies the view before it
