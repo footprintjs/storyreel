@@ -61,10 +61,11 @@ for (const [fault, critic] of Object.entries(FAULTS)) {
       assert.ok(f.from >= 0 && f.from <= r.window.to, 'at a moment of the part');
     }
     assert.equal(choreo(r).verdict, 'passed', 'drawn checks warn: the verdict never fails');
-    // in the check's reply it is advice ("note"), so the verdict line is never "fix" over it
+    // in the check's reply it warns ("warn"): never an error, and the verdict line never says there is nothing to fix
     const said = reply(r);
-    assert.match(said, new RegExp(`\\nnote \\d:\\d\\d\\.\\d–\\d:\\d\\d\\.\\d trip · what the kit draws warns: ${critic}: `));
-    assert.doesNotMatch(said.split('\n')[0], /^fix/, 'no error from a drawn check');
+    assert.match(said, new RegExp(`\\nwarn \\d:\\d\\d\\.\\d–\\d:\\d\\d\\.\\d trip · what the kit draws warns: ${critic}: `));
+    assert.doesNotMatch(said.split('\n')[0], /^fix|nothing to fix/, 'no error from a drawn check, and never "nothing to fix" over a warning');
+    assert.match(said.split('\n')[0], /^clean — no errors · \d+ warnings? on what the kit draws/);
   });
 }
 
@@ -77,8 +78,8 @@ test('the moment of a finding is its own measure\'s: the long hold is said at 1.
 
 test('what storyreel check says of the example with a fault: the verdict line, then the drawn findings as notes', async () => {
   const said = reply(await reviewPart(await film({fault: 'plugs-black'})));
-  assert.match(said, /^clean — nothing to fix · 2 pieces of advice\n/);
-  assert.match(said, /\nnote 0:04\.5–0:04\.5 trip · what the kit draws warns: owner-alpha: part "plug-a" of "route" drawn at 0\.80 while its owner is at 0\.07 · at story · fix: draw the part inside its owner's mark so it fades as one group\n/);
+  assert.match(said, /^clean — no errors · 2 warnings on what the kit draws\n/);
+  assert.match(said, /\nwarn 0:04\.5–0:04\.5 trip · what the kit draws warns: owner-alpha: part "plug-a" of "route" drawn at 0\.80 while its owner is at 0\.07 · at story · fix: draw the part inside its owner's mark so it fades as one group\n/);
 });
 
 test('a kit that says it marks but marks nothing: not run, in words — never passed', async () => {
@@ -131,8 +132,18 @@ test('storyreel check on the example as a project: clean reads clean; a fault is
   assert.match(clean, /^clean — nothing to fix\nthe whole film: 0\.00–6\.44 s of 6\.44 s — read: .*, choreography\n/);
   assert.doesNotMatch(clean, /kit draws|choreography:/);
   const fault = await check(await readInputs({cwd: project, out: tempDir('choreo-fault', t), fault: 'plugs-black'}));
-  assert.match(fault, /^clean — nothing to fix · 2 pieces of advice\n/);
-  assert.match(fault, /\nnote 0:04\.5–0:04\.5 trip · what the kit draws warns: owner-alpha: part "plug-a" of "route" drawn at 0\.80 while its owner is at 0\.07 · at story · fix: draw the part inside its owner's mark so it fades as one group\n/);
+  assert.match(fault, /^clean — no errors · 2 warnings on what the kit draws\n/);
+  assert.match(fault, /\nwarn 0:04\.5–0:04\.5 trip · what the kit draws warns: owner-alpha: part "plug-a" of "route" drawn at 0\.80 while its owner is at 0\.07 · at story · fix: draw the part inside its owner's mark so it fades as one group\n/);
   const blank = await check(await readInputs({cwd: project, out: tempDir('choreo-blank', t), blank: 'true'}));
   assert.match(blank, /\nnot run · The stage keeps its choreography: the kit marks nothing: draw each piece inside owned\(ctx, \{id, role\}, fn\) \(footprint-storyreel\/drawn\)\n/);
+});
+
+test('the verdict line: drawn warnings counted on their own and never "nothing to fix"; with none, every word as before', async () => {
+  const {verdictLine} = await import('../src/check/index.mjs');
+  assert.equal(verdictLine({verdict: 'clean', errors: 0, advice: 2}), 'clean — nothing to fix · 2 pieces of advice', 'no drawn warning: as it always was');
+  assert.equal(verdictLine({verdict: 'clean', errors: 0, advice: 0}), 'clean — nothing to fix');
+  assert.equal(verdictLine({verdict: 'fix', errors: 1, advice: 1}), 'fix 1 — 1 error, 1 piece of advice');
+  assert.equal(verdictLine({verdict: 'clean', errors: 0, advice: 3, warnings: 2}), 'clean — no errors · 2 warnings on what the kit draws · 1 piece of advice');
+  assert.equal(verdictLine({verdict: 'clean', errors: 0, advice: 1, warnings: 1}), 'clean — no errors · 1 warning on what the kit draws');
+  assert.equal(verdictLine({verdict: 'fix', errors: 2, advice: 3, warnings: 2}), 'fix 2 — 2 errors, 2 warnings on what the kit draws, 1 piece of advice');
 });

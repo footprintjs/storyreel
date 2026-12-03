@@ -71,7 +71,7 @@ refuses, naming it); a recipe names a moment the same way: `["field", "a sheep w
 | `sounds` | `[{time, type, gain?}]`: `tap`, `slide`, `settle`, `question`, `chime`, `door`, `step`, `click`, `whoosh`, `crumble` |
 | `layers`, `drawLayer(ctx, t, name, spot)` | depth, back to front, for orbit, dolly-zoom and rack-focus ([camera.md](camera.md#depth-layers)) |
 | `cameraMoves` | `[{from, to}]`: seconds when the kit moves its own camera, so recipe camera moves take turns with it |
-| `overlay(ctx, t)` | a **held layer** (a world shot's): drawn on the frame over the picture, outside its camera, so a transition or a push never moves it (a presenter in the corner, a title band); through a change of picture the same layer in both shots stays itself |
+| `overlay(ctx, t)` | a **held layer** (a world shot's): drawn on the frame over the picture, outside its camera, so a transition or a push never moves it (a presenter in the corner, a title band); through a change of picture the same layer in both shots stays itself. In a kit that says `marks: true`, drawing on the frame outside `owned(…)` is not read by the choreography check (it says so): draw the overlay's pieces inside `owned` |
 | `spotAt(t)` | a spotlight `{cx, cy, r, zoom, w}`, or null |
 | `mouthsAt(t)` | `[{who, open}]`: mouths on screen, for the lip-sync check |
 | `ready` | a Promise that settles once it can draw (images decoded) |
@@ -133,7 +133,9 @@ The review cannot see a kit's own drawing unless the kit names it. Wrap each pie
 `storyreel check` then runs footprint-story's choreography critics over what was really drawn (each box, alpha, owner,
 role and a digest of the drawing, recorded call by call) — one mover at a time, labels clear of devices and the hero, a
 part fading with its owner, a resting piece beside its stop, routes, the home frame, the hero's size, key words held,
-rests. Its findings are advice ("what the kit draws warns"), never an error.
+rests. Its findings are advice, never an error: a warning starts `warn` ("what the kit draws warns") and the
+verdict line counts them (`clean — no errors · 2 warnings on what the kit draws`); what the record could not see (a plain
+canvas, a filter, an overlay) is a note naming the pieces.
 
 ```js
 import {owned, layer} from 'footprint-storyreel/drawn';
@@ -152,7 +154,8 @@ export const stopsKit = {name: 'stops', story: {context: true, marks: true, comp
 - Roles: `hero`, `piece`, `stop`, `badge`, `device`, `route`, `part`, `label`, `keyword`, `legend`, `ground`
   (`DRAWN_ROLES`). A part names its `owner`, or is drawn inside its owner's `owned`. **Mark the background** (`ground`):
   drawing left outside any mark on the world's sheet is an unowned mark every check sees but none can name.
-- `owned` is a scope: what `fn` sets (transform, alpha, clip, styles) ends with it, also when it throws.
+- `owned` is a scope: what `fn` sets (transform, alpha, clip, styles) ends with it, also when it throws. Apply the
+  camera **before** `owned`: a zoom inside it is part of the piece's drawing, and every camera move reads as a change.
 - An offscreen picture: make it with `layer(ctx, w, h)` and draw it within the frame; a plain canvas stamped is one
   opaque mark (its content unseen), as are `putImageData` and filters other than one blur.
 - What the drawing cannot say goes in the world's `choreography`: `plan` (routes in world px with their ports and

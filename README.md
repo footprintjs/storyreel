@@ -3936,14 +3936,17 @@ drawnAt(film, 4.6).marks   // [{id, owner, role, box: [x0, y0, x1, y1] (frame px
   ground). A part names its `owner` (or is drawn inside its owner's mark). Drawing left outside any mark on the world's
   sheet is an unowned mark: seen by every check, named by none — mark the background `ground`.
 - **`owned` is a scope**: what `fn` sets ends with it, and a mark that cannot be read (a role off the list, an id that is
-  no name, a getter) is refused before anything is drawn.
+  no name, a getter) is refused before anything is drawn. Apply the camera before `owned`: a zoom inside it is part of
+  the piece's drawing, so every camera move would read as a change (the check names it). An `overlay` drawn on the frame
+  outside `owned` is not read (the check says so).
 - **`layer(ctx, w, h)`** is an offscreen canvas whose drawing keeps its names, boxes and alpha when stamped; a plain
   canvas stamped is one opaque mark, as are `putImageData` and filters other than one blur — each with a note.
 - **The check.** `storyreel check` (and `review`) samples the film 15 times a second and runs footprint-story's ten
   choreography critics over the record: one mover at a time, labels clear, a part fading with its owner, a resting piece
   beside its stop, routes (bends, detour, stroke, plugs), the home frame, the hero's size, key words held, rests. Each
-  finding comes at its moment and entry, with its fix — as advice (drawn checks warn, never fail the build):
-  `note 0:04.5–0:04.5 trip · what the kit draws warns: owner-alpha: part "plug-a" of "route" drawn at 0.80 while its owner
+  finding comes at its moment and entry, with its fix — a warning, never an error (drawn checks never fail the build;
+  the verdict line counts them: `clean — no errors · 2 warnings on what the kit draws`):
+  `warn 0:04.5–0:04.5 trip · what the kit draws warns: owner-alpha: part "plug-a" of "route" drawn at 0.80 while its owner
   is at 0.07 · at story · fix: draw the part inside its owner's mark so it fades as one group`. A kit that says `marks:
   true` and marks nothing is `not run`, in words. A film whose kit does not say it is not asked: its reply is as it was.
 - **Proven first, on pixels**: the recorded box equals the painted extent within 1 px for a path under a transform, a

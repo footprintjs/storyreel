@@ -1,9 +1,14 @@
 // The drawn record's proof (docs: src/drawn/README.md · The proof). Before anything reads the record, it is held to the
 // pixels: for each call the design names — a path under a transform, a clipped path, stroked text, a shape with a shadow
 // and blur, and a drawImage of a recording layer — the box the record keeps equals the painted extent, read from the
-// very canvas the call painted on, within 1 px on every edge. Recorded and painted are compared on this machine, so a
-// host whose fonts draw wider letters (Linux CI) holds the same bound. And the content digest: a pure move keeps `sig`,
-// a change of colour, text or inner drawing changes it.
+// very canvas the call painted on, within 1 px on every edge. And the content digest: a pure move keeps `sig`, a change of
+// colour, text or inner drawing changes it.
+//
+// THE RULE, on every case: the recorded box is NEVER SMALLER than what was painted, beyond 1 px, on any edge. A case the
+// record measures exactly is also held within 1 px the other way; a case it can only bound (a filter it cannot follow, a
+// line too large to measure whole: its mark says so in its note) may be larger, never smaller. Recorded and painted are
+// compared on the machine the test runs on, never against fixed numbers: Linux CI has other fonts and may lack a
+// script's glyphs — a line drawn there with missing glyphs is still held to "never smaller".
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createCanvas} from '@napi-rs/canvas';
@@ -26,14 +31,18 @@ function measure(paint, id = 'x') {
 }
 const worst = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
 const PROOF = [];
-function holds(t, name, paint, id) {
+/** How far a recorded box falls short of the painted one on its worst edge (0 when it covers it). */
+const short = (rec, ink) => Math.max(0, rec[0] - ink[0], rec[1] - ink[1], ink[2] - rec[2], ink[3] - rec[3]);
+/** The rule: never smaller beyond 1 px; within 1 px unless the record only bounds it (`bound`: a filter, or the mark's note says so). */
+function holds(t, name, paint, id, {bound = false} = {}) {
   const {mark, ink} = measure(paint, id);
   assert.ok(mark, `${name}: recorded`);
   assert.ok(ink, `${name}: painted`);
-  const d = worst(mark.box, ink);
-  PROOF.push(`${name}: recorded [${mark.box.join(', ')}], painted [${ink.join(', ')}], largest difference ${d.toFixed(2)} px`);
+  const d = worst(mark.box, ink), under = short(mark.box, ink), bounded = bound || /a bound/.test(mark.note ?? '');
+  PROOF.push(`${name}: recorded [${mark.box.join(', ')}], painted [${ink.join(', ')}], largest difference ${d.toFixed(2)} px${under ? `, short by ${under.toFixed(2)}` : ''}${bounded ? ' (a bound)' : ''}`);
   t.diagnostic(PROOF.at(-1));
-  assert.ok(d <= 1, `${name}: recorded ${JSON.stringify(mark.box)} vs painted ${JSON.stringify(ink)} — ${d.toFixed(2)} px apart (the bound is 1)`);
+  assert.ok(under <= 1, `${name}: recorded ${JSON.stringify(mark.box)} is SMALLER than painted ${JSON.stringify(ink)} by ${under.toFixed(2)} px (never more than 1)`);
+  if (!bounded) assert.ok(d <= 1, `${name}: recorded ${JSON.stringify(mark.box)} vs painted ${JSON.stringify(ink)} — ${d.toFixed(2)} px apart (the bound is 1)`);
   return mark;
 }
 const piece = (ctx, draw) => owned(ctx, {id: 'x', role: 'piece'}, draw);
@@ -67,6 +76,16 @@ test('the proof: stroked text — plain, mitred (the default join) and round, an
   holds(t, 'text stroked, turned 0.3 rad (its ink, not its turned box)', ctx => piece(ctx, () => { ctx.translate(450.4, 300.7); ctx.rotate(0.3); ctx.font = 'bold 50px sans-serif'; ctx.lineWidth = 4; ctx.strokeText('Hello', -80, 0); }));
 });
 
+test('the proof: text another font draws part of — a second script, a symbol, an emoji, a missing first font — and right-to-left text at every alignment', t => {
+  const line = (font, text, extra = () => {}) => ctx => piece(ctx, () => { ctx.font = font; extra(ctx); ctx.fillText(text, 50, 300); });
+  for (const text of ['Stop A — محطة', 'Price: 5 €', 'Go 🚀 now', '東京 Station']) holds(t, `"${text}", 600 34px sans-serif`, line('600 34px sans-serif', text));
+  holds(t, '"A漢字😀ب" in a font that is not there, then sans-serif', line('48px "NoSuchFont", sans-serif', 'A漢字😀ب'));
+  holds(t, '"Stop A — محطة", stroked 4 px mitred', ctx => piece(ctx, () => { ctx.font = '600 34px sans-serif'; ctx.lineWidth = 4; ctx.strokeText('Stop A — محطة', 50, 300); }));
+  for (const align of ['start', 'end', 'left', 'right', 'center']) {
+    for (const text of ['مرحبا abc', 'abc']) holds(t, `rtl "${text}", textAlign ${align}`, ctx => piece(ctx, () => { ctx.font = '48px sans-serif'; ctx.direction = 'rtl'; ctx.textAlign = align; ctx.fillText(text, 450, 300); }));
+  }
+});
+
 test('the proof: a shape with a shadow and its blur — the shadow in frame pixels, whatever the transform', t => {
   holds(t, 'rectangle with a blurred shadow', ctx => piece(ctx, () => { ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 12; ctx.shadowOffsetX = 14; ctx.shadowOffsetY = 9; ctx.fillStyle = '#e94'; ctx.fillRect(300, 200, 220, 140); }));
   holds(t, 'circle with a blurred shadow under a scale (the offset and blur are not scaled)', ctx => piece(ctx, () => { ctx.scale(1.8, 1.8); ctx.shadowColor = '#000'; ctx.shadowBlur = 25; ctx.shadowOffsetX = -20; ctx.beginPath(); ctx.arc(250, 160, 60, 0, 2 * Math.PI); ctx.fill(); }));
@@ -83,6 +102,10 @@ test('the proof: drawImage of a recording layer — its marks keep their names, 
   for (const [z, off] of [[1, 0.5], [0.5, 0], [0.7, 0.3], [2, 0], [3, 0.25], [4, 0]]) {
     holds(t, `a layer stamped at zoom ${z}, moved ${off} px off the pixel grid`, ctx => { const L = layer(ctx, 200, 120), c = L.getContext('2d'); owned(c, {id: 'x', role: 'piece'}, () => c.fillRect(40.3, 30.6, 100, 50)); ctx.translate(20 + off, 10 + off); ctx.scale(z, z); ctx.drawImage(L, 0, 0); });
   }
+  holds(t, 'a layer stamped with a blurred shadow, offset 80 px', ctx => { const L = layer(ctx, 200, 200), c = L.getContext('2d'); owned(c, {id: 'x', role: 'piece'}, () => c.fillRect(10, 10, 50, 50)); ctx.shadowColor = '#000'; ctx.shadowBlur = 10; ctx.shadowOffsetX = 80; ctx.drawImage(L, 100, 100); }, 'x', {bound: true});
+  holds(t, 'a layer stamped through a clip', ctx => { const L = layer(ctx, 200, 200), c = L.getContext('2d'); owned(c, {id: 'x', role: 'piece'}, () => c.fillRect(10, 10, 150, 150)); ctx.beginPath(); ctx.rect(0, 0, 180, 600); ctx.clip(); ctx.drawImage(L, 100, 100); });
+  holds(t, 'a layer stamped through a drop-shadow filter (a bound)', ctx => { const L = layer(ctx, 200, 200), c = L.getContext('2d'); owned(c, {id: 'x', role: 'piece'}, () => c.fillRect(0, 0, 100, 100)); ctx.filter = 'drop-shadow(30px 30px 2px black)'; ctx.drawImage(L, 100, 100); }, 'x', {bound: true});
+  holds(t, 'a shape drawn through a drop-shadow filter (a bound)', ctx => piece(ctx, () => { ctx.filter = 'drop-shadow(30px 30px 2px black)'; ctx.fillRect(100, 100, 100, 100); }), 'x', {bound: true});
   holds(t, 'a layer inside a layer, each stamped', ctx => { const inner = layer(ctx, 300, 200), outer = layer(ctx, 600, 400); fillLayer(inner); const o = outer.getContext('2d'); o.drawImage(inner, 50, 40, 450, 300); ctx.drawImage(outer, 100, 60); });
 });
 
@@ -126,6 +149,6 @@ test('the content digest: a pure move keeps sig; a change of colour, text or inn
 });
 
 test('the proof\'s figures, all together (the README quotes this list)', t => {
-  assert.ok(PROOF.length >= 22);
+  assert.ok(PROOF.length >= 40);
   t.diagnostic(PROOF.join('\n'));
 });

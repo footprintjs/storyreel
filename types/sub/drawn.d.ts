@@ -36,3 +36,11 @@ export interface DrawnMark {
 export interface DrawnFrame { t: number; view: {z: number; tx: number; ty: number}; marks: DrawnMark[] }
 /** One frame of a film's drawn record at t (painted once, every call recorded). Refused in words when the frame cannot be recorded whole. */
 export function drawnAt(film: {frame(ctx: any, t: number): void; total: number}, t: number): DrawnFrame;
+/**
+ * What a world's drawing cannot say, for the review's choreography check (a world's `choreography`, in a kit that says
+ * `marks: true`): footprint-story's plan (movers, reactions, groups, plannedRests, routes in world px, keywords, moments,
+ * film, safe) and named framings ({home: {z, tx, ty}}). Two worlds' plans are joined.
+ */
+export interface WorldChoreography { plan?: Record<string, unknown>; framings?: Record<string, {z: number; tx: number; ty: number}> }
+/** film.choreography: every world drawn by a marking kit, by recipe path — its `choreography` (or null) and whether it draws an overlay on the frame (not read: the check says so). */
+export type FilmChoreography = readonly {readonly name: string; readonly kit: string; readonly given: WorldChoreography | null; readonly overlay: boolean}[];

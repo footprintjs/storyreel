@@ -59,41 +59,59 @@ function inked(originals, x, w, h) {
 }
 const boundsOfPoints = pts => [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1])), Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))];
 
+/** The font's size in px, as big as any measure of it says (a size written in the font, the font's line, the ink's height). */
+function emOf(ctx, m) {
+  const said = /(\d+(?:\.\d+)?)px/.exec(String(ctx.font));
+  return Math.max(said ? Number(said[1]) : 0, (m.fontBoundingBoxAscent ?? 0) + (m.fontBoundingBoxDescent ?? 0), (m.actualBoundingBoxAscent ?? 0) + (m.actualBoundingBoxDescent ?? 0), 1);
+}
+
 /**
- * A line's ink in device px: drawn at (x, y) under M (the context's transform), with the context's font and alignment
- * (read from `ctx`; nothing is drawn on it), filled, or stroked with `stroke` {lineWidth, lineJoin, miterLimit}.
- * `originals` are the context's own methods, so this drawing is never recorded. Null for a line with no ink.
+ * A line's ink in device px: {box, note?} — drawn at (x, y) under M (the context's transform), with the context's font,
+ * alignment and direction (read from `ctx`; nothing is drawn on it), filled, or stroked with `stroke` {lineWidth,
+ * lineJoin, miterLimit}. `originals` are the context's own methods, so this drawing is never recorded. {box: null} for a
+ * line with no ink.
+ *
+ * WHY sized from the advance, never from measureText's ink box: this canvas measures the ink of the first font's run only
+ * — a line that falls back to a second font for another script, a symbol or an emoji reads far short ("Stop A — محطة":
+ * 114 px) — and under `direction: 'rtl'` its left and right are out of all proportion (99,998 px). The advance is right
+ * in both. So the scratch reaches the advance plus one font size past the anchor on each side (any alignment, either
+ * direction), two font sizes up and down (any baseline), plus a stroke's reach; ink that touches the scratch's edge is
+ * measured again on one twice as large, and at the size cap a line still touching is given a bound twice the last
+ * room, said in the note.
  */
 export function textInk(ctx, text, x, y, {maxWidth, stroke = null, M}, originals) {
   const fonts = FONT_KEYS.map(n => ctx[n]);
   const [ax, ay] = apply(M, x, y), fx = Math.floor(ax), fy = Math.floor(ay);
   const key = JSON.stringify([text, maxWidth ?? null, stroke && [stroke.lineWidth, stroke.lineJoin, stroke.miterLimit], [M.a, M.b, M.c, M.d], +(ax - fx).toFixed(3), +(ay - fy).toFixed(3), ...fonts]);
   const hit = kept.get(key);
-  if (hit !== undefined) return hit && [hit[0] + fx, hit[1] + fy, hit[2] + fx, hit[3] + fy];
-  const m = ctx.measureText(text), up = m.actualBoundingBoxAscent ?? 0, down = m.actualBoundingBoxDescent ?? 0;
-  const left = m.actualBoundingBoxLeft ?? 0, right = m.actualBoundingBoxRight ?? m.width;
-  let out;
-  if (!(right + left > 0 && up + down > 0)) out = null;
-  else {
-    // room past the font's box: a slant, and a stroke's reach (half its width; a mitre's, times its limit)
-    const room = 2 + 0.3 * (up + down) + (stroke ? stroke.lineWidth / 2 * (stroke.lineJoin === 'miter' ? Math.max(1, stroke.miterLimit) : 1) : 0);
-    const quad = [[-left - room, -up - room], [right + room, -up - room], [right + room, down + room], [-left - room, down + room]].map(([u, v]) => apply(M, x + u, y + v));
+  if (hit !== undefined) return {box: hit.box && [hit.box[0] + fx, hit.box[1] + fy, hit.box[2] + fx, hit.box[3] + fy], ...(hit.note ? {note: hit.note} : {})};
+  const m = ctx.measureText(text), em = emOf(ctx, m);
+  const advance = Number.isFinite(m.width) && m.width >= 0 && m.width < 1e6 ? m.width : [...text].length * em * 2;
+  const reach = stroke ? stroke.lineWidth / 2 * (stroke.lineJoin === 'miter' ? Math.max(1, stroke.miterLimit) : 1) : 0;
+  let side = advance + em + reach + 2, tall = 2 * em + reach + 2, out = null, note = null;
+  for (let tries = 0; ; tries++) {
+    const quad = [[-side, -tall], [side, -tall], [side, tall], [-side, tall]].map(([u, v]) => apply(M, x + u, y + v));
     const [X0, Y0, X1, Y1] = boundsOfPoints(quad), ox = Math.floor(X0), oy = Math.floor(Y0), w = Math.ceil(X1) - ox, h = Math.ceil(Y1) - oy;
-    if (!fits(w, h)) out = [X0, Y0, X1, Y1];   // too large to measure: the font's box with room, never smaller than the ink
-    else {
-      const s = scratchOf(originals, w, h);
-      FONT_KEYS.forEach((n, i) => { try { s[n] = fonts[i]; } catch { /* a field this canvas lacks */ } });
-      s.setTransform(M.a, M.b, M.c, M.d, M.e - ox, M.f - oy);
-      const args = [text, x, y, ...(maxWidth === undefined ? [] : [maxWidth])];
-      if (stroke) { Object.assign(s, {lineWidth: stroke.lineWidth, lineJoin: stroke.lineJoin, miterLimit: stroke.miterLimit, strokeStyle: '#000'}); originals.strokeText.call(s, ...args); }
-      else { s.fillStyle = '#000'; originals.fillText.call(s, ...args); }
-      const b = inked(originals, s, w, h);
-      out = b && [b[0] + ox, b[1] + oy, b[2] + ox, b[3] + oy];
+    if (!fits(w, h) || tries > 4) {   // too large to measure whole: a bound twice the room, never smaller than any ink it found
+      const big = [[-2 * side, -2 * tall], [2 * side, -2 * tall], [2 * side, 2 * tall], [-2 * side, 2 * tall]].map(([u, v]) => apply(M, x + u, y + v));
+      out = boundsOfPoints(big);
+      note = 'a line of text too large to measure whole on the scratch canvas: its box is a bound, larger than its ink';
+      break;
     }
+    const s = scratchOf(originals, w, h);
+    FONT_KEYS.forEach((n, i) => { try { s[n] = fonts[i]; } catch { /* a field this canvas lacks */ } });
+    s.setTransform(M.a, M.b, M.c, M.d, M.e - ox, M.f - oy);
+    const args = [text, x, y, ...(maxWidth === undefined ? [] : [maxWidth])];
+    if (stroke) { Object.assign(s, {lineWidth: stroke.lineWidth, lineJoin: stroke.lineJoin, miterLimit: stroke.miterLimit, strokeStyle: '#000'}); originals.strokeText.call(s, ...args); }
+    else { s.fillStyle = '#000'; originals.fillText.call(s, ...args); }
+    const b = inked(originals, s, w, h);
+    if (!b) { out = null; break; }
+    if (b[0] > 0 && b[1] > 0 && b[2] < w && b[3] < h) { out = [b[0] + ox, b[1] + oy, b[2] + ox, b[3] + oy]; break; }
+    side *= 2; tall *= 2;   // the ink reached the scratch's edge: measure again on one twice as large
   }
   if (kept.size >= MOST) kept.delete(kept.keys().next().value);
-  kept.set(key, out && [out[0] - fx, out[1] - fy, out[2] - fx, out[3] - fy]);
-  return out;
+  kept.set(key, {box: out && [out[0] - fx, out[1] - fy, out[2] - fx, out[3] - fy], note});
+  return {box: out, ...(note ? {note} : {})};
 }
 
 /**

@@ -123,16 +123,17 @@ export class Tape {
     if (call.note) e.notes.add(call.note);
   }
   /**
-   * Another canvas's record stamped here. `place(box)` → the box on this canvas (null: outside what the stamp shows);
-   * `alpha` the stamp's; `grow` px a blur filter adds; `view(M)` a sheet's view taken through the stamp.
+   * Another canvas's record stamped here. `place(box)` → the box on this canvas (null: outside what the stamp shows), its
+   * clip, shadow and filter already in it; `alpha` the stamp's; `map` source px → here (for the views); `notes` what the
+   * stamp adds to each mark's note (a composite mode, a filter).
    */
-  carry(from, {place, alpha, grow = 0, map}) {
+  carry(from, {place, alpha, map, notes = []}) {
     const top = this.stack.at(-1);
     this.run = null;
-    for (const e of from.finished()) {
-      let box = e.box && place(e.box);
-      if (box && grow) box = [box[0] - grow, box[1] - grow, box[2] + grow, box[3] + grow];
+    for (const e0 of from.finished()) {
+      const box = e0.box && place(e0.box);
       if (!box) continue;
+      const e = notes.length ? {...e0, notes: new Set([...e0.notes, ...notes])} : e0;
       const a = e.alpha * alpha;
       if (e.id === null && top?.entry) {   // unowned drawing stamped inside a mark is that mark's
         Object.assign(top.entry, {box: union(top.entry.box, box), alpha: Math.max(top.entry.alpha, a)});

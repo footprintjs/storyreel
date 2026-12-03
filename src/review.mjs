@@ -53,7 +53,7 @@ import {beatFix, holdsFix, geometryFix} from './fix/say.mjs';
 import {wordsIn, readingPace} from './reading.mjs';
 import {isDecorative, isCode} from './decorative.mjs';
 import {watching} from './drawn/watch.mjs';
-import {choreographyOf, choreographySummary, marksDrawing, CHOREOGRAPHY_VERDICT} from './drawn/check.mjs';
+import {choreographyOf, choreographySummary, marksDrawing, readDrawnPart, CHOREOGRAPHY_VERDICT} from './drawn/check.mjs';
 
 /**
  * The words a frame draws at t: [{text, box: [x0, y0, x1, y1], alpha, decorative?, code?, differs?}] (decorative: drawn inside
@@ -508,7 +508,8 @@ export const REVIEW_CHECKS = Object.freeze({
   // listed whatever it answers, and it answers only passed or not run (decision 7: drawn checks warn, never fail).
   choreography: {label: 'The stage keeps its choreography', why: 'a world\'s kit marks what it draws (owned)', notRun: 'the part has no moment to sample', advice: true,
     asked: marksDrawing, when: s => s.facts.seconds >= 0,
-    measure: ({film, window, places}) => choreographyOf(film, {window, places}),
+    read: ({film, window}) => readDrawnPart(film, window),
+    measure: ({film, window, places, read}) => choreographyOf(film, read.choreography, {window, places}),
     summary: choreographySummary, verdict: CHOREOGRAPHY_VERDICT},
 });
 /** The film's emphasis notes whose moment lies in the window (a note at the window's end belongs to the next part). */
@@ -696,7 +697,7 @@ export async function reviewPart(film, {part = null, from = 0, to = film.total, 
     if (c.advice && c.verdict.rules.some(r => r.then === 'failed')) throw new Error(`review check "${id}" is advice (advice: true): its verdict answers passed or not run, never failed — a rule chooses 'failed'`);
   }
   // places: where a finding is in the recipe (fix/places.mjs: the film's own regions and pointAt), for every check's where and fix
-  const review = {film, window, part: own, layout: framed, width: framed?.width ?? 1600, height: framed?.height ?? 900, every, stillFor, maxWords, minSilence, newEvery, minAlpha, samples: [], hashes: {}, greys: new Map(), frozen: [], drawn: [], lingers: [], picked: [],
+  const review = {film, window, part: own, layout: framed, width: framed?.width ?? 1600, height: framed?.height ?? 900, every, stillFor, maxWords, minSilence, newEvery, minAlpha, samples: [], hashes: {}, greys: new Map(), frozen: [], drawn: [], lingers: [], picked: [], read: {},
     places: placesOf(film, framed)};
   let findings = [];
   const read = async s => {
@@ -751,6 +752,9 @@ export async function reviewPart(film, {part = null, from = 0, to = film.total, 
       ...(film.motionRuns?.length ? {motions: film.motionRuns.length} : {}), ...(film.cameraRuns?.length ? {flights: film.cameraRuns.length} : {}),
       ...(dropsIn(film, window).length ? {dropped: dropsIn(film, window).length} : {}), ...(notesIn(film, window).length ? {worldNotes: notesIn(film, window).length} : {}),
       ...(emphasisIn(film, window).length ? {emphasisNotes: emphasisIn(film, window).length} : {})};
+    // A check that reads the picture its own way (`read(review)`, asynchronous: the choreography check's drawn record) reads
+    // it here, once, before any check is picked — where the event loop may turn — and finds it as review.read[id].
+    for (const [id, c] of Object.entries(checks)) if (typeof c.read === 'function') review.read[id] = await c.read(review);
     s.ran = []; s.hits = []; s.failed = []; s.verdicts = [];
   };
   // The picks go on the review too, so a check can leave a finding to another that runs. A when() that throws is a

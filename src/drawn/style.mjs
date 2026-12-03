@@ -24,8 +24,12 @@ export const idOf = o => { if (!named.has(o)) named.set(o, ++ids); return named.
  * A reader of styles that draws with `originals` — the context's own methods, not the recorder's wrappers — so reading a
  * colour is never itself recorded. `stops` maps a gradient to the stops it was given while the frame was recorded.
  */
+// One probe and one table of colours read for the whole process: every frame of a film asks the same few colours, and each
+// reading is a pixel read the canvas library frees only when the event loop turns (test/drawn-memory.test.mjs).
+let probe = null;
+const kept = new Map();
 export function styleReader(originals, stops) {
-  const probe = createCanvas(1, 1), ctx = probe.getContext('2d'), kept = new Map();
+  const ctx = (probe ??= createCanvas(1, 1)).getContext('2d');
   const colour = s => {
     if (kept.has(s)) return kept.get(s);
     originals.clearRect.call(ctx, 0, 0, 1, 1);

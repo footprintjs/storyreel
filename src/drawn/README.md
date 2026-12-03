@@ -27,9 +27,10 @@ with one call. The record is what was really drawn, not what the kit says it dre
 ## The proof (it came first)
 
 Nothing reads the record before it is held to the pixels. `test/drawn-proof.test.mjs` paints each call the design names
-on a canvas, reads that canvas's pixels (any alpha at all is painted) and compares: the recorded box equals the painted
-extent within 1 px on every edge, on the machine running the test (so a host whose fonts draw wider letters holds the
-same bound). Largest differences on the author's machine:
+on a canvas, reads that canvas's pixels (any alpha at all is painted) and compares, on the machine running the test (a
+host with other fonts, or missing a script's glyphs, holds the same rule). **The rule: recorded is never smaller than
+painted beyond 1 px, on every case**; a case measured exactly is also within 1 px the other way, and a case the record
+can only bound (marked "a bound") may be larger. Largest differences on the author's machine:
 
 | call | largest difference |
 |---|---|
@@ -37,14 +38,18 @@ same bound). Largest differences on the author's machine:
 | a clipped path — a rotated rectangle kept to a circle; a stroke inside a rectangle and an even-odd ring | 0.76, 0.84 px |
 | stroked text — 6 px mitred, 8 px round centred, magnified 2.3 ×, squeezed to a maxWidth, turned 0.3 rad | 0 px each |
 | a shape with a blurred shadow — a rectangle; a circle under a scale; a stroke cut by a clip | 0 px each |
-| drawImage of a recording layer — moved, scaled and at half alpha; through a source rectangle; nested; at six zooms off the pixel grid | 0.35, 0.25, 0, 0–0.35 px |
+| text another font draws part of — "Stop A — محطة", "Price: 5 €", "Go 🚀 now", "東京 Station", a missing first font; stroked | 0 px each |
+| right-to-left text, "مرحبا abc" and "abc", at each of start, end, left, right, center | 0 px each |
+| drawImage of a recording layer — moved, scaled and at half alpha; through a source rectangle; nested; at six zooms off the pixel grid; through a clip | 0.35, 0.25, 0, 0–0.35, 0 px |
+| a bound, never smaller — a layer stamped with a blurred shadow; a layer and a shape through a `drop-shadow` filter | 4, 3, 3 px larger |
 
 The content digest is pinned there too: a pure move (by a translate, or by the coordinates themselves, or a layer
 zoomed) keeps `sig`; another colour, other words or more drawing inside change it; a fade changes only `alpha`.
 
 **What over-reports, never under:** a layer stamped turned keeps the bounds of its turned box (a circle on a layer
-turned 0.5 rad: 24.7 px past its ink) — a carried mark is a box on its layer. Text is never turned-box: its ink is
-measured where it is drawn.
+turned 0.5 rad: 24.7 px past its ink) — a carried mark is a box on its layer; a stamp's shadow is measured from each
+carried mark's box, not its ink; a filter other than one blur is bounded (`drop-shadow` by its offset and blur, an
+unreadable one by the whole canvas). Text is never turned-box: its ink is measured where it is drawn.
 
 ## How a box is found
 
@@ -53,9 +58,12 @@ measured where it is drawn.
   extremes (`computeTightBounds`). The path itself is kept as exact doubles (`pathlog.mjs`), each command taken through
   the transform in force when it was given, as the canvas does; arcs become Béziers of at most 45°.
 - **Two things only the painter knows are measured by painting them alone** (`ink.mjs`), on a scratch canvas moved by
-  whole pixels only, never the frame: a line of text's ink (the canvas gives no glyph outlines; its measureText box is
-  the font's — 1.5 px loose on a slanted serif, short of a mitre's spike) and a blurred shadow's reach (it fades below
-  one alpha level at a distance set by the shape's mass: 37 px past a square, 29 px past a circle, for a 25 px blur).
+  whole pixels only, never the frame: a line of text's ink and a blurred shadow's reach (it fades below one alpha level
+  at a distance set by the shape's mass: 37 px past a square, 29 px past a circle, for a 25 px blur). The scratch for a
+  line is sized from its **advance**, never from measureText's ink box: this canvas measures the ink of the first font's
+  run only (a line another font finishes — another script, a symbol, an emoji — read up to 152 px short) and under
+  `direction: 'rtl'` its left and right are out of all proportion (99,998 px). Ink that reaches the scratch's edge is
+  measured again on one twice as large; past the size cap the box is a bound, said in the mark's note.
 - **Alpha** is the context's `globalAlpha` × the style's own (a colour painted once on a 1 × 1 canvas and read back; a
   gradient's most opaque stop) × every stamp it rides through. The canvas keeps alpha in 8 bits, so 0.5 is 0.498: the
   record says what the canvas paints with.
@@ -82,6 +90,9 @@ measured where it is drawn.
 - **Opaque, with a note**: a plain offscreen canvas stamped where a record is kept (`make it with layer(ctx, w, h)`); a
   layer stamped with no record from this frame (a cache drawn earlier: draw it within the frame); `putImageData` (at its
   extent; it ignores transform, clip and alpha); any filter but one blur.
+- **A camera applied inside `owned`** is part of the piece's drawing: its digest takes the scale relative to the mark,
+  so every zoom reads as a change (the check names a mark whose drawing changes at every sample its box scales). Apply
+  the camera before `owned`.
 - **The view** is the stamp of the kit's world sheet on the frame, frame = world × z + [tx, ty]: the most opaque one when
   two worlds cross; a turned camera is read as its zoom (√ of the area scale). No world on the frame: {z: 1, tx: 0, ty: 0}.
 - **The digest** (`sig`): every call's kind, style words and points, the points taken into the mark's own coordinates
@@ -100,23 +111,42 @@ measured where it is drawn.
 are as they were. It samples the part at **15 frames a second** (the critics' shortest span is the 0.15 s settle gap: at
 least two samples in it; the trial's witness read 15; "px a frame" is a speed in footprint-story, so any rate reads
 alike), runs footprint-story's ten critics (`checkChoreography`), and words each finding at the moment its own measure
-names, at the entry drawing there: `note 0:04.5–0:04.5 trip · what the kit draws warns: owner-alpha: part "plug-a" of
+names, at the entry drawing there: `warn 0:04.5–0:04.5 trip · what the kit draws warns: owner-alpha: part "plug-a" of
 "route" drawn at 0.80 while its owner is at 0.07 · at story · fix: draw the part inside its owner's mark so it fades as
 one group`. A world's `choreography: {plan, framings}` hands the critics what the drawing cannot say (routes, reactions,
 planned rests, key words, the home view).
 
-**Decision 7: drawn checks warn.** Its findings are advice (`choreography`, `choreography-note`), never an error. It is an
+**What the record cannot see is said**, as `choreography-note` findings: each note its marks carry (a plain canvas, a
+cached layer, `putImageData`, a filter, a composite mode, a line too large to measure), naming the pieces the critics
+judged by their box alone; a marking world that draws an `overlay` on the frame (drawing on the frame outside `owned(…)`
+is not read — also in the verdict's summary); a mark whose drawing changes at every sample its box scales (a zoom inside
+`owned`).
+
+**Decision 7: drawn checks warn.** Its findings are advice (`choreography`, `choreography-note`), never an error; in the
+check's reply a `choreography` warning starts `warn` and the verdict line counts them (`clean — no errors · 2 warnings on
+what the kit draws`), never "nothing to fix". It is an
 *advisory verdict* (`advice: true` in review.mjs): it lists its findings whatever it answers, and answers only `passed`
 or `not run` — `not run` in words when the kit marks nothing, when the record cannot be judged (its refusal listed with
 the fix), or when no critic had anything to judge.
 
-## Cost: nothing without a record
+## Cost
 
-A frame drawn for the film finds the record's slot empty (`tap.mjs`: one property read in `owned`) — no wrapper, no
-measuring, no allocation; `owned` is the save, `fn` and the restore. The context's prototype is wrapped only while a
-recorded frame paints (`watch.mjs`, the one watch the review's word reader uses too) and put back after.
-`test/drawn-owned.test.mjs` pins it: every prototype method and Path2D method identical outside a record, the slot empty,
-and the same paint recorded and unrecorded gives byte-identical pixels.
+**A render without a record.** The context's prototype is wrapped only while a recorded frame paints (`watch.mjs`, the
+one watch the review's word reader uses too) and put back after. Outside a record `owned` checks the mark's fields, wraps
+`fn` in one save/restore, reads the record's slot and finds it empty (`tap.mjs`); on its first use on a context it also
+puts its own `save`/`restore` and a symbol on that context instance — the guard that closes saves `fn` leaves open.
+About 0.25 µs a call (100,000 calls: 81 ms, against 57 ms for a plain save/fillRect/restore). `test/drawn-owned.test.mjs`
+pins it: every prototype method and Path2D method identical outside a record, the slot empty, and the same paint
+recorded and unrecorded gives byte-identical pixels.
+
+**A recorded frame.** About 0.6 ms on the example. @napi-rs/canvas frees native memory (paths, pixel reads, transforms)
+only when the event loop turns, and never frees a Path2D it hands out again — so the record makes no native path for a
+box it can work out exactly (rectangles, quads, fills: `pathlog.mjs · commandBounds`), reuses a ring of paths for
+strokes, clips and shadows (`pool.mjs`), keeps a clip as data, reads the transform once until a call changes it and each
+colour once a process; and the check reads the record asynchronously, letting the event loop turn every 10 frames
+(`check.mjs · readDrawnPart`). `test/drawn-memory.test.mjs` pins it in a process of its own: 4,500 frames keep 3.4 KB of
+JS heap a frame (the record itself) and nothing beyond the heap; it was 78 KB a frame. A caller recording frames in its
+own synchronous loop should let the event loop turn between them, as the check does.
 
 ## Bounds
 
@@ -146,4 +176,5 @@ A marked piece as a name `regionsAt` gives (so the spotlight, pulse and key word
 | `ink.mjs` | text ink and blurred shadows, measured by painting them alone |
 | `style.mjs` | a style's alpha and words, read from the painter |
 | `frame.mjs` | `drawnAt`: one frame in readDrawn's shape, refused in words |
-| `check.mjs` | the review's `choreography` check: sampling, the plan, the critics, the words |
+| `check.mjs` | the review's `choreography` check: reading the record (asynchronously), the plan, the critics, the words, what it could not see |
+| `pool.mjs` | the ring of native paths the recorder reuses |

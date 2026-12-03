@@ -12,7 +12,7 @@ import {inOut as ease} from '../ease.mjs';
 import {drawThought} from '../thought/index.mjs';
 import {SHEET_SHADOW} from '../frame.mjs';
 import {aim} from './util.mjs';
-import {worldSheet, kitSheet} from '../drawn/tap.mjs';
+import {worldSheet, kitSheet, drewAtOnce} from '../drawn/tap.mjs';
 
 export function worldDrawing(state) {
   const {paper, blank, boardEnd, TURN, ZOOM, propCentre} = state;
@@ -42,10 +42,10 @@ export function worldDrawing(state) {
    */
   function paintWorld(c, w, t, shown, spot) {
     const layers = state.camerawork?.depthAt(w, t);
-    if (!layers) { w.instance.draw(c, shown, spot); return; }
+    if (!layers) { drewAtOnce(w.instance.draw(c, shown, spot), 'the world\'s draw'); return; }
     const lc = layerSheet.getContext('2d');
     for (const l of layers) {
-      lc.resetTransform(); lc.clearRect(0, 0, 1600, 900); w.instance.drawLayer(lc, shown, l.name, spot);
+      lc.resetTransform(); lc.clearRect(0, 0, 1600, 900); drewAtOnce(w.instance.drawLayer(lc, shown, l.name, spot), 'the world\'s drawLayer');
       const picture = l.blur >= .5 ? softened(l.blur) : layerSheet;   // under half a pixel a blur shows nothing: not drawn
       c.save(); c.translate(800 + l.dx, 450); c.scale(l.scale, l.scale); c.translate(-800, -450); c.drawImage(picture, 0, 0, 1600, 900); c.restore();
     }

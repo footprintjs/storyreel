@@ -12,16 +12,16 @@
  * left out, they never lie under a piece as "something unowned" (a full-frame page would stay behind every hide).
  *
  * Each call's real alpha is the context's globalAlpha × its style's alpha (a colour's own, a gradient's most opaque stop),
- * and a stamp multiplies its own globalAlpha into every mark it carries. Its box is extent.mjs's region (the transform,
- * the stroke, the clip, a shadow, a blur filter) — the painter's own geometry. A plain canvas or an image stamped where a
+ * and a stamp multiplies its own globalAlpha into every mark it carries. Its box is extent.mjs's geometry (the transform,
+ * the stroke, the clip, a shadow, a filter) — the painter's own. A plain canvas or an image stamped where a
  * record is kept is one mark of kind `opaque` (or `image`), at its extent, with a note; `putImageData` and a filter other
  * than one blur are `opaque` too. Anything this file fails on is kept as `trouble` and said by drawnAt: the paint itself
  * always runs exactly as it would unrecorded — every wrapper calls the real method first, with the very arguments given.
  */
 import {Path2D, createCanvas} from '@napi-rs/canvas';
 import {watching} from './watch.mjs';
-import {PathLog, compose, apply, plain, IDENTITY} from './pathlog.mjs';
-import {boundsOf, fillRegion, strokeRegion, quadRegion, boxRegion, clipped, grown, union, readFilter} from './extent.mjs';
+import {PathLog, compose, apply, plain, IDENTITY, writeCommands} from './pathlog.mjs';
+import {fillGeometry, nativeGeometry, strokeGeometry, quadGeometry, boxGeometry, clippedBox, union, readFilter} from './extent.mjs';
 import {styleReader, idOf} from './style.mjs';
 import {textInk, shadowInk} from './ink.mjs';
 import {Tape} from './tape.mjs';
@@ -55,34 +55,46 @@ export function recordPaint(canvas, paint) {
   // A context first met mid-frame starts from what its getters say.
   const stateOf = ctx => { let s = states.get(ctx); if (!s) { s = {log: new PathLog(), clip: null, stack: [], fill: ctx.fillStyle, stroke: ctx.strokeStyle}; states.set(ctx, s); } return s; };
   const fillOf = ctx => stateOf(ctx).fill, strokeOf_ = ctx => stateOf(ctx).stroke;
-  const at = ctx => plain(ctx.getTransform());
+  // The transform in force, read from the canvas once and kept until a call changes it: every getTransform is a native
+  // object the canvas library frees only when the event loop turns, and a frame asks for it at nearly every call.
+  const at = ctx => { const s = stateOf(ctx); return (s.T ??= plain(ctx.getTransform())); };
+  const moved = ctx => { stateOf(ctx).T = null; };
   const strokeOf = ctx => ({lineWidth: ctx.lineWidth, lineCap: ctx.lineCap, lineJoin: ctx.lineJoin, miterLimit: ctx.miterLimit, dash: ctx.getLineDash(), dashOffset: ctx.lineDashOffset});
   const strokeSaid = s => `w${r2(s.lineWidth)} ${s.lineCap} ${s.lineJoin} ${r2(s.miterLimit)} [${s.dash.map(r2).join(',')}] ${r2(s.dashOffset)}`;
 
-  /** A Path2D under the current transform: its geometry in device px — exact from its log, else Skia's copy of it. */
+  /**
+   * A path drawn now, in device px: {cmds (exact commands, or null for a Path2D the record did not watch), native, M,
+   * points, said} — from a Path2D's log, the context's own log, or Skia's copy of an unwatched Path2D.
+   */
   const devicePath = (p, M) => {
     const log = logs.get(p);
-    if (log) { const m = log.mapped(M); return {path: m.toPath2D(Path2D), points: m.points(), said: 'path'}; }
-    const q = new Path2D(); q.addPath(p, M);
-    return {path: q, points: [['P', M.e, M.f]], said: `path2d ${p.toSVGString().length}:${hash(p.toSVGString())}`};
+    if (log) { const m = log.mapped(M); return {cmds: m.cmds, points: m.points(), said: 'path'}; }
+    const svg = p.toSVGString();
+    return {cmds: null, native: p, M, points: [['P', M.e, M.f]], said: `path2d ${svg.length}:${hash(svg)}`};
   };
-  const contextPath = ctx => { const log = stateOf(ctx).log; return {path: log.toPath2D(Path2D), points: log.points(), said: 'path'}; };
+  const contextPath = ctx => { const log = stateOf(ctx).log; return {cmds: log.cmds.slice(), points: log.points(), said: 'path'}; };
+  const fillOfPath = (g, rule) => (g.cmds ? fillGeometry(g.cmds, rule) : nativeGeometry(g.native, g.M, rule));
+  const writer = g => (g.cmds ? p => writeCommands(g.cmds, p) : p => { p.addPath(g.native, g.M); return p; });
+  const canvasBox = ctx => [0, 0, ctx.canvas.width, ctx.canvas.height];
+  /** The context's shadow, when it paints one: {colour, blur, dx, dy}, else null. */
+  const shadowOf = ctx => (styles.colour(ctx.shadowColor).alpha > 0 && (ctx.shadowBlur > 0 || ctx.shadowOffsetX || ctx.shadowOffsetY)
+    ? {colour: ctx.shadowColor, blur: ctx.shadowBlur, dx: ctx.shadowOffsetX, dy: ctx.shadowOffsetY} : null);
 
   /** One drawing call noted on its canvas's tape (when that canvas records now). */
-  function note(ctx, {kind, region, alpha, said, points, note: why = null, clip = true}) {
+  function note(ctx, {kind, geometry, alpha, said, points, note: why = null, clip = true}) {
     if (!wanted(ctx.canvas)) return;
     const tape = tapeOf(ctx.canvas), s = stateOf(ctx), notes = why ? [why] : [], within = clip ? s.clip : null;
     if (ctx.globalCompositeOperation !== 'source-over') notes.push(`drawn with globalCompositeOperation "${ctx.globalCompositeOperation}": the box is where it drew, not what it left`);
-    const filter = readFilter(ctx.filter);
+    const filter = clip ? readFilter(ctx.filter, canvasBox(ctx)) : readFilter('none');
     if (filter.opaque) { notes.push(filter.opaque); kind = 'opaque'; }
-    let box = boundsOf(clipped(region, within));
-    const shade = styles.colour(ctx.shadowColor);
-    if (clip && shade.alpha > 0 && alpha > 0 && (ctx.shadowBlur > 0 || ctx.shadowOffsetX || ctx.shadowOffsetY)) {
-      const own = boundsOf(region);   // a shadow is cast by the whole shape, then clipped with it
-      const cast = own && shadowInk(region, own, {colour: ctx.shadowColor, blur: ctx.shadowBlur, dx: ctx.shadowOffsetX, dy: ctx.shadowOffsetY, alpha}, originals);
-      if (cast) box = union(box, boundsOf(clipped(boxRegion(cast), within)));
+    let box = clippedBox(geometry, within);
+    const shade = clip ? shadowOf(ctx) : null;
+    if (shade && alpha > 0 && geometry?.box) {   // a shadow is cast by the whole shape, then clipped with it
+      const cast = shadowInk(geometry.path(), geometry.box, {...shade, alpha}, originals);
+      if (cast) box = union(box, clippedBox(boxGeometry(cast), within));
     }
-    if (box && filter.reach) box = boundsOf(clipped(boxRegion(grown(box, filter.reach)), within));
+    const grownBox = box && filter.grow(box);
+    if (grownBox && grownBox !== box) box = clippedBox(boxGeometry(grownBox), within);
     tape.call({kind, box, alpha: Math.max(0, Math.min(1, alpha)), said, points, note: notes.join('; ')}, at(ctx));
   }
 
@@ -97,26 +109,35 @@ export function recordPaint(canvas, paint) {
     const kx = dw / sw, ky = dh / sh, M = compose(at(ctx), {a: kx, b: 0, c: 0, d: ky, e: dx - sx * kx, f: dy - sy * ky});   // source px → this canvas
     const shown = [Math.max(0, sx), Math.max(0, sy), Math.min(W, sx + sw), Math.min(H, sy + sh)];   // what of the source the stamp shows
     if (!(shown[0] < shown[2] && shown[1] < shown[3])) return;
-    const s = stateOf(ctx), from = isCanvas(src) ? tapes.get(src) : undefined, filter = readFilter(ctx.filter);
+    const s = stateOf(ctx), from = isCanvas(src) ? tapes.get(src) : undefined;
     if (from) {
-      const tape = tapeOf(ctx.canvas);
+      // A stamp carries the source's marks, each as the direct path draws a shape: kept to the clip in force, grown by the
+      // filter's reach and by the stamp's own shadow (measured as a shape's is, from the mark's box: never smaller), its
+      // alpha times the stamp's, a composite mode or a filter other than one blur said in its note.
+      const tape = tapeOf(ctx.canvas), filter = readFilter(ctx.filter, canvasBox(ctx)), shade = shadowOf(ctx), notes = [];
+      if (ctx.globalCompositeOperation !== 'source-over') notes.push(`stamped with globalCompositeOperation "${ctx.globalCompositeOperation}": the box is where it drew, not what it left`);
+      if (filter.opaque) notes.push(filter.opaque.replace(/^drawn/, 'stamped'));
       // A mark on the source is the source's pixels it touched (its box out to whole pixels); a stamp that resamples them
       // (smoothing on, and anything but a whole-pixel move at scale 1) spreads each pixel half a source pixel further.
       const resampled = ctx.imageSmoothingEnabled !== false && !(M.a === 1 && M.b === 0 && M.c === 0 && M.d === 1 && Number.isInteger(M.e) && Number.isInteger(M.f));
       const spread = resampled ? 0.5 : 0;
       const place = b => {
         const c = [Math.max(Math.floor(b[0]) - spread, shown[0]), Math.max(Math.floor(b[1]) - spread, shown[1]), Math.min(Math.ceil(b[2]) + spread, shown[2]), Math.min(Math.ceil(b[3]) + spread, shown[3])];
-        return c[0] <= c[2] && c[1] <= c[3] ? boundsOf(clipped(quadRegion(M, c), s.clip)) : null;
+        if (!(c[0] <= c[2] && c[1] <= c[3])) return null;
+        const g = quadGeometry(M, c);
+        let box = clippedBox(g, s.clip);
+        if (shade && ctx.globalAlpha > 0) { const cast = shadowInk(g.path(), g.box, {...shade, alpha: ctx.globalAlpha}, originals); if (cast) box = union(box, clippedBox(boxGeometry(cast), s.clip)); }
+        const grownBox = box && filter.grow(box);
+        return grownBox && grownBox !== box ? clippedBox(boxGeometry(grownBox), s.clip) : box;
       };
-      tape.carry(from, {place, alpha: ctx.globalAlpha, grow: filter.reach ?? 0, map: M});
+      tape.carry(from, {place, alpha: ctx.globalAlpha, map: M, notes});
       if (reg.worlds.has(src)) tape.views.push({M, alpha: ctx.globalAlpha});
-      if (filter.opaque) note(ctx, {kind: 'opaque', region: quadRegion(M, shown), alpha: ctx.globalAlpha, said: `stamp ${idOf(src)}`, points: [['I', ...apply(M, shown[0], shown[1])]], note: filter.opaque});
       return;
     }
     const canvas = isCanvas(src), kind = canvas ? 'opaque' : 'image';
     const why = !canvas ? null : reg.layers.has(src) ? 'a layer drawn before this frame was recorded (a cache): what is on it is unseen — draw it within the frame'
       : 'a plain offscreen canvas: what is drawn on it is unseen — make it with layer(ctx, w, h)';
-    note(ctx, {kind, region: quadRegion(M, shown), alpha: ctx.globalAlpha, said: `${kind} ${canvas ? `${W}x${H}` : `${idOf(src)} ${W}x${H}`} [${shown.map(r2).join(',')}] ${r2(kx)}x${r2(ky)}`,
+    note(ctx, {kind, geometry: quadGeometry(M, shown), alpha: ctx.globalAlpha, said: `${kind} ${canvas ? `${W}x${H}` : `${idOf(src)} ${W}x${H}`} [${shown.map(r2).join(',')}] ${r2(kx)}x${r2(ky)}`,
       points: [['I', ...apply(M, shown[0], shown[1])]], note: why});
   }
 
@@ -125,42 +146,42 @@ export function recordPaint(canvas, paint) {
   const ctxWrappers = {
     ...pathCalls,
     beginPath: after(ctx => stateOf(ctx).log.reset()),
-    save: after(ctx => { const s = stateOf(ctx); s.stack.push({clip: s.clip, fill: s.fill, stroke: s.stroke}); }),
+    save: after(ctx => { const s = stateOf(ctx); s.stack.push({clip: s.clip, fill: s.fill, stroke: s.stroke, T: s.T}); }),
     restore: after(ctx => { const s = stateOf(ctx); if (s.stack.length) Object.assign(s, s.stack.pop()); }),
+    ...Object.fromEntries(['translate', 'rotate', 'scale', 'transform', 'setTransform', 'resetTransform'].map(name => [name, after(moved)])),
     'set fillStyle': after(ctx => { stateOf(ctx).fill = ctx.fillStyle; }),
     'set strokeStyle': after(ctx => { stateOf(ctx).stroke = ctx.strokeStyle; }),
     reset: after(ctx => { states.delete(ctx); tapes.get(ctx.canvas)?.clear(); }),
     clip: after((ctx, args) => {
       const [g, rule] = args[0] instanceof Path2D ? [devicePath(args[0], at(ctx)), args[1]] : [contextPath(ctx), args[0]];
-      const s = stateOf(ctx), region = fillRegion(g.path, rule);
-      s.clip = s.clip ? clipped(region, s.clip) : region;
+      const s = stateOf(ctx);   // a clip is kept as data (its commands), never as a native path: see pool.mjs
+      s.clip = [...(s.clip ?? []), g.cmds ? {cmds: g.cmds, rule} : {native: g.native, M: g.M, rule}];
     }),
     fill: after((ctx, args) => {
       if (!wanted(ctx.canvas)) return;
       const [g, rule] = args[0] instanceof Path2D ? [devicePath(args[0], at(ctx)), args[1]] : [contextPath(ctx), args[0]];
       const style = styles.of(fillOf(ctx));
-      note(ctx, {kind: 'path', region: fillRegion(g.path, rule), alpha: ctx.globalAlpha * style.alpha, said: `fill ${style.said} ${rule ?? 'nonzero'} ${g.said}`, points: g.points});
+      note(ctx, {kind: 'path', geometry: fillOfPath(g, rule), alpha: ctx.globalAlpha * style.alpha, said: `fill ${style.said} ${rule ?? 'nonzero'} ${g.said}`, points: g.points});
     }),
     stroke: after((ctx, args) => {
       if (!wanted(ctx.canvas)) return;
       const M = at(ctx), g = args[0] instanceof Path2D ? devicePath(args[0], M) : contextPath(ctx), style = styles.of(strokeOf_(ctx)), s = strokeOf(ctx);
-      note(ctx, {kind: 'path', region: strokeRegion(g.path, s, M), alpha: ctx.globalAlpha * style.alpha, said: `stroke ${style.said} ${strokeSaid(s)} ${g.said}`, points: g.points});
+      note(ctx, {kind: 'path', geometry: strokeGeometry(writer(g), s, M), alpha: ctx.globalAlpha * style.alpha, said: `stroke ${style.said} ${strokeSaid(s)} ${g.said}`, points: g.points});
     }),
     fillRect: after((ctx, [x, y, w, h]) => {
       if (!wanted(ctx.canvas) || ![x, y, w, h].every(Number.isFinite)) return;
       const M = at(ctx), box = [Math.min(x, x + w), Math.min(y, y + h), Math.max(x, x + w), Math.max(y, y + h)], style = styles.of(fillOf(ctx));
-      note(ctx, {kind: 'path', region: quadRegion(M, box), alpha: ctx.globalAlpha * style.alpha, said: `fillRect ${style.said}`, points: [[0, 1], [2, 1], [2, 3], [0, 3]].map(([i, j]) => ['R', ...apply(M, box[i], box[j])])});
+      note(ctx, {kind: 'path', geometry: quadGeometry(M, box), alpha: ctx.globalAlpha * style.alpha, said: `fillRect ${style.said}`, points: [[0, 1], [2, 1], [2, 3], [0, 3]].map(([i, j]) => ['R', ...apply(M, box[i], box[j])])});
     }),
     strokeRect: after((ctx, [x, y, w, h]) => {
       if (!wanted(ctx.canvas) || ![x, y, w, h].every(Number.isFinite)) return;
       const M = at(ctx), log = new PathLog(), style = styles.of(strokeOf_(ctx)), s = strokeOf(ctx);
       log.rect(M, x, y, w, h);
-      note(ctx, {kind: 'path', region: strokeRegion(log.toPath2D(Path2D), s, M), alpha: ctx.globalAlpha * style.alpha, said: `strokeRect ${style.said} ${strokeSaid(s)}`, points: log.points()});
+      note(ctx, {kind: 'path', geometry: strokeGeometry(p => log.into(p), s, M), alpha: ctx.globalAlpha * style.alpha, said: `strokeRect ${style.said} ${strokeSaid(s)}`, points: log.points()});
     }),
     clearRect: after((ctx, [x, y, w, h]) => {
       if (![x, y, w, h].every(Number.isFinite)) return;
-      const b = boundsOf(quadRegion(at(ctx), [x, y, x + w, y + h]));
-      if (!b) return;
+      const b = quadGeometry(at(ctx), [x, y, x + w, y + h]).box;
       const tape = reg.layers.has(ctx.canvas) ? tapeOf(ctx.canvas) : tapes.get(ctx.canvas);   // a layer cleared begins this frame's record
       if (!tape) return;
       if (b[0] <= 0 && b[1] <= 0 && b[2] >= ctx.canvas.width && b[3] >= ctx.canvas.height) tape.clear(); else tape.cleared(b);
@@ -176,7 +197,7 @@ export function recordPaint(canvas, paint) {
       if (!(x1 > x0 && y1 > y0)) return;
       const was = tape.records; tape.records = true;   // putImageData ignores the transform, the clip and the alpha
       try {
-        note(ctx, {kind: 'opaque', region: boxRegion([x0, y0, x1, y1]), alpha: 1, said: `putImageData ${img.width}x${img.height}`, points: [['I', x0, y0]],
+        note(ctx, {kind: 'opaque', geometry: boxGeometry([x0, y0, x1, y1]), alpha: 1, said: `putImageData ${img.width}x${img.height}`, points: [['I', x0, y0]],
           note: 'pixels put with putImageData: the record keeps where, not what', clip: false});
       } finally { tape.records = was; }
     }),
@@ -189,9 +210,9 @@ export function recordPaint(canvas, paint) {
   function text(ctx, [words, x, y, maxWidth], stroked) {
     if (!wanted(ctx.canvas) || !Number.isFinite(x) || !Number.isFinite(y)) return;
     const said = String(words), s = strokeOf(ctx), style = styles.of(stroked ? strokeOf_(ctx) : fillOf(ctx)), M = at(ctx);
-    const box = textInk(ctx, said, x, y, {maxWidth: Number.isFinite(maxWidth) ? maxWidth : undefined, stroke: stroked ? s : null, M}, originals);
+    const ink = textInk(ctx, said, x, y, {maxWidth: Number.isFinite(maxWidth) ? maxWidth : undefined, stroke: stroked ? s : null, M}, originals);
     const fonts = ['font', 'textAlign', 'textBaseline', 'direction', 'letterSpacing', 'wordSpacing', 'fontKerning', 'fontStretch', 'fontVariantCaps'].map(n => ctx[n]).join(' ');
-    note(ctx, {kind: 'text', region: box ? boxRegion(box) : null, alpha: ctx.globalAlpha * style.alpha, said: `${stroked ? `strokeText ${strokeSaid(s)}` : 'fillText'} ${JSON.stringify(said)} ${fonts} ${maxWidth ?? ''} ${style.said}`,
+    note(ctx, {kind: 'text', geometry: ink.box ? boxGeometry(ink.box) : null, note: ink.note ?? null, alpha: ctx.globalAlpha * style.alpha, said: `${stroked ? `strokeText ${strokeSaid(s)}` : 'fillText'} ${JSON.stringify(said)} ${fonts} ${maxWidth ?? ''} ${style.said}`,
       points: [['T', ...apply(M, x, y)]]});
   }
 
@@ -207,6 +228,8 @@ export function recordPaint(canvas, paint) {
   const tap = {
     open: (ctx, spec) => safely(() => tapeOf(ctx.canvas).open(spec, at(ctx))) ?? null,
     close: (ctx, token) => { if (token) safely(() => tapeOf(ctx.canvas).close(token)); },
+    /** What the paint did that the record cannot keep (a kit's draw that returned a promise): kept, and said by drawnAt. */
+    refuse: words => { trouble ??= String(words).slice(0, 300); },
   };
   watching([[CTX, ctxWrappers], [PATH, pathWrappers], [GRADIENT, gradientWrappers]], () => withTap(tap, paint));
   return {tape: tapeOf(canvas), trouble};

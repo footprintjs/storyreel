@@ -19,7 +19,8 @@
  * role off the list, a field it does not take, a getter (code, never run).
  *
  * WHY nothing more when no record is asked: a frame drawn for the film (the render) finds the record's slot empty
- * (tap.mjs) and owned is the save, fn and restore around it — no wrapping, no measuring (test/drawn-cost.test.mjs).
+ * (tap.mjs) and owned is the save, fn and restore around it — no wrapping, no measuring (test/drawn-owned.test.mjs). On
+ * its first use on a context it also puts its own save/restore and a symbol on that context (the guard below), once.
  */
 import {createCanvas} from '@napi-rs/canvas';
 import {DRAWN_ROLES} from 'footprint-story/choreography';

@@ -4,7 +4,8 @@
  *
  *   const log = new PathLog();
  *   log.moveTo(T, 10, 10); log.arc(T, 50, 50, 20, 0, Math.PI);   // each command's points taken through T (a DOMMatrix-like {a, b, c, d, e, f})
- *   log.toPath2D()   → a native Path2D of the same commands (for bounds, strokes, clips: Skia's own geometry)
+ *   log.into(p)      → the same commands written into a native path p (strokes, clips: Skia's own geometry)
+ *   log.bounds()     → its tight box: end points and each curve's extremes, no native path made
  *   log.points()     → every point of the path, in order (for the digest)
  *
  * WHY its own list and not a shadow Path2D: Skia keeps a path's points as 32-bit floats (1234.56789 is kept as 1234.5679),
@@ -119,15 +120,10 @@ export class PathLog {
     this.lineTo(T, x0, y0 + a.y); if (a.x || a.y) this.ellipse(T, x0 + a.x, y0 + a.y, a.x, a.y, 0, Math.PI, 1.5 * Math.PI);
     this.closePath(); this.moveTo(T, x, y);
   }
-  /** The commands as a native Path2D (Skia's geometry: bounds, strokes, clips). */
-  toPath2D(Path2D) {
-    const p = new Path2D();
-    for (const [op, ...v] of this.cmds) {
-      if (op === 'M') p.moveTo(v[0], v[1]); else if (op === 'L') p.lineTo(v[0], v[1]); else if (op === 'Q') p.quadraticCurveTo(...v);
-      else if (op === 'C') p.bezierCurveTo(...v); else p.closePath();
-    }
-    return p;
-  }
+  /** The commands written into a native path `p` (a pooled one: pool.mjs), for Skia's geometry: strokes, clips. */
+  into(p) { return writeCommands(this.cmds, p); }
+  /** The tight box of every point the path passes through (a curve's true extremes, not its control points), or null. */
+  bounds() { return commandBounds(this.cmds); }
   /** Every point, in order, with its command letter: [[op, x, y], …] (a curve's control points included). */
   points() {
     const out = [];
@@ -148,3 +144,47 @@ export const IDENTITY = Object.freeze({a: 1, b: 0, c: 0, d: 1, e: 0, f: 0});
 /** A transform as plain numbers (a DOMMatrix read once). */
 export const plain = M => ({a: M.a, b: M.b, c: M.c, d: M.d, e: M.e, f: M.f});
 export {apply};
+
+/** Commands [[op, …numbers]] written into a native path `p`; returns p. */
+export function writeCommands(cmds, p) {
+  for (const [op, ...v] of cmds) {
+    if (op === 'M') p.moveTo(v[0], v[1]); else if (op === 'L') p.lineTo(v[0], v[1]); else if (op === 'Q') p.quadraticCurveTo(...v);
+    else if (op === 'C') p.bezierCurveTo(...v); else p.closePath();
+  }
+  return p;
+}
+
+/**
+ * The tight box of commands: every end point, and each curve's extremes where its derivative is 0 (one root for a
+ * quadratic, up to two for a cubic, per axis) — so no native path is made for a fill's box. Null for no points.
+ */
+export function commandBounds(cmds) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, px = 0, py = 0;
+  const add = (x, y) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
+  for (const [op, ...v] of cmds) {
+    if (op === 'M' || op === 'L') { add(v[0], v[1]); [px, py] = v; continue; }
+    if (op === 'Q') {
+      const [cx, cy, x, y] = v;
+      add(x, y);
+      for (const [p0, p1, p2, axis] of [[px, cx, x, 0], [py, cy, y, 1]]) {
+        const d = p0 - 2 * p1 + p2;
+        if (d !== 0) { const t = (p0 - p1) / d; if (t > 0 && t < 1) { const u = 1 - t, X = u * u * px + 2 * u * t * cx + t * t * x, Y = u * u * py + 2 * u * t * cy + t * t * y; add(X, Y); } }
+        void axis;
+      }
+      [px, py] = [x, y]; continue;
+    }
+    if (op === 'C') {
+      const [c1x, c1y, c2x, c2y, x, y] = v;
+      add(x, y);
+      const at = t => { const u = 1 - t; return [u * u * u * px + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * x, u * u * u * py + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * y]; };
+      for (const [p0, p1, p2, p3] of [[px, c1x, c2x, x], [py, c1y, c2y, y]]) {
+        // B'(t)/3 = a t² + b t + c
+        const a = -p0 + 3 * p1 - 3 * p2 + p3, b = 2 * (p0 - 2 * p1 + p2), c = p1 - p0;
+        const roots = Math.abs(a) < 1e-12 ? (Math.abs(b) < 1e-12 ? [] : [-c / b]) : (() => { const disc = b * b - 4 * a * c; if (disc < 0) return []; const q = Math.sqrt(disc); return [(-b + q) / (2 * a), (-b - q) / (2 * a)]; })();
+        for (const t of roots) if (t > 0 && t < 1) add(...at(t));
+      }
+      [px, py] = [x, y];
+    }
+  }
+  return x1 >= x0 ? [x0, y0, x1, y1] : null;
+}

@@ -5,9 +5,10 @@
  * marks pieces the engine's record reads — the precedent is decorative.mjs's shared symbols.
  *
  * WHY a slot read at the call and nothing installed: a frame drawn without a record asks one property and finds it
- * empty. Nothing else is done, wrapped or allocated (test/drawn-cost.test.mjs pins it).
+ * empty; nothing is wrapped or measured (test/drawn-owned.test.mjs pins it: the context as shipped, the same pixels).
  *
- * The tap's shape, for any copy of the library: `open(ctx, {id, owner, role}) → token`, `close(ctx, token)`.
+ * The tap's shape, for any copy of the library: `open(ctx, {id, owner, role}) → token`, `close(ctx, token)`, and
+ * `refuse(words)` (what the paint did that a record cannot keep: a kit's draw that returned a promise).
  */
 const KEY = Symbol.for('footprint-storyreel.drawn');
 
@@ -32,3 +33,13 @@ export function worldSheet(canvas) {
 }
 /** A canvas StoryReel draws a kit's world into piece by piece (a depth move's layers): it records like a layer. */
 export function kitSheet(canvas) { registry().layers.add(canvas); return canvas; }
+
+/** A kit's draw answered with a promise while a frame is recorded: the record refuses the frame (a frame is one synchronous paint). */
+export function drewAtOnce(answer, who) {
+  const tap = registry().tap;
+  if (tap && answer !== null && typeof answer === 'object' && typeof answer.then === 'function') {
+    Promise.resolve(answer).catch(() => {});
+    tap.refuse?.(`${who} returned a promise: a frame is painted in one call — draw at once, then return`);
+  }
+  return answer;
+}

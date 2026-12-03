@@ -18,7 +18,7 @@ pins are unchanged).
   than one blur are `opaque` marks with a note. At most 4,096 marks a frame: past it `drawnAt` refuses, never cuts short.
 - **Proven on pixels first** (`test/drawn-proof.test.mjs`): the recorded box equals the painted extent within 1 px
   (largest 0.91 px) for a path under scale, rotate and translate, a clipped path, stroked text (mitred, round,
-  magnified, turned), a shape with a blurred shadow and a stamped recording layer (moved, scaled, cropped, nested, six
+  magnified, turned, two scripts, right to left at every alignment), a shape with a blurred shadow and a stamped recording layer (moved, scaled, cropped, nested, six
   zooms off the pixel grid); a pure move keeps `sig`, a change of colour, words or inner drawing changes it. The geometry
   is Skia's own (`Path2D.stroke`, `op`, `computeTightBounds`); only a line's ink and a blurred shadow are measured, by
   painting them alone on a scratch canvas — never the frame.
@@ -26,7 +26,7 @@ pins are unchanged).
   `marks: true`: it samples the part 15 times a second (the 0.15 s settle gap holds two samples), runs the ten critics
   (`quiet-stage`, `labels-clear`, `rest-beside`, `route-shape`, `owner-alpha`, `stray-after-hide`, `home-frame`,
   `hero-size`, `keyword-hold`, `rests`) and words each finding at the moment its own measure names, at its entry, with
-  its fix: `note 0:04.5–0:04.5 trip · what the kit draws warns: owner-alpha: part "plug-a" of "route" drawn at 0.80 while
+  its fix: `warn 0:04.5–0:04.5 trip · what the kit draws warns: owner-alpha: part "plug-a" of "route" drawn at 0.80 while
   its owner is at 0.07 · at story · fix: draw the part inside its owner's mark so it fades as one group`. **Drawn checks
   warn** (the design's decision 7): its findings are advice (`choreography`, `choreography-note`), never an error; it is
   an advisory verdict that answers `passed` or `not run` — `not run` in words when the kit marks nothing or the record
@@ -34,10 +34,31 @@ pins are unchanged).
   reactions, planned rests, key words, the home view); the film carries it as `film.choreography`.
 - **Worked example**: `examples/choreography` — a kit that marks a hero, two stops with badges, a route with plugs and
   names, clean, with one deliberate fault per critic (`node examples/choreography/make.mjs plugs-black`).
-- **Recording costs a render nothing**: the canvas's prototype is wrapped only while a recorded frame paints (one watch,
-  `src/drawn/watch.mjs`, which the review's word reader now uses too) and put back; outside it, `owned` reads one empty
-  slot. Pinned: the same paint recorded and unrecorded gives byte-identical pixels, and every context and Path2D method
-  is as shipped outside a record.
+- **What a render pays without a record**: the canvas's prototype is wrapped only while a recorded frame paints (one
+  watch, `src/drawn/watch.mjs`, which the review's word reader now uses too) and put back. Outside a record `owned`
+  reads the mark (its fields checked), wraps `fn` in one save/restore, reads one empty slot, and on its first use on a
+  context puts its own `save`/`restore` and a symbol on that context instance (the guard that closes saves `fn` leaves
+  open): about 0.25 µs a call (100,000 calls: 81 ms, against 57 ms for a plain save/fillRect/restore). Pinned: the
+  same paint recorded and unrecorded gives byte-identical pixels, and every context and Path2D prototype method is as
+  shipped outside a record.
+- **What a recorded frame costs**: no native memory grows with the frames read — a box that needs no native path
+  (rectangles, quads, fills) takes none, the rest reuse a ring of paths, the transform and colours are read once, and
+  the check lets the event loop turn every 10 frames (the canvas library frees native memory only then). Pinned in a
+  process of its own: 4,500 frames keep 3.4 KB of heap a frame (the record itself) and nothing beyond the heap
+  (`test/drawn-memory.test.mjs`; before, 78 KB a frame).
+- **Never smaller than painted**: text drawn partly by a fallback font (a second script, a symbol, an emoji, a missing
+  first font) and right-to-left text are measured from their advance, not the canvas's one-font ink box (which read
+  114 px short on "Stop A — محطة" and 100,000 px wide under `rtl`); a stamp's own shadow, clip and filter reach the marks
+  it carries; a `drop-shadow` or unreadable filter grows a box by a bound. A frame recorded from inside a draw, and a
+  draw that answers with a promise during a record, are refused in words.
+- **What the record cannot see is said**: every note a mark carries (a plain canvas stamped, a cached layer,
+  `putImageData`, a filter, a composite mode) is one `choreography-note` naming the pieces judged by their box alone; a
+  marking world that draws an `overlay` on the frame is named (drawing on the frame outside `owned` is not read); and a
+  mark whose drawing changes at every sample its box scales is named (a zoom applied inside `owned`: apply the camera
+  before it).
+- **The verdict line counts drawn warnings**: when one is listed, a clean film reads `clean — no errors · 2 warnings on
+  what the kit draws · 1 piece of advice`, never "nothing to fix", and each such line starts `warn`. Every other film's
+  reply is as it was.
 - **footprint-story `^0.42.0`** (was `^0.38.0`), for `footprint-story/choreography`. Two pins of footprint-story's own
   words follow it: the critic list a `motion` entry's `accept` names (0.39–0.42 added `reach-range`, `joint-limit`,
   `balance`, `foot-slide`, `cadence`) and the keys a move's run writes (`strategy-<i>`, `contacts-<i>`).

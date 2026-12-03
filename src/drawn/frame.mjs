@@ -37,8 +37,15 @@ function viewOf(views) {
 }
 
 /** A paint recorded as one frame of the drawn record at `t` (any canvas: the proof records its own calls this way). */
+let recording = false;
 export function recordFrame(canvas, paint, t) {
-  const {tape, trouble} = recordPaint(canvas, paint);
+  // a frame recorded from inside another's paint (a kit calling drawnAt in its draw) would reset the canvas the outer one
+  // is recorded on and drop its marks: refused, in words
+  if (recording) throw new Error(`drawnAt: the frame at ${t} s was asked for while another frame is being recorded (from inside a kit's draw?) — record frames one after another, never from inside a draw`);
+  recording = true;
+  let read;
+  try { read = recordPaint(canvas, paint); } finally { recording = false; }
+  const {tape, trouble} = read;
   if (trouble) throw new Error(`drawnAt: the frame at ${t} s could not be recorded — ${trouble}`);
   if (tape.overflow) throw new Error(`drawnAt: the frame at ${t} s draws ${MOST_MARKS + tape.overflow} marks, more than the ${MOST_MARKS} the drawn record holds — draw small pieces inside one owned(…) each group`);
   if (tape.conflicts.length) throw new Error(`drawnAt: the frame at ${t} s: ${tape.conflicts[0]}: name the two pieces apart, or draw both with one owner and role`);
