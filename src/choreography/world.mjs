@@ -55,11 +55,11 @@ export function planFor({raw, story, spec, name, where, clock, ends, hand = null
   let plan;
   try { plan = planChoreography(intent, kit); } catch (e) { throw refusalOf(e, {path, who: side.who}); }
   const standsBack = hand && plan.pushes.length ? hand : null;
-  // what the camera could not do as planned: the pushes standing back for the author's camera; in sheet mode a view past the sheet (once the hang is known)
   // a kit that does not mark its drawing: planned and drawn, but nothing compares the drawing with the plan — said, never passed in silence
   const unmarked = story.marks === true ? [] : [{planner: 'check', critic: null, who: null, level: 'note', at: 0,
     message: `the drawing is not checked against the plan: the kit "${name}" does not say marks: true, so the review cannot read what it draws`,
     fix: 'draw each piece inside owned(ctx, {id, role}, fn) with the plan\'s ids, and say marks: true beside compile'}];
+  // what the film could not do as planned: the pushes standing back for the author's camera; in sheet mode a view past the sheet (once the hang is known)
   const findingsFor = (hang) => deepFreeze([...(standsBack ? [standsBackFinding(plan, standsBack)] : []), ...(side.mode === 'sheet' ? sheetEdges(plan, hang) : []), ...unmarked]);
   const home = plan.framings.home;
   const things = Object.freeze(Object.fromEntries(Object.entries(side.kit.things ?? {}).map(([id, t]) => [id, Object.freeze([...t.box])])));

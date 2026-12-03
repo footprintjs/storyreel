@@ -112,7 +112,7 @@ warning naming it and the fix `camera: 'kit' with a room larger than the sheet`.
   `choreography` while the recipe plans it is refused: one plan a world. Two checks of its own, over the same samples:
   - *presence*: a planned piece or label whose plan alpha is at least 0.5 with no mark of its id, or a mark of a planned
     id at alpha 0.5 or more while the plan has it gone (alpha 0): `planned: "name-b" is on screen at 3.1 s in the plan,
-    and the kit draws no mark by that name · fix: draw it inside owned(ctx, {id: "name-b", role: "label"}, …)`;
+    and the kit draws no mark by that name · fix: draw it inside owned(ctx, {id: "name-b", role: "label"}, …), at the box the plan hands the draw`;
   - *the view*: each declared thing's recorded frame box equals its declared world box under the frame's view (each
     edge within **1.5 frame px**); else, once a thing, where it is worst: `"a" is drawn at [x0, y0, x1, y1] at 4.5 s, and
     its declared box under the frame's view {z, tx, ty} is [x0, y0, x1, y1]: the kit draws under another view than the
@@ -142,14 +142,14 @@ whose plan differs from the compile's is a `drift` line.
 | C7 | a `camera` focus key on the story + a planned close | hand camera wins; pushes stand back; plan warn `the plan's closes do not play: focus.keys[0] moves the camera …` |
 | C8 | a camera move by name, or a push note, on the story + a plan | as C7, naming the move or the note |
 | C9 | an attention-only focus (`spotlight`, `pulse`) + a planned close | both play: the close is drawn, the veil over it; no warning |
-| C10 | a kit without `marks: true` | planned and drawn; plan findings listed; drawn check `not run`: the kit marks nothing |
+| C10 | a kit without `marks: true` | planned and drawn; plan findings listed, with a note that the drawing is not checked against the plan; the drawn check is not asked (as for any kit that marks nothing) |
 | C11 | `story.choreography` on a kit that declares nothing | refused: `story.choreography: the kit "x" declares nothing to plan with — …` |
 | C12 | a planned kit compiled without `context: true` | refused, naming the fix |
 | C13 | a kit that returns its own `choreography` field too | refused: one plan a world, naming both |
 | C14 | sheet mode: a thing off the sheet; a label whose role has no font | refused naming the thing and the sheet; refused naming `text.label` |
-| C15 | the example's labels, measured, then drawn by the kit | each recorded box equals the measured one within 1 px |
+| C15 | the example's labels, measured, then drawn by the kit | each recorded box (the kit's own draw, at the world's scale) equals the planned one within 1 px |
 | C16 | sheet mode: stops that fit only under 1× | plan warn: home shows the frame past the sheet's edge · fix: camera: 'kit' with a room |
-| C17 | kit mode: a world twice the sheet wide, home under 1, a close at the planner's most | planned and drawn clean: no warning for the zoom; the record's view is the plan's |
+| C17 | kit mode: a world twice the sheet wide, home under 1, a close at the planner's most (×2.31; footprint-story caps a close at ×2.5) | planned and drawn clean: no warning for the zoom; the record's view is the plan's |
 | C18 | kit mode: the same kit applying another view than `now.view` | drawn warn: `"a" is drawn at … : the kit draws under another view than the plan's` |
 | C19 | kit mode: a thing outside the room; a room past `worldMost` | refused naming the thing, or the room |
 | C20 | the kit draws no mark for a planned label | drawn warn `planned: "name-b" is on screen at … and the kit draws no mark by that name` |
@@ -167,6 +167,9 @@ whose plan differs from the compile's is a `drift` line.
 Drawn roles for plates and pointers, the change beat and the hero (next round; the kit draws them now). A marked piece
 as a name `regionsAt` gives, and `--witness` (a separate round). A world stage's plan: the planner judges the film's
 opening on the film clock, so a later picture would be judged by an opening it is not in; the story only, for now.
-Labels drawn at one size on screen whatever the zoom: the planner places labels in world px, so they scale with the
+Built as written, with three readings (src/choreography/README.md): a kit-camera sheet's marks are recorded as drawn,
+not rounded to its pixels or cut at its edge (else a moving view moves the world's boxes); a recipe's getters are read by
+the compile's own copy of the recipe before any entry reader (the intent's reader never runs one); a planned kit that does
+not mark its drawing gets a plan note, not a drawn verdict. Labels drawn at one size on screen whatever the zoom: the planner places labels in world px, so they scale with the
 camera; a kit-camera film wants this, and it is a planner extension in footprint-story (its own round). Until then such
 a kit hands its fonts in world px at its home zoom. A close past ×2.5 is footprint-story's `closeMost`, not StoryReel's.
