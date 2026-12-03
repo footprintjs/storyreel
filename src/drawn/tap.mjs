@@ -39,7 +39,7 @@ export function worldSheet(canvas) {
 export function insideView(sheet, view) {
   const r = registry();
   if (!r.tap) return;
-  (r.inside ??= new WeakMap()).set(sheet, view);
+  if (view) (r.inside ??= new WeakMap()).set(sheet, view); else r.inside?.delete(sheet);   // a sheet drawn without one (another world on it) says so
 }
 /** The view told for a sheet (insideView), or null. */
 export const insideViewOf = (sheet) => registry().inside?.get(sheet) ?? null;

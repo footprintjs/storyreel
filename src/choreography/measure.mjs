@@ -37,7 +37,7 @@ function inkOf(text, font) {
 /** `entries`: [{id, text, font}] (each label, each key word). See the module's header. */
 export function measureTexts(entries) {
   const measured = {}, ink = new Map();
-  if (entries.length > MEASURED_MOST) throw new Error(`more than ${MEASURED_MOST} texts to measure — fewer labels and key words`);
+  if (entries.length > MEASURED_MOST) throw new Error(`story.choreography places ${entries.length} texts to measure, more than ${MEASURED_MOST}: write at most ${MEASURED_MOST} labels and key words (e.g. one label a stop)`);
   for (const {id, text, font} of entries) {
     const b = inkOf(text, font);
     measured[id] = [Math.max(1, b[2] - b[0]), Math.max(1, b[3] - b[1])];

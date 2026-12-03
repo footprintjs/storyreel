@@ -121,8 +121,14 @@ export function recordPaint(canvas, paint) {
       // (smoothing on, and anything but a whole-pixel move at scale 1) spreads each pixel half a source pixel further.
       const resampled = ctx.imageSmoothingEnabled !== false && !(M.a === 1 && M.b === 0 && M.c === 0 && M.d === 1 && Number.isInteger(M.e) && Number.isInteger(M.f));
       const spread = resampled ? 0.5 : 0;
+      // A sheet whose kit applied a view inside it (a kit-camera world, tap.mjs · insideView): its marks are kept as drawn —
+      // not out to whole pixels, not cut at the sheet's edge — as a sheet-mode world's marks are, whose sheet holds the
+      // whole world: the sheet is the frame here, and its pixels and edges under a moving view would move the world's boxes
+      // (1 ÷ zoom px a frame, or a piece sliding out of view) where nothing moved. Within the record's 1 px rule.
+      const exact = reg.worlds.has(src) && insideViewOf(src) !== null;
       const place = b => {
-        const c = [Math.max(Math.floor(b[0]) - spread, shown[0]), Math.max(Math.floor(b[1]) - spread, shown[1]), Math.min(Math.ceil(b[2]) + spread, shown[2]), Math.min(Math.ceil(b[3]) + spread, shown[3])];
+        const c = exact ? [b[0] - spread, b[1] - spread, b[2] + spread, b[3] + spread]
+          : [Math.max(Math.floor(b[0]) - spread, shown[0]), Math.max(Math.floor(b[1]) - spread, shown[1]), Math.min(Math.ceil(b[2]) + spread, shown[2]), Math.min(Math.ceil(b[3]) + spread, shown[3])];
         if (!(c[0] <= c[2] && c[1] <= c[3])) return null;
         const g = quadGeometry(M, c);
         let box = clippedBox(g, s.clip);

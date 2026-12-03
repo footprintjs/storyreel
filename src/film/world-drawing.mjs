@@ -27,7 +27,7 @@ export function worldDrawing(state) {
     // a planned world (choreography/): its view at the moment drawn — laid under the sheet here (sheet mode), or applied
     // by the kit inside it and told to the record (kit mode); a world drawn without a plan is drawn exactly as before
     const planned = plannedOf(w.instance), shown = Math.min(t, until), view = planned ? planned.viewAt(shown) : null;
-    { const c = sheet.getContext('2d'); c.resetTransform(); c.clearRect(0, 0, 1600, 900); if (planned?.mode === 'kit') insideView(sheet, view); paintWorld(c, w, t, shown, spot); }
+    { const c = sheet.getContext('2d'); c.resetTransform(); c.clearRect(0, 0, 1600, 900); insideView(sheet, planned?.mode === 'kit' ? view : null); paintWorld(c, w, t, shown, spot); }
     ctx.drawImage(blank, 0, 0); // the page under the camera: a push never uncovers the frame edge
     ctx.save();
     if (spot) aim(ctx, spotCamera(w, spot));
