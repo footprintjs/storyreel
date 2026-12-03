@@ -167,7 +167,7 @@ export function choreographyOf(film, read, {window, places}) {
     return {kind: CHOREOGRAPHY_KINDS[f.level] ?? CHOREOGRAPHY_KINDS.warn, t, what: `${f.critic}: ${f.message}`, where: places.sceneEntry(t), fix: f.fix};
   });
   const count = level => result.findings.filter(f => f.level === level).length;
-  return {measured: {frames: frames.length, marks, named: named.size, warnings: count('warn'), notes: count('note') + unseen.length, judged: 10 - result.notRun.length, refused: false,
+  return {measured: {frames: frames.length, marks, named: named.size, warnings: count('warn'), notes: count('note') + unseen.length, judged: Object.keys(result.measures).length - result.notRun.length, refused: false,
     critics: result.notRun.map(n => `${n.critic} (${n.message.replace(/^not run: /, '')})`), unread}, hits: [...hits, ...unseen]};
 }
 
