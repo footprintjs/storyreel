@@ -58,7 +58,7 @@ export function standsBackFinding(plan, hand) {
   if (!plan.pushes.length) return null;
   const closes = plan.pushes.map((p) => `${p.framing} (${p.at.toFixed(1)}–${p.backEnd.toFixed(1)} s)`).join(', ');
   return {planner: 'camera', critic: null, who: hand.path, level: 'warn', at: plan.pushes[0].at,
-    message: `the plan's closes do not play: ${hand.what} while the story is on screen (a film has one camera), so ${closes} stand back and home stays the story's framing`,
+    message: `the plan's closes do not play: ${hand.what} while the story is on screen (a film has one camera), so ${closes} ${plan.pushes.length === 1 ? 'stands' : 'stand'} back and home stays the story's framing`,
     fix: `leave the camera keys out (${hand.path}), or the close beats`};
 }
 

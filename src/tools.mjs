@@ -35,6 +35,7 @@ import {formatScale} from './layout.mjs';
 import {hashOf} from './hash.mjs';
 import {reviewPart, reviewSummary, findingsText, REVIEW_DEFAULTS, SUMMARY_TOP} from './review.mjs';
 import {checkFilm, runMaps, mapLines, runMotions, motionLines, runCameras, cameraLines, CHECK_TOP} from './check/index.mjs';
+import {runChoreographies, choreographyLines} from './check/choreographies.mjs';
 import {keepRun, keepFailedRun, lastCheck, logText, listRuns, pendingRecord, dropPending, LOG_LINES} from './runlog.mjs';
 import {whyText} from './why.mjs';
 export {saveRun, keepRun, listRuns, logText, RUNS, RUNS_KEPT, RUNS_LISTED} from './runlog.mjs';
@@ -573,15 +574,18 @@ export async function check(project, args = {}) {
   // the focus camera's flights between shots run again as a chart, its record kept the same way (check/cameras.mjs): a
   // film whose focus moves no camera runs nothing more
   const cameras = film?.cameraRuns ? await runCameras(film.cameraRuns, {recordFor: () => pendingRecord(out)}) : {cameras: [], skipped: 0};
+  // each planned world's plan made again as a chart, its record kept the same way (check/choreographies.mjs): a film
+  // that plans nothing runs nothing more, and its run is written as it always was
+  const choreographies = film?.choreographyPlans ? await runChoreographies(film.choreographyPlans, {recordFor: () => pendingRecord(out)}) : {choreographies: [], skipped: 0};
   // its run: its own record, the review's verdicts with what they measured (log --check), and what the next check compares with
   // `worlds`, `maps`, `motions` and `cameras` are written for every check (empty when there are none), so a run kept
   // before 0.40.0 (no maps), 0.43.0 (no motions) or 0.47.0 (no cameras) is told apart
   let id = null;
   const unsaved = keepRun(out, {feature: 'check', summary: done.text.split('\n')[0], record: done.record, verdicts: reviewed?.verdicts ?? null, check: {verdict: done.verdict, round: done.round, keys: done.keys, film: which},
-    ...(done.recorded ? {kept: {file: pending, control: done.control}} : {}), worlds: film?.drawnBy ?? {}, maps: maps.maps, motions: motions.motions, cameras: cameras.cameras}, {saved: saved => { id = saved; }});
+    ...(done.recorded ? {kept: {file: pending, control: done.control}} : {}), worlds: film?.drawnBy ?? {}, maps: maps.maps, motions: motions.motions, cameras: cameras.cameras, ...(choreographies.choreographies.length ? {choreographies: choreographies.choreographies} : {})}, {saved: saved => { id = saved; }});
   if (pending && (unsaved || !done.recorded)) dropPending(pending);
-  for (const m of [...maps.maps, ...motions.motions, ...cameras.cameras]) if (m.file && unsaved) dropPending(m.file);
-  return [done.text, ...mapLines(maps, {run: id}), ...motionLines(motions, {run: id}), ...cameraLines(cameras, {run: id}), ...(unsaved ? [`(${shownLine(unsaved)})`] : [])].join('\n');
+  for (const m of [...maps.maps, ...motions.motions, ...cameras.cameras, ...choreographies.choreographies]) if (m.file && unsaved) dropPending(m.file);
+  return [done.text, ...mapLines(maps, {run: id}), ...motionLines(motions, {run: id}), ...cameraLines(cameras, {run: id}), ...choreographyLines(choreographies, {run: id}), ...(unsaved ? [`(${shownLine(unsaved)})`] : [])].join('\n');
 }
 
 /** The notes the person left in the studio, read beside the recipe's file the film reads (studio/feedback-tool.mjs). */
@@ -613,12 +617,15 @@ export async function log(flags = {}) {
     if (flags.motion !== undefined && yes(flags.motion)) throw new Error('--motion names one of the run\'s worlds that move by its place in the recipe (--motion story, --motion \'stages[1]\')');
     // --camera: the focus's flights between shots, their own record walked (why.mjs · cameraWhy)
     if (flags.camera !== undefined && yes(flags.camera)) throw new Error('--camera names what flies the camera: --camera focus (the film\'s focus)');
+    // --choreography: one of the run's planned worlds, its plan's own record walked (why.mjs · choreographyWhy)
+    if (flags.choreography !== undefined && yes(flags.choreography)) throw new Error('--choreography names one of the run\'s planned worlds by its place in the recipe (--choreography story)');
     return await whyText(r, yes(flags.why) ? '' : String(flags.why), {all: yes(flags.all), ...(flags.map !== undefined ? {map: String(flags.map)} : {}), ...(flags.motion !== undefined ? {motion: String(flags.motion)} : {}),
-      ...(flags.camera !== undefined ? {camera: String(flags.camera)} : {})}) + note;
+      ...(flags.camera !== undefined ? {camera: String(flags.camera)} : {}), ...(flags.choreography !== undefined ? {choreography: String(flags.choreography)} : {})}) + note;
   }
   if (flags.map !== undefined) throw new Error('--map picks the record --why reads: ask with --why (--run 1 --why at --map story)');
   if (flags.motion !== undefined) throw new Error('--motion picks the record --why reads: ask with --why (--run 1 --why duration-0 --motion story)');
   if (flags.camera !== undefined) throw new Error('--camera picks the record --why reads: ask with --why (--run 1 --why flight-0 --camera focus)');
+  if (flags.choreography !== undefined) throw new Error('--choreography picks the record --why reads: ask with --why (--run 1 --why callouts --choreography story)');
   return logText(out, {run: flags.run === undefined || yes(flags.run) ? null : flags.run, only: flags.only ?? null, check: flags.check ?? null, all: yes(flags.all)}) + note;
 }
 
@@ -634,7 +641,8 @@ export const TOOLS = Object.freeze({
       why: 'with run: a value the run wrote (verdict, errors, …): what it is, the stage that wrote it, the decision that let that stage run and what each had read, walked back from the run\'s own record (a check keeps one)',
       map: 'with why: one of the run\'s maps, by its world\'s place in the recipe (story, stages[1]): why it is so, from that map\'s own record — at (where the blocks stand), view (the grid), names (each name\'s lines and size), … (a check keeps one per isometric world)',
       motion: 'with why: one of the run\'s worlds whose pieces move by intent, by its place in the recipe (story, stages[1]): why each move is so, from its moves\' own record — duration-<i> (motion[i]\'s seconds and the law\'s numbers), model-<i> (why its model), findings-<i> (what its critics found) (a check keeps one per world that moves)',
-      camera: 'with why: focus, the film\'s focus when it flies the camera between its keys: why each flight is so, from the flights\' own record — flight-<k> (focus.keys[k]\'s flight: its kind, its seconds, the limit that set them and the planner\'s reason), findings-<k> (what its critics found) (a check keeps one when the focus flies)', all: `true for every line (default: the first ${LOG_LINES})`}},
+      camera: 'with why: focus, the film\'s focus when it flies the camera between its keys: why each flight is so, from the flights\' own record — flight-<k> (focus.keys[k]\'s flight: its kind, its seconds, the limit that set them and the planner\'s reason), findings-<k> (what its critics found) (a check keeps one when the focus flies)',
+      choreography: 'with why: story, a world the recipe plans (story.choreography): why each thing is where and when it is, from the plan\'s own record — callouts (each plate, its side and the places tried), stands, movers, routes, framings, pushes, decisions (a check keeps one per planned world)', all: `true for every line (default: the first ${LOG_LINES})`}},
   check: {run: check, load: 'config', about: `The one call after an edit, and nothing rendered: every keyed phrase checked, the film read as text (the review's checks and verdicts) and what the edit redraws, in one reply. The first line is the verdict: clean, fix <n>, or broken (the film does not compile). Then what to fix, worst first, each with where it is (the first ${CHECK_TOP}; the rest counted), what was not run, and what changed since the check before (fixed, new, the round of fixing).`,
     args: {full: 'true for every problem (default: the first, the rest counted by kind)'}},
   review: {run: review, about: `What is wrong, read from the picture as text: words under the captions, over each other, cut off at the edge, the picture frozen for ${REVIEW_DEFAULTS.stillFor} s, nothing new for ${REVIEW_DEFAULTS.newEvery} s while it moves. Times on the film clock. Then three verdicts (passed, failed, or not run): no slideshow, drawn parts hold together, every number on screen has a source. With rubric: each point of a rubric laid out with its stills and evidence, to score; with scores and by, the scores recorded in the render's making-of.json.`,

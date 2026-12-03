@@ -7,7 +7,7 @@
  * back through the record instead of re-running it or looking at pictures. The render's own making-of.json in that
  * folder is listed beside them. A run that failed leaves its record too, with what it failed on.
  *
- *   saveRun(out, {feature, summary, record, verdicts?, failure?, maps?, motions?, cameras?, worlds?})  → the file written (a feature keeps its newest RUNS_KEPT)
+ *   saveRun(out, {feature, summary, record, verdicts?, failure?, maps?, motions?, cameras?, choreographies?, worlds?})  → the file written (a feature keeps its newest RUNS_KEPT)
  *                                                         maps, motions, cameras: a check's map, motion and camera runs, each record moved beside the run (mapRecordBeside, motionRecordBeside, cameraRecordBeside)
  *   keepRun(out, run, {saved?})                           → null, or why it was not saved (saved(id): told the id once saved): what a feature calls, for its answer is the result and the run a record beside it
  *   keepFailedRun(out, feature, error, summary?)          → the same, for an error carrying its record (withRecord)
@@ -117,7 +117,9 @@ export const mapRecordBeside = (runFile, k) => runFile.replace(/\.json$/, `.map-
 export const motionRecordBeside = (runFile, k) => runFile.replace(/\.json$/, `.motion-${k}.record.jsonl`);
 /** The focus's flights' record file (check/cameras.mjs), the same way: `<run>.camera-<k>.record.jsonl`. */
 export const cameraRecordBeside = (runFile, k) => runFile.replace(/\.json$/, `.camera-${k}.record.jsonl`);
-const MAP_RECORD = /\.(?:map|motion|camera)-\d{1,3}\.record\.jsonl$/;
+/** A planned world's plan record (check/choreographies.mjs), the same way: `<run>.choreography-<k>.record.jsonl`. */
+export const choreographyRecordBeside = (runFile, k) => runFile.replace(/\.json$/, `.choreography-${k}.record.jsonl`);
+const MAP_RECORD = /\.(?:map|motion|camera|choreography)-\d{1,3}\.record\.jsonl$/;
 /** How many maps a run keeps (check/maps.mjs · MAPS_MOST runs no more), and the most worlds it names. */
 export const MAPS_KEPT = 32, WORLDS_KEPT = 300;
 /** A world's name as a run keeps it: its recipe path, made by the compile (`story`, `whiteboard`, `stages[3]`), never other text. */
@@ -149,13 +151,13 @@ const readCheck = c => (c && typeof c === 'object' && typeof c.verdict === 'stri
  * Save one run of a feature into the out folder's runs: {feature, summary, record, verdicts?, failure?} — `failure` what
  * it failed on, said in its summary and as its last entry. Returns the file written.
  */
-export function saveRun(out, {feature, summary = '', record = [], verdicts = null, failure = null, check = null, kept = null, maps = null, motions = null, cameras = null, worlds = null, at = new Date()}) {
+export function saveRun(out, {feature, summary = '', record = [], verdicts = null, failure = null, check = null, kept = null, maps = null, motions = null, cameras = null, choreographies = null, worlds = null, at = new Date()}) {
   if (!FEATURE.test(feature)) throw new Error(`saveRun: feature is a short lowercase name (review, render, breakdown), not ${JSON.stringify(feature)}`);
   const dir = outputFolder(out, RUNS), stamp = at.toISOString().replace(/[:.]/g, '-');
   const file = path.join(dir, `${stamp}-${feature}.${randomBytes(3).toString('hex')}.json`);   // two saves in one millisecond: two runs
   const fail = failure === null ? null : cut(String(failure), SAID_CHARS), said = cut(String(summary), SAID_CHARS);
   writeOutput(file, runText({feature, at: at.toISOString(), summary: fail === null ? said : `${said ? `${said} — ` : ''}failed: ${fail}`, ...(verdicts ? {verdicts: keptVerdicts(verdicts)} : {}), ...(check ? {check: keptCheck(check)} : {}), ...(kept ? {control: keptControl(kept.control)} : {}),
-    ...(worlds ? {worlds: keptWorlds(worlds)} : {}), ...(maps ? {maps: keptMaps(maps)} : {}), ...(motions ? {motions: keptMaps(motions)} : {}), ...(cameras ? {cameras: keptMaps(cameras, CAMERA_NAME)} : {})}, plainEntries(record), fail));
+    ...(worlds ? {worlds: keptWorlds(worlds)} : {}), ...(maps ? {maps: keptMaps(maps)} : {}), ...(motions ? {motions: keptMaps(motions)} : {}), ...(cameras ? {cameras: keptMaps(cameras, CAMERA_NAME)} : {}), ...(choreographies ? {choreographies: keptMaps(choreographies)} : {})}, plainEntries(record), fail));
   // the run's own record, written as it ran (a file beside the run's, under its name): what `log --why` walks back over
   if (kept?.file) try { writeOutput(recordBeside(file), {move: kept.file}); } catch { /* the run is saved; it says it kept no record */ }
   // each map's record (check/maps.mjs), by its place in the list keptMaps wrote: a map whose file is not there kept none
@@ -164,6 +166,8 @@ export function saveRun(out, {feature, summary = '', record = [], verdicts = nul
   keptMaps(motions).forEach((m, k) => { const from = motions.find(x => x?.name === m.name)?.file; if (from) try { writeOutput(motionRecordBeside(file, k), {move: from}); } catch { /* those moves say they kept no record */ } });
   // the focus's flights' record (check/cameras.mjs), the same way
   keptMaps(cameras, CAMERA_NAME).forEach((m, k) => { const from = cameras.find(x => x?.name === m.name)?.file; if (from) try { writeOutput(cameraRecordBeside(file, k), {move: from}); } catch { /* those flights say they kept no record */ } });
+  // each planned world's plan record (check/choreographies.mjs), the same way
+  keptMaps(choreographies).forEach((m, k) => { const from = choreographies.find(x => x?.name === m.name)?.file; if (from) try { writeOutput(choreographyRecordBeside(file, k), {move: from}); } catch { /* that plan says it kept no record */ } });
   dropOldRuns(dir, feature, path.basename(file));
   return file;
 }
@@ -238,7 +242,7 @@ function savedRun(file) {
     ...(Number.isInteger(r.omitted) ? {omitted: r.omitted} : {}), ...(readCheck(r.check) ? {check: readCheck(r.check)} : {}),
     ...(existsSync(recordBeside(file)) ? {recordFile: recordBeside(file), control: readControl(r.control)} : {}),
     ...(r.maps !== undefined ? {maps: readMaps(r.maps, file)} : {}), ...(r.motions !== undefined ? {motions: readMaps(r.motions, file, motionRecordBeside)} : {}),
-    ...(r.cameras !== undefined ? {cameras: readMaps(r.cameras, file, cameraRecordBeside, CAMERA_NAME)} : {}), ...(r.worlds !== undefined ? {worlds: readWorlds(r.worlds)} : {}),
+    ...(r.cameras !== undefined ? {cameras: readMaps(r.cameras, file, cameraRecordBeside, CAMERA_NAME)} : {}), ...(r.choreographies !== undefined ? {choreographies: readMaps(r.choreographies, file, choreographyRecordBeside)} : {}), ...(r.worlds !== undefined ? {worlds: readWorlds(r.worlds)} : {}),
     ...(r.verdicts ? {verdicts: r.verdicts.map(v => ({check: oneLine(v.check), label: oneLine(v.label ?? v.check), verdict: oneLine(v.verdict ?? ''), why: oneLine(v.why ?? ''), measured: v.measured, ...(v.dropped === true ? {dropped: true} : {}), ...(v.summary ? {summary: oneLine(v.summary)} : {})}))} : {})};
 }
 
