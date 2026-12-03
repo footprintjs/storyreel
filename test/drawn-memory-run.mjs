@@ -7,9 +7,9 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {compileFilm, evenTimings} from '../src/index.mjs';
 import {readDrawnPart} from '../src/drawn/check.mjs';
-import {stopsKit} from '../examples/choreography/kit.mjs';
+import {stopsKit} from './fixtures/choreography-hand/kit.mjs';
 
-const dir = fileURLToPath(new URL('../examples/choreography/', import.meta.url));
+const dir = fileURLToPath(new URL('./fixtures/choreography-hand/', import.meta.url));
 const read = f => JSON.parse(readFileSync(dir + f, 'utf8')), storyboard = read('storyboard.json');
 const seconds = Number(process.argv[2] ?? 300), early = Number(process.argv[3] ?? 1500);
 const film = await compileFilm({storyboard, timings: evenTimings(storyboard, {tail: 1.2}), recipe: read('recipe.json'), kits: [stopsKit], root: dir});

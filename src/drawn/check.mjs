@@ -1,5 +1,5 @@
 /**
- * The review's `choreography` check: the film's drawn record sampled over the part, footprint-story's ten critics run
+ * The review's `choreography` check: the film's drawn record sampled over the part, footprint-story's critics run (ten over the drawing, two over a script it is not given)
  * over it (footprint-story/choreography · checkChoreography), and each finding worded at its moment and its recipe
  * entry, as the review words every finding.
  *
@@ -24,9 +24,10 @@
 import * as door from 'footprint-story/choreography';
 
 const {CHOREOGRAPHY, checkChoreography} = door;
-/** The ten critics by name (each exported by footprint-story/choreography): a finding is paired with the measure that words it. */
+/** The drawing's critics by name (each exported by footprint-story/choreography): a finding is paired with the measure that words it. */
 const CRITICS = new Map(Object.values(door).filter(c => c && typeof c === 'object' && typeof c.name === 'string' && typeof c.finding === 'function').map(c => [c.name, c]));
 import {drawnAt} from './frame.mjs';
+import {plannedHits} from './planned.mjs';
 
 /** How many frames of the drawn record a second the check reads (see the header). */
 export const SAMPLE_RATE = 15;
@@ -121,8 +122,11 @@ export function unseenOf(film, frames, {window, places}) {
     out.push({kind: CHOREOGRAPHY_KINDS.note, t: window.from, what: `${w.name} (${w.kit}) draws an overlay on the frame: drawing on the frame outside owned(…) is not read`, where: w.name, fix: 'draw the overlay\'s pieces inside owned(ctx, {id, role}, fn)'});
   }
   // a zoom inside owned(…): the digest takes the scale relative to the mark, so it changes at every sample the box scales
+  // (not over a planned sheet-mode world on screen: StoryReel lays its camera, never the kit inside owned, and the fix could not be done)
+  const applied = t => (film.choreography ?? []).some(w => w.planned?.mode === 'sheet' && t <= (w.planned.until ?? Infinity) + 1e-9);
   const runs = new Map();
   for (let k = 1; k < frames.length; k++) {
+    if (applied(frames[k].t)) continue;
     const before = new Map(frames[k - 1].marks.filter(m => m.id !== null).map(m => [m.id, m]));
     for (const m of frames[k].marks) {
       const p = m.id !== null && before.get(m.id);
@@ -140,10 +144,22 @@ export function unseenOf(film, frames, {window, places}) {
   return out;
 }
 
+/**
+ * The samples the critics judge: all of them — unless every marking world is planned (choreography/), when only those
+ * while a planned world is on screen: its plan (its views, its rests, its routes) says nothing of a later picture, and a
+ * sample there would judge the story's leaving as faults of its own.
+ */
+function onScreen(film, frames) {
+  const worlds = film.choreography ?? [];
+  if (!worlds.length || !worlds.every(w => w.planned)) return frames;
+  const until = Math.max(...worlds.map(w => w.planned.until ?? Infinity));
+  return frames.filter(f => f.t <= until + 1e-9);
+}
+
 /** The check: see the module's header. `read` is readDrawnPart's answer; `review` gives the window and the places (fix/places.mjs). */
 export function choreographyOf(film, read, {window, places}) {
   const empty = {frames: 0, marks: 0, named: 0, warnings: 0, notes: 0, judged: 0, refused: false, critics: [], unread: []};
-  const {frames, marks, named} = read;
+  const {marks, named} = read, frames = onScreen(film, read.frames);
   const unread = (film.choreography ?? []).filter(w => w.overlay).map(w => `${w.name}'s overlay`);
   if (read.refused) {
     const {what, fix, t} = read.refused;
@@ -166,9 +182,11 @@ export function choreographyOf(film, read, {window, places}) {
     const t = momentOf(entries[i]?.basis, window);
     return {kind: CHOREOGRAPHY_KINDS[f.level] ?? CHOREOGRAPHY_KINDS.warn, t, what: `${f.critic}: ${f.message}`, where: places.sceneEntry(t), fix: f.fix};
   });
+  // a planned world's drawing beside its plan (planned.mjs): what the plan shows that the kit does not draw, and a thing drawn under another view
+  const planned = plannedHits(film, frames, {places});
   const count = level => result.findings.filter(f => f.level === level).length;
-  return {measured: {frames: frames.length, marks, named: named.size, warnings: count('warn'), notes: count('note') + unseen.length, judged: 10 - result.notRun.length, refused: false,
-    critics: result.notRun.map(n => `${n.critic} (${n.message.replace(/^not run: /, '')})`), unread}, hits: [...hits, ...unseen]};
+  return {measured: {frames: frames.length, marks, named: named.size, warnings: count('warn') + planned.length, notes: count('note') + unseen.length, judged: Object.keys(result.measures).length - result.notRun.length, refused: false,
+    critics: result.notRun.map(n => `${n.critic} (${n.message.replace(/^not run: /, '')})`), unread}, hits: [...hits, ...planned, ...unseen]};
 }
 
 /** The verdict's rules: only `not run` can be chosen — a drawn check warns and never fails (decision 7). */

@@ -12,7 +12,8 @@ import {inOut as ease} from '../ease.mjs';
 import {drawThought} from '../thought/index.mjs';
 import {SHEET_SHADOW} from '../frame.mjs';
 import {aim} from './util.mjs';
-import {worldSheet, kitSheet, drewAtOnce} from '../drawn/tap.mjs';
+import {worldSheet, kitSheet, drewAtOnce, insideView} from '../drawn/tap.mjs';
+import {plannedOf} from '../choreography/world.mjs';
 
 export function worldDrawing(state) {
   const {paper, blank, boardEnd, TURN, ZOOM, propCentre} = state;
@@ -23,14 +24,22 @@ export function worldDrawing(state) {
    * world's spotlight (and, for the story of a pushIn film, pushes into the prop: `camera`).
    */
   function drawWorld(ctx, w, t, spot, until = Infinity, camera = null) {
-    { const c = sheet.getContext('2d'); c.resetTransform(); c.clearRect(0, 0, 1600, 900); paintWorld(c, w, t, Math.min(t, until), spot); }
+    // a planned world (choreography/): its view at the moment drawn — laid under the sheet here (sheet mode), or applied
+    // by the kit inside it and told to the record (kit mode); a world drawn without a plan is drawn exactly as before
+    const planned = plannedOf(w.instance), shown = Math.min(t, until), view = planned ? planned.viewAt(shown) : null;
+    { const c = sheet.getContext('2d'); c.resetTransform(); c.clearRect(0, 0, 1600, 900); insideView(sheet, planned?.mode === 'kit' ? view : null); paintWorld(c, w, t, shown, spot); }
     ctx.drawImage(blank, 0, 0); // the page under the camera: a push never uncovers the frame edge
     ctx.save();
     if (spot) aim(ctx, spotCamera(w, spot));
     if (camera) aim(ctx, camera);
     ctx.drawImage(blank, 0, 0);
-    if (w.frame) drawThought(ctx, w.frame.cloud, c => c.drawImage(sheet, w.BX, w.BY, 1600 * w.S, 900 * w.S), {age: t - w.thoughtFrom, color: w.frame.color, ink: w.frame.ink, backdrop: w.frame.backdrop, theme: paper});
-    else if (w.S < 1) { ctx.save(); ctx.shadowColor = SHEET_SHADOW; ctx.shadowBlur = 26; ctx.shadowOffsetY = 8; ctx.drawImage(sheet, w.BX, w.BY, 1600 * w.S, 900 * w.S); ctx.restore(); }
+    const stamp = planned?.mode === 'sheet'
+      // a sheet hung under 1 (or in its cloud) shows only its own box: the plan's view is laid inside it, cut to it
+      ? c => { c.save(); c.translate(w.BX, w.BY); c.scale(w.S, w.S); if (w.S < 1 || w.frame) { c.beginPath(); c.rect(0, 0, 1600, 900); c.clip(); } c.translate(view.tx, view.ty); c.scale(view.z, view.z); c.drawImage(sheet, 0, 0); c.restore(); }
+      : c => c.drawImage(sheet, w.BX, w.BY, 1600 * w.S, 900 * w.S);
+    if (w.frame) drawThought(ctx, w.frame.cloud, stamp, {age: t - w.thoughtFrom, color: w.frame.color, ink: w.frame.ink, backdrop: w.frame.backdrop, theme: paper});
+    else if (w.S < 1) { ctx.save(); ctx.shadowColor = SHEET_SHADOW; ctx.shadowBlur = 26; ctx.shadowOffsetY = 8; stamp(ctx); ctx.restore(); }
+    else if (planned?.mode === 'sheet') stamp(ctx);
     else ctx.drawImage(sheet, 0, 0);
     ctx.restore();
   }

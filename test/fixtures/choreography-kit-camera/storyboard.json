@@ -1,0 +1,10 @@
+{
+  "title": "A map wider than the frame",
+  "scenes": [
+    {
+      "id": "map",
+      "title": "Across the map",
+      "narration": "Here is the whole map from west to east. The hero sets off along the first road to the middle town. Now look much closer at the town where the roads meet. Then the hero rides along the second road to the far end."
+    }
+  ]
+}

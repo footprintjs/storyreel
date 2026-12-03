@@ -11,10 +11,10 @@ import {readFileSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {speechIndex, phraseMatches} from '../src/index.mjs';
 import {normSpeech} from 'footprint-story';
-import {FILMS, compileExample} from './golden.mjs';
+import {FILMS, compileExample, exampleDir} from './golden.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const read = (name, file) => JSON.parse(readFileSync(fileURLToPath(new URL(`../examples/${name}/${file}`, import.meta.url)), 'utf8'));
+const read = (name, file) => JSON.parse(readFileSync(exampleDir(name) + file, 'utf8'));
 const round = t => +t.toFixed(3);
 
 /** Every spoken word on the film's clock: {t (film seconds), ref} — a ref the clock resolves to exactly that word. */

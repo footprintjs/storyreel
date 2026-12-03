@@ -24,6 +24,7 @@ import {verdictChart} from './verdict.mjs';
 import {claimsCount, unsourcedClaims, claimText, CLAIMS_VERDICT, evidenceOf, unallowedOpen, openRefusal} from './claims.mjs';
 import {ownFigureLines, DECLARING_CLAIMS_VERDICT} from './differs.mjs';
 import {installedVersion, lockedVersions} from './versions.mjs';
+import {planRecord} from './choreography/record.mjs';
 import {codeCover, storyreelCode, MAX_PIECES} from './segments.mjs';
 import {beatMap, likelyTempi} from './beats.mjs';
 import {readMusic, musicHash, fitToMusic, fitVoice} from './music.mjs';
@@ -406,6 +407,9 @@ export async function makeFilm({storyboard, recipe, data = null, kits = [], them
     // The director's proposals (director.mjs): where each key landed, the ones that did not and why — so a person or an
     // AI edits only the exceptions. Only when the recipe asks for the director.
     ...(film.director ? {director: film.director} : {}),
+    // Each world the recipe plans (story.choreography, choreography/): every mover, stand, label, route and push with its
+    // why, the views, the decisions and the findings. Only when one is planned, so every other record is as it was.
+    ...(film.choreographyPlans?.length ? {choreography: film.choreographyPlans.map(planRecord)} : {}),
     // How its scenes differ from the real thing (differs.mjs), as declared and as said.
     ...(film.differs?.length ? {differs: film.differs} : {}),
     sounds: film.sounds.length,

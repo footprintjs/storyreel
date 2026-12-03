@@ -1,0 +1,89 @@
+{
+  "story": {
+    "kit": "map",
+    "choreography": {
+      "pieces": [
+        {
+          "id": "hero",
+          "starts": "a"
+        }
+      ],
+      "routes": [
+        {
+          "from": "a",
+          "to": "b"
+        },
+        {
+          "from": "b",
+          "to": "c"
+        }
+      ],
+      "labels": [
+        {
+          "id": "name-a",
+          "of": "a",
+          "text": "West"
+        },
+        {
+          "id": "name-c",
+          "of": "c",
+          "text": "East"
+        }
+      ],
+      "beats": [
+        {
+          "show": "name-a",
+          "at": [
+            "map",
+            "Here is"
+          ]
+        },
+        {
+          "show": "name-c",
+          "at": [
+            "map",
+            "the whole map"
+          ]
+        },
+        {
+          "go": "hero",
+          "to": "b",
+          "at": [
+            "map",
+            "map from west to east. The hero"
+          ]
+        },
+        {
+          "hide": [
+            "name-a",
+            "name-c"
+          ],
+          "at": [
+            "map",
+            "sets off along"
+          ]
+        },
+        {
+          "close": "b",
+          "at": [
+            "map",
+            "along the first road to the middle town"
+          ],
+          "until": [
+            "map",
+            "the town where"
+          ],
+          "why": "the middle town up close"
+        },
+        {
+          "go": "hero",
+          "to": "c",
+          "at": [
+            "map",
+            "second road to the far end"
+          ]
+        }
+      ]
+    }
+  }
+}

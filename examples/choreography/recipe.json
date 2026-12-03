@@ -1,3 +1,12 @@
 {
-  "story": {"kit": "stops", "leaves": ["trip", "The hero travels"], "arrives": ["trip", "and then"]}
+  "story": {"kit": "stops", "choreography": {
+    "pieces": [{"id": "hero", "starts": "a"}],
+    "routes": [{"from": "a", "to": "b"}],
+    "labels": [{"id": "name-a", "of": "a", "text": "Stop A"}, {"id": "name-b", "of": "b", "text": "Stop B"}],
+    "beats": [
+      {"show": "name-a", "at": ["trip", "The hero"]},
+      {"go": "hero", "to": "b", "at": ["trip", "travels the route to the next stop"]},
+      {"show": "name-b", "at": ["trip", "it answers"]}
+    ]
+  }}
 }

@@ -24,6 +24,8 @@ export async function buildStages(state) {
     // Which keys the engine itself reads on this stage (a kit's declared keys are never among them).
     const own = new Set(impl?.keys ?? []), reads = key => !own.has(key) && (!impl || !impl.keys || KIT_STAGE_ENGINE_KEYS.has(key));
     if (spec.frame !== undefined && !allowed.has('frame')) throw new Error(`${where} has a frame, and a frame is for a world (the story, or a stage of "type": "world"): a ${spec.type} stage has the page to itself`);
+    // a stage's plan is not read yet: the planner judges the film's opening on the film clock, which a later picture is not in
+    if (spec.type === 'world' && spec.choreography !== undefined) throw new Error(`${where}: choreography plans the story's world only, for now — the planner judges a film's opening (its first seconds, on the film's clock), and a stage's world is not in it: plan this world as the story, or place it by hand`);
     for (const key of Object.keys(spec)) if (!allowed.has(key)) throw new Error(`${where} has unsupported key ${key} (it takes ${[...allowed].join(', ')})`);
     if (push && spec.enter !== undefined) throw new Error(`${where} has enter, and a film with a pushIn hands its stages over on one page (enter is for films without one): leave enter out`);
     if (push && spec.type === 'world') throw new Error(`${where} is a world, and a film with a pushIn keeps one page (worlds are for films without one)`);

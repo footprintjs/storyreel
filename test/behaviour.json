@@ -642,6 +642,17 @@
   ],
   "pushes": []
  },
+ "choreography-by-hand": {
+  "reading": [],
+  "moments": [
+   {
+    "t": 3.22,
+    "kind": "settled",
+    "label": "One mover at a time"
+   }
+  ],
+  "pushes": []
+ },
  "choreography": {
   "reading": [],
   "moments": [

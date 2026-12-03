@@ -9,12 +9,14 @@
  */
 import {directorRecord} from '../director/film.mjs';
 import {deepFreeze} from './util.mjs';
+import {plannedOf} from '../choreography/world.mjs';
+import {planRunOf} from '../choreography/run.mjs';
 
 export function filmOf(state) {
   const {guesses, stepsTrack, teaser, storyPathName, storySpec, stages, stageKitNames, clock, timings, sounds, foundUsed, listening, frame, beats, noted,
     used, notesApplied, attention, camerawork, reading, reads, posterAt, moments, regionsAt, pointAt, paper, shotsPlanned, watching, asked, progression,
     rubricRule, pace, rows, inputs, stringHashes, mouthsAt, partsAt, pictureClock, differsUp, labelsAt, lines, pictureChanges, claims, filmLang, directed,
-    allKits, direction, storyWorld} = state;
+    allKits, direction, storyWorld, storyPlanned} = state;
   // What is drawn over every shot for a while: the guess cards, from their question to the card gone.
   const overlays = Object.freeze([...guesses.map((g, n) => Object.freeze({path: `guesses[${n}]`, from: g.start, to: g.until + .5})),
     ...(stepsTrack ? [Object.freeze({path: 'stepsTrack', from: stepsTrack.from, to: stepsTrack.until + .5})] : [])]);
@@ -58,7 +60,16 @@ export function filmOf(state) {
     ...(attention?.notes?.length ? {emphasisNotes: Object.freeze(attention.notes.map(n => Object.freeze({...n})))} : {}),
     // What a world says its drawing cannot (a world's `choreography`: {plan, framings}, footprint-story/choreography's
     // shapes): the review's choreography check hands it to the critics beside the drawn record. Only when a world gives one.
-    ...choreographyOfWorlds(storyPathName, storyWorld, stages, allKits)};
+    ...choreographyOfWorlds(storyPathName, storyWorld, stages, allKits),
+    // The worlds the recipe plans (story.choreography, choreography/): the plan, what the planner and the camera could not
+    // do (the review's choreography-plan check), and the chart run storyreel check keeps a record of. Only when one is.
+    ...(storyPlanned ? {choreographyPlans: Object.freeze([planEntry(storyPathName, storyWorld.kit, storyPlanned)])} : {})};
+}
+
+/** One planned world as the film hands it out: {name, kit, mode, plan, findings, paths, run}. */
+function planEntry(name, kit, {planned, filmFindings}) {
+  return Object.freeze({name, kit, mode: planned.mode, until: planned.until, marks: planned.marks, plan: planned.plan, findings: Object.freeze([...planned.plan.findings, ...filmFindings]), paths: planned.paths,
+    run: planRunOf(planned)});
 }
 
 /**
@@ -69,7 +80,9 @@ export function filmOf(state) {
 function choreographyOfWorlds(storyPath, storyWorld, stages, kits) {
   const marking = name => kits.find(k => k.name === name)?.story?.marks === true;
   const worlds = worldsOf(storyPath, storyWorld, stages).filter(([, w]) => w?.instance && marking(w.kit))
-    .map(([name, w]) => Object.freeze({name, kit: w.kit, given: w.instance.choreography && typeof w.instance.choreography === 'object' ? w.instance.choreography : null, overlay: typeof w.instance.overlay === 'function'}));
+    .map(([name, w]) => { const p = plannedOf(w.instance); return Object.freeze({name, kit: w.kit, given: w.instance.choreography && typeof w.instance.choreography === 'object' ? w.instance.choreography : null, overlay: typeof w.instance.overlay === 'function',
+      // a planned world: what the drawn check compares the drawing with (its declared things, the plan at t) — only then
+      ...(p ? {planned: Object.freeze({mode: p.mode, things: p.things, at: p.at, until: p.until})} : {})}); });
   return worlds.length ? {choreography: Object.freeze(worlds)} : {};
 }
 

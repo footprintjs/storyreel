@@ -1,4 +1,4 @@
-// The review's choreography check (src/drawn/check.mjs) on the example kit (examples/choreography): the clean film is
+// The review's choreography check (src/drawn/check.mjs) on the example kit (test/fixtures/choreography-hand: the hand-timed kit 0.53.0 shipped as the example): the clean film is
 // clean, each deliberate fault gives its critic's finding — worded at its moment and its entry, as advice — and a film
 // that does not ask, marks nothing, or hands an unreadable record is said so, never passed.
 import test from 'node:test';
@@ -10,10 +10,10 @@ import {reviewPart, findingsText} from '../src/review.mjs';
 import {problemsOf, checkText} from '../src/check/index.mjs';
 import {owned} from '../src/drawn.mjs';
 import {sampleTimes, planOf, SAMPLE_RATE} from '../src/drawn/check.mjs';
-import {stopsKit, FAULTS} from '../examples/choreography/kit.mjs';
+import {stopsKit, FAULTS} from './fixtures/choreography-hand/kit.mjs';
 import {compileExample} from './golden.mjs';
 
-const dir = fileURLToPath(new URL('../examples/choreography/', import.meta.url));
+const dir = fileURLToPath(new URL('./fixtures/choreography-hand/', import.meta.url));
 const read = f => JSON.parse(readFileSync(dir + f, 'utf8')), storyboard = read('storyboard.json');
 const film = (story = {}, kits = [stopsKit]) => compileFilm({storyboard, timings: evenTimings(storyboard, {tail: 1.2}), recipe: {story: {...read('recipe.json').story, ...story}}, kits, root: dir});
 const choreo = r => r.verdicts.find(v => v.check === 'choreography');
@@ -30,7 +30,7 @@ test('the clean example: every critic that has something to judge runs, and none
   const r = await reviewPart(await film());
   const v = choreo(r);
   assert.equal(v.verdict, 'passed');
-  assert.equal(v.summary, `98 frames at ${SAMPLE_RATE} a second, 11 named pieces; not run: keyword-hold (no key word is drawn)`);
+  assert.equal(v.summary, `98 frames at ${SAMPLE_RATE} a second, 11 named pieces; not run: keyword-hold (no key word is drawn), said-again (there are no lines (lines: [{text, at?, words?}, …])), one-name (there is no glossary (glossary: {thing: [name, …]}))`);
   assert.deepEqual(drawnFindings(r), []);
   assert.ok(r.ran.includes('choreography'));
 });
@@ -46,7 +46,7 @@ const EXPECT = {
   'stop-off-frame': /^home-frame: stop "stop-b" sits 16 px past the safe area's right edge under "home"$/,
   'small-hero': /^hero-size: the hero is 120 px wide at 0\.0 s \(needs 170\)$/,
   'short-keyword': /^keyword-hold: "GO" held 0\.33 s \(needs 1\.00: the reading law, at least 1 s\)$/,
-  'long-hold': /^rests: still 1\.33 s in the opening \(at 1\.6 s; the first 6 s keep moving\)$/,
+  'long-hold': /^rests: still 1\.33 s in the opening \(at 1\.6 s; the first 6 s hold no still stretch of 0\.5 s or more\)$/,
 };
 
 for (const [fault, critic] of Object.entries(FAULTS)) {

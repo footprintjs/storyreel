@@ -11,13 +11,14 @@ import {directWorlds} from '../director/film.mjs';
 import {applyPlacements} from '../director/land.mjs';
 import {PLAN_KEYS} from './keys.mjs';
 import {recipePaths} from './util.mjs';
+import {storyPlan} from './story.mjs';
 
 export function directStage(state) {
   const {beats, readies, compileWorld, directing, storyboard, timings, base, storyKits} = state;
   const probeWorld = (spec, path) => {
     const b = beats.length, r = readies.length, story = path === 'story' || path === 'whiteboard';
-    const world = story ? Object.fromEntries(Object.entries(spec).filter(([key]) => !PLAN_KEYS.includes(key) && key !== 'frame')) : spec;
-    try { return compileWorld(world, story ? 'the story' : `stage ${state.recipe.stages[+path.slice(7, -1)].scene}`); } finally { beats.length = b; readies.length = r; }
+    const world = story ? Object.fromEntries(Object.entries(spec).filter(([key]) => !PLAN_KEYS.includes(key) && key !== 'frame' && key !== 'choreography')) : spec;
+    try { return compileWorld(world, story ? 'the story' : `stage ${state.recipe.stages[+path.slice(7, -1)].scene}`, story ? storyPlan(state, spec.choreography) : null); } finally { beats.length = b; readies.length = r; }
   };
   const direction = directing && directWorlds(directing, {storyboard, timings, clock: base, recipe: state.recipe, storyKits, probe: probeWorld});
   if (direction?.placements.length) { state.directed = applyPlacements(state.given, direction.placements); state.recipe = applyPlacements(state.recipe, direction.placements); state.entries = recipePaths(state.recipe); }
