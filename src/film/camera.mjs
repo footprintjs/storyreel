@@ -16,6 +16,7 @@ import {placePushes, pushAt} from '../notes.mjs';
 import {readAttention, keyFlightSeconds} from '../attention.mjs';
 import {compose, about} from '../regions.mjs';
 import {onlyNames, recipePaths} from './util.mjs';
+import {plannedOf} from '../choreography/world.mjs';
 
 export async function cameraStage(state) {
   const {direction, storyboard, story, stages, storyPathName, notes, clock, paper, blank, strategies, reducedMotion,
@@ -33,7 +34,8 @@ export async function cameraStage(state) {
   state.underView = underView;
   // The director's framing in the film's focus (when its keys land there): what the picture names at each moment.
   // A world whose own camera moves (its kit's cameraMoves) takes no framing from the focus (one camera).
-  const ownCamera = path => Boolean((path === storyPathName ? story : stages[+path.slice(7, -1)]?.world?.instance)?.cameraMoves?.length);
+  // A planned world (choreography/) owns its camera all through: the plan's view is its framing even while no push moves it.
+  const ownCamera = path => { const w = path === storyPathName ? story : stages[+path.slice(7, -1)]?.world?.instance; return Boolean(w?.cameraMoves?.length || plannedOf(w)); };
   // The director spaces the focus's keys by the camera's flights, as the film will plan them (attention.mjs · keyFlightSeconds).
   const flight = (a, b) => keyFlightSeconds(a, b, named);
   const focusPlaced = direction ? directFocus(direction, {recipe: state.recipe, storyboard, names: t => onlyNames(regionsUnder(t)), ownCamera, flight}) : null;

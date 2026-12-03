@@ -10,9 +10,9 @@ import {createCanvas} from '@napi-rs/canvas';
 import {compileFilm, evenTimings} from '../src/index.mjs';
 import {reviewPart} from '../src/review.mjs';
 import {owned, drawnAt} from '../src/drawn.mjs';
-import {stopsKit} from '../examples/choreography/kit.mjs';
+import {stopsKit} from './fixtures/choreography-hand/kit.mjs';
 
-const dir = fileURLToPath(new URL('../examples/choreography/', import.meta.url));
+const dir = fileURLToPath(new URL('./fixtures/choreography-hand/', import.meta.url));
 const storyboard = JSON.parse(readFileSync(dir + 'storyboard.json', 'utf8')), recipe = JSON.parse(readFileSync(dir + 'recipe.json', 'utf8'));
 /** The example kit with one thing added to its world. */
 const withWorld = (name, extra) => ({name, story: {...stopsKit.story, compile(spec, context) { return extra(stopsKit.story.compile(spec, context)); }}});

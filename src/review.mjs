@@ -54,6 +54,7 @@ import {wordsIn, readingPace} from './reading.mjs';
 import {isDecorative, isCode} from './decorative.mjs';
 import {watching} from './drawn/watch.mjs';
 import {choreographyOf, choreographySummary, marksDrawing, readDrawnPart, CHOREOGRAPHY_VERDICT} from './drawn/check.mjs';
+import {planMeasure, planSummary, PLAN_VERDICT} from './choreography/findings.mjs';
 
 /**
  * The words a frame draws at t: [{text, box: [x0, y0, x1, y1], alpha, decorative?, code?, differs?}] (decorative: drawn inside
@@ -511,6 +512,13 @@ export const REVIEW_CHECKS = Object.freeze({
     read: ({film, window}) => readDrawnPart(film, window),
     measure: ({film, window, places, read}) => choreographyOf(film, read.choreography, {window, places}),
     summary: choreographySummary, verdict: CHOREOGRAPHY_VERDICT},
+  // What the planner could not do as the recipe asked (choreography/findings.mjs): a phrase too short for its move, a
+  // label with no clear place, a route with no one-bend way, the plan's closes standing back for the author's camera —
+  // each at its entry in story.choreography and its moment. Asked only by a film whose recipe plans a world. ADVICE, as
+  // the drawn check is: it answers passed or not run, and lists what it found whatever it answers.
+  'choreography-plan': {label: 'The plan keeps what was asked', why: 'the recipe plans a world (story.choreography)', notRun: 'nothing in the part is planned', advice: true,
+    asked: film => Boolean(film.choreographyPlans?.length), when: s => s.facts.seconds >= 0,
+    measure: ({film, window}) => planMeasure(film, window), summary: planSummary, verdict: PLAN_VERDICT},
 });
 /** The film's emphasis notes whose moment lies in the window (a note at the window's end belongs to the next part). */
 const emphasisIn = (film, window) => (film.emphasisNotes ?? []).filter(n => n.t >= window.from - 1e-9 && n.t < window.to - 1e-9);
@@ -544,7 +552,7 @@ const LABEL = {'under-captions': 'under the captions', 'words-overlap': 'words o
   slideshow: 'held still', geometry: 'the drawing breaks', pure: 'drawn differently twice', contrast: 'too faint to read', differs: 'does not say how it differs', claims: 'no source', 'example-lingers': 'example data over real numbers',
   'words-over-drawing': 'words over a drawing', 'drawing-off-frame': 'a drawing off the frame', motion: 'a move that reads wrong', 'motion-note': 'a note on a move', 'motion-accepted': 'a move accepted as written',
   director: 'left out by the director', 'director-note': 'held back by the director', world: 'its world warns', 'world-note': 'its world notes', emphasis: 'one thing speaks', 'emphasis-note': 'emphasis advice',
-  choreography: 'what the kit draws warns', 'choreography-note': 'a note on what the kit draws'};
+  choreography: 'what the kit draws warns', 'choreography-note': 'a note on what the kit draws', 'choreography-plan': 'the plan warns', 'choreography-plan-note': 'a note on the plan'};
 /** How many faint words the contrast verdict keeps as evidence, each with its ratio (low counts them all). */
 export const FAINT_KEPT = 50;
 
@@ -581,7 +589,7 @@ function findingLine(f) {
 }
 
 /** The findings that are advice, not errors (a held title can be right): listed after the rest in a summary. */
-const ADVICE = new Set(['still', 'stale', 'slideshow', 'hook', 'motion-note', 'motion-accepted', 'director-note', 'world-note', 'emphasis-note', 'choreography', 'choreography-note']);
+const ADVICE = new Set(['still', 'stale', 'slideshow', 'hook', 'motion-note', 'motion-accepted', 'director-note', 'world-note', 'emphasis-note', 'choreography', 'choreography-note', 'choreography-plan', 'choreography-plan-note']);
 /** How many findings a summary lists in full (the rest are counted). */
 export const SUMMARY_TOP = 5;
 /**
@@ -634,7 +642,7 @@ const SAYS = Object.freeze({find: {promise: 'find returned a promise', list: 'fi
 function spans(film, hits, every, lasting) {
   // a move's finding is held too: it is the record's (a critic measured the whole move), not a word seen for a while
   // and so is a key the director left out and a world's note: a moment the record names, not a word seen for a while
-  const held = new Set(['still', 'hook', 'silences', 'stale', 'loop', 'example-lingers', 'motion', 'motion-note', 'motion-accepted', 'director', 'director-note', 'world', 'world-note', 'emphasis', 'emphasis-note', 'choreography', 'choreography-note', ...hits.filter(h => h.held).map(h => h.kind)]);
+  const held = new Set(['still', 'hook', 'silences', 'stale', 'loop', 'example-lingers', 'motion', 'motion-note', 'motion-accepted', 'director', 'director-note', 'world', 'world-note', 'emphasis', 'emphasis-note', 'choreography', 'choreography-note', 'choreography-plan', 'choreography-plan-note', ...hits.filter(h => h.held).map(h => h.kind)]);
   const groups = new Map();
   for (const h of hits) { const k = `${h.kind}\u0000${h.what}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(h); }
   const sceneAt = t => { let id = null; film.timings.scenes.forEach((s, i) => { if (film.clock.offsets[i] <= t + 1e-6) id = s.id; }); return id; };

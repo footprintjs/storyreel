@@ -18,6 +18,7 @@ import {GUESS_PLACES, GUESS_FLIP, cardPlacement, cardRowBoxes, stageBoxes, rewin
 import {stepsTrackBox} from '../kits/paper/steps-track.mjs';
 import {view, compose, about, through} from '../regions.mjs';
 import {thoughtAt, thoughtCamera} from '../thought/index.mjs';
+import {plannedOf} from '../choreography/world.mjs';
 import {into} from './util.mjs';
 
 export function regionsStage(state) {
@@ -29,6 +30,9 @@ export function regionsStage(state) {
   /** A world's view on the frame at t: its sheet hung on the paper (or in its cloud, as it opens), then the push-in's and the spotlight's cameras. */
   function worldView(w, t, spot, camera = null) {
     let v = view(w.S, w.BX, w.BY);
+    // a planned world is seen through the plan's view inside its hang (choreography/: the world's own camera)
+    const planned = plannedOf(w.instance);
+    if (planned) { const p = planned.viewAt(t); v = compose(v, view(p.z, p.tx, p.ty)); }
     if (w.frame) v = compose(about(thoughtCamera(w.frame.cloud, t - w.thoughtFrom)), v);
     if (camera) v = compose(about(camera), v);
     if (spot) v = compose(about(spotCamera(w, spot)), v);

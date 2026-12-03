@@ -1,4 +1,4 @@
-// The review's choreography check (src/drawn/check.mjs) on the example kit (examples/choreography): the clean film is
+// The review's choreography check (src/drawn/check.mjs) on the example kit (test/fixtures/choreography-hand: the hand-timed kit 0.53.0 shipped as the example): the clean film is
 // clean, each deliberate fault gives its critic's finding — worded at its moment and its entry, as advice — and a film
 // that does not ask, marks nothing, or hands an unreadable record is said so, never passed.
 import test from 'node:test';
@@ -10,10 +10,10 @@ import {reviewPart, findingsText} from '../src/review.mjs';
 import {problemsOf, checkText} from '../src/check/index.mjs';
 import {owned} from '../src/drawn.mjs';
 import {sampleTimes, planOf, SAMPLE_RATE} from '../src/drawn/check.mjs';
-import {stopsKit, FAULTS} from '../examples/choreography/kit.mjs';
+import {stopsKit, FAULTS} from './fixtures/choreography-hand/kit.mjs';
 import {compileExample} from './golden.mjs';
 
-const dir = fileURLToPath(new URL('../examples/choreography/', import.meta.url));
+const dir = fileURLToPath(new URL('./fixtures/choreography-hand/', import.meta.url));
 const read = f => JSON.parse(readFileSync(dir + f, 'utf8')), storyboard = read('storyboard.json');
 const film = (story = {}, kits = [stopsKit]) => compileFilm({storyboard, timings: evenTimings(storyboard, {tail: 1.2}), recipe: {story: {...read('recipe.json').story, ...story}}, kits, root: dir});
 const choreo = r => r.verdicts.find(v => v.check === 'choreography');

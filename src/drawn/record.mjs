@@ -25,7 +25,7 @@ import {fillGeometry, nativeGeometry, strokeGeometry, quadGeometry, boxGeometry,
 import {styleReader, idOf} from './style.mjs';
 import {textInk, shadowInk} from './ink.mjs';
 import {Tape} from './tape.mjs';
-import {registry, withTap} from './tap.mjs';
+import {registry, withTap, insideViewOf} from './tap.mjs';
 
 const sample = createCanvas(1, 1).getContext('2d');
 const CTX = Object.getPrototypeOf(sample), PATH = Path2D.prototype, GRADIENT = Object.getPrototypeOf(sample.createLinearGradient(0, 0, 1, 1));
@@ -131,7 +131,7 @@ export function recordPaint(canvas, paint) {
         return grownBox && grownBox !== box ? clippedBox(boxGeometry(grownBox), s.clip) : box;
       };
       tape.carry(from, {place, alpha: ctx.globalAlpha, map: M, notes});
-      if (reg.worlds.has(src)) tape.views.push({M, alpha: ctx.globalAlpha});
+      if (reg.worlds.has(src)) { const v = insideViewOf(src); tape.views.push({M: v ? compose(M, {a: v.z, b: 0, c: 0, d: v.z, e: v.tx, f: v.ty}) : M, alpha: ctx.globalAlpha}); }
       return;
     }
     const canvas = isCanvas(src), kind = canvas ? 'opaque' : 'image';

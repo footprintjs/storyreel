@@ -11,6 +11,7 @@ import {readFileSync} from 'node:fs';
 import {insideRoot} from '../files.mjs';
 import {whiteboardKit} from '../kits/whiteboard/index.mjs';
 import {transitionCatalog} from '../transitions.mjs';
+import {planFor, planWorld} from '../choreography/world.mjs';
 
 export function loadKits(state) {
   const {clock, motion, notes, paper, root, cast, within} = state;
@@ -23,7 +24,14 @@ export function loadKits(state) {
   const worldKits = new Set();
   // What a context kit gets (kitContext); every world's `ready`, settled before recalls are drawn (readyWorlds).
   const context = kitContext({clock, motion, theme: paper, root, cast, inside: within}), readies = [];
-  const compileWorld = (spec, where) => {
+  // A planned world's plan, made once per intent (the director's probe and the world itself compile the same story).
+  const plans = new WeakMap();
+  /**
+   * `planned` (a planned story: {raw, ends, hand}, film/story.mjs · storyPlan): the recipe's intent planned against the
+   * kit's declared side (choreography/world.mjs) before the kit is compiled; the kit's context carries the plan
+   * (`choreography`) and the world it returns is drawn with the plan at t.
+   */
+  const compileWorld = (spec, where, planned = null) => {
     const kit = storyKits[spec?.kit];
     if (!kit) throw new Error(`No story kit "${spec?.kit}" for ${where} (have: ${Object.keys(storyKits).join(', ')})`);
     // A camera speed covers EVERY camera move, so a world whose kit cannot follow it refuses the note.
@@ -31,7 +39,10 @@ export function loadKits(state) {
     usesMarks(kit, spec.kit);
     worldKits.add(spec.kit);
     // A context kit's context also says which recipe entry the world is for (`where`: the story, or stage <scene>).
-    const instance = usesContext(kit, spec.kit) ? kit.compile(spec, Object.freeze({...context, where})) : kit.compile(spec, clock, motion);
+    let plan = null;
+    if (planned) { plan = plans.get(planned.raw) ?? planFor({...planned, story: kit, spec, name: spec.kit, where, clock, theme: paper}); plans.set(planned.raw, plan); }
+    const compiled = usesContext(kit, spec.kit) ? kit.compile(spec, Object.freeze({...context, where, ...(plan ? {choreography: plan.handle} : {})})) : kit.compile(spec, clock, motion);
+    const instance = plan ? planWorld(compiled, plan, {where}) : compiled;
     checkCameraMoves(instance, spec.kit, where);
     readies.push(readyOf(instance, spec.kit, where));
     return instance;

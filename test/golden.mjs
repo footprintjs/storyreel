@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {compileFilm, evenTimings, paceTimings, cartoonKit, frameHashes} from '../src/index.mjs';
 import {isometricKit} from '../src/kits/isometric/index.mjs';
 import {cardsKit} from '../examples/kit-moves/kit.mjs';
-import {stopsKit} from '../examples/choreography/kit.mjs';
+import {stopsKit as handStopsKit} from './fixtures/choreography-hand/kit.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 /**
@@ -38,12 +38,16 @@ export const FILMS = {
   // One thing speaks: a focus dims the rest to a stated share on its phrase and lets go (until), a pulse, a keyword grown from its subject, a ground shadow.
   emphasis: {tail: 1.5, kits: [cardsKit]},
   // A kit that marks every piece it draws (footprint-storyreel/drawn · owned): a hero travels a route from one stop to the next, then the stop answers.
-  choreography: {tail: 1.2, kits: [stopsKit]},
+  // Hand-timed, as 0.53.0 shipped it as the example (kept as a fixture: a film without the recipe's choreography key is pinned as it was).
+  'choreography-by-hand': {tail: 1.2, kits: [handStopsKit], dir: 'test/fixtures/choreography-hand'},
 };
+
+/** The folder an example film is read from: examples/<name>, or the fixture it names (`dir`, from the package's root). */
+export const exampleDir = name => fileURLToPath(new URL(`../${FILMS[name].dir ?? `examples/${name}`}/`, import.meta.url));
 
 /** An example compiled as pinned; `recipe` replaces its recipe (e.g. one with an extra note); `record` as compileFilm's. */
 export async function compileExample(name, {recipe, record = false} = {}) {
-  const {tail, kits, pacing, strings} = FILMS[name], dir = fileURLToPath(new URL(`../examples/${name}/`, import.meta.url));
+  const {tail, kits, pacing, strings} = FILMS[name], dir = exampleDir(name);
   const read = file => JSON.parse(readFileSync(dir + file, 'utf8')), storyboard = read('storyboard.json');
   const even = evenTimings(storyboard, {tail}), timings = pacing ? paceTimings(storyboard, even, read(pacing)) : even;
   return compileFilm({storyboard, timings, recipe: recipe ?? read('recipe.json'), kits, root: dir, strings: strings ? read(strings) : null, record});

@@ -31,6 +31,19 @@ export function worldSheet(canvas) {
   r.layers.add(canvas); r.worlds.add(canvas);
   return canvas;
 }
+/**
+ * The view a kit applied inside its world's sheet (a kit-camera world, choreography/: the kit draws under the plan's
+ * view), told for the frame being recorded: the record's view is then the sheet's stamp composed with it, so a world
+ * whose kit flies its own camera reports the view it was drawn under. Only while a record listens; nothing otherwise.
+ */
+export function insideView(sheet, view) {
+  const r = registry();
+  if (!r.tap) return;
+  (r.inside ??= new WeakMap()).set(sheet, view);
+}
+/** The view told for a sheet (insideView), or null. */
+export const insideViewOf = (sheet) => registry().inside?.get(sheet) ?? null;
+
 /** A canvas StoryReel draws a kit's world into piece by piece (a depth move's layers): it records like a layer. */
 export function kitSheet(canvas) { registry().layers.add(canvas); return canvas; }
 

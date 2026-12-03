@@ -27,6 +27,7 @@ const {CHOREOGRAPHY, checkChoreography} = door;
 /** The ten critics by name (each exported by footprint-story/choreography): a finding is paired with the measure that words it. */
 const CRITICS = new Map(Object.values(door).filter(c => c && typeof c === 'object' && typeof c.name === 'string' && typeof c.finding === 'function').map(c => [c.name, c]));
 import {drawnAt} from './frame.mjs';
+import {plannedHits} from './planned.mjs';
 
 /** How many frames of the drawn record a second the check reads (see the header). */
 export const SAMPLE_RATE = 15;
@@ -166,9 +167,11 @@ export function choreographyOf(film, read, {window, places}) {
     const t = momentOf(entries[i]?.basis, window);
     return {kind: CHOREOGRAPHY_KINDS[f.level] ?? CHOREOGRAPHY_KINDS.warn, t, what: `${f.critic}: ${f.message}`, where: places.sceneEntry(t), fix: f.fix};
   });
+  // a planned world's drawing beside its plan (planned.mjs): what the plan shows that the kit does not draw, and a thing drawn under another view
+  const planned = plannedHits(film, frames, {places});
   const count = level => result.findings.filter(f => f.level === level).length;
-  return {measured: {frames: frames.length, marks, named: named.size, warnings: count('warn'), notes: count('note') + unseen.length, judged: Object.keys(result.measures).length - result.notRun.length, refused: false,
-    critics: result.notRun.map(n => `${n.critic} (${n.message.replace(/^not run: /, '')})`), unread}, hits: [...hits, ...unseen]};
+  return {measured: {frames: frames.length, marks, named: named.size, warnings: count('warn') + planned.length, notes: count('note') + unseen.length, judged: Object.keys(result.measures).length - result.notRun.length, refused: false,
+    critics: result.notRun.map(n => `${n.critic} (${n.message.replace(/^not run: /, '')})`), unread}, hits: [...hits, ...planned, ...unseen]};
 }
 
 /** The verdict's rules: only `not run` can be chosen — a drawn check warns and never fails (decision 7). */

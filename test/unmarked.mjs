@@ -11,10 +11,10 @@ import {fileURLToPath} from 'node:url';
 import {evenTimings, paceTimings, makeClock, spokenText, sceneText, unsaidNumbers, compileFilm} from '../src/index.mjs';
 import {checkPhrase, anchorsText} from '../src/anchors.mjs';
 import {planHolds} from '../src/pacing.mjs';
-import {FILMS, compileExample} from './golden.mjs';
+import {FILMS, compileExample, exampleDir} from './golden.mjs';
 
 export const PINS = fileURLToPath(new URL('./fixtures/unmarked.json', import.meta.url));
-const read = (name, file) => JSON.parse(readFileSync(fileURLToPath(new URL(`../examples/${name}/${file}`, import.meta.url)), 'utf8'));
+const read = (name, file) => JSON.parse(readFileSync(exampleDir(name) + file, 'utf8'));
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);
 /** What a reason gives, or the words of its refusal: a refusal is an output too. */
 const said = f => { try { return f(); } catch (e) { return {refused: e.message}; } };
