@@ -5,15 +5,14 @@
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {evenTimings} from '../../../src/index.mjs';
-import {stopsKit} from '../../../examples/choreography/kit.mjs';
+import {stopsKit, withFault} from '../../../examples/choreography/kit.mjs';
 
 const example = fileURLToPath(new URL('../../../examples/choreography/', import.meta.url));
 const read = (file) => JSON.parse(readFileSync(example + file, 'utf8'));
 
 export default {
   film: (flags) => {
-    const recipe = read('recipe.json');
-    if (flags.fault) recipe.story.fault = flags.fault;
+    const recipe = withFault(read('recipe.json'), flags.fault ?? null);
     if (flags.short) recipe.story.choreography.beats[1].at = ['trip', 'route'];
     const storyboard = read('storyboard.json');
     return {storyboard, recipe, kits: [stopsKit], root: example, out: flags.out ?? 'out', timings: evenTimings(storyboard, {tail: 1.2})};

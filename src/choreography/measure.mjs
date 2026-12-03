@@ -40,7 +40,8 @@ export function measureTexts(entries) {
   if (entries.length > MEASURED_MOST) throw new Error(`story.choreography places ${entries.length} texts to measure, more than ${MEASURED_MOST}: write at most ${MEASURED_MOST} labels and key words (e.g. one label a stop)`);
   for (const {id, text, font} of entries) {
     const b = inkOf(text, font);
-    measured[id] = [Math.max(1, b[2] - b[0]), Math.max(1, b[3] - b[1])];
+    // an id like __proto__ is an own key here, as the intent's ids are data (defineProperty: no prototype is touched)
+    Object.defineProperty(measured, id, {value: [Math.max(1, b[2] - b[0]), Math.max(1, b[3] - b[1])], enumerable: true, writable: true, configurable: true});
     ink.set(id, Object.freeze({font, offset: Object.freeze([b[0], b[1]])}));
   }
   return {measured, ink};

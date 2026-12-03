@@ -28,7 +28,9 @@ const deepFreeze = (v) => { if (v && typeof v === 'object' && !Object.isFrozen(v
 function refusalOf(e, {path, who}) {
   if (e?.name !== 'ChoreographyRefusal') throw e;
   const said = String(e.message).replace(/^choreography: /, '');
-  return new Error(said.startsWith('kit.') ? `${who}: ${said.slice(4)}` : `${path}.${said}`, {cause: e});
+  if (said.startsWith('kit.')) return new Error(`${who}: ${said.slice(4)}`, {cause: e});
+  const field = said.replace(/^intent\./, '');
+  return new Error(/^(?:beats|pieces|routes|labels|reactions|groups|accept|film|ends|strategies)\b/.test(field) ? `${path}.${field}` : `${path}: ${field}`, {cause: e});
 }
 
 /** The texts a plan places, each with the font its role is drawn in: every label, every key word. */
@@ -54,7 +56,11 @@ export function planFor({raw, story, spec, name, where, clock, ends, hand = null
   try { plan = planChoreography(intent, kit); } catch (e) { throw refusalOf(e, {path, who: side.who}); }
   const standsBack = hand && plan.pushes.length ? hand : null;
   // what the camera could not do as planned: the pushes standing back for the author's camera; in sheet mode a view past the sheet (once the hang is known)
-  const cameraFindingsFor = (hang) => deepFreeze([...(standsBack ? [standsBackFinding(plan, standsBack)] : []), ...(side.mode === 'sheet' ? sheetEdges(plan, hang) : [])]);
+  // a kit that does not mark its drawing: planned and drawn, but nothing compares the drawing with the plan — said, never passed in silence
+  const unmarked = story.marks === true ? [] : [{planner: 'check', critic: null, who: null, level: 'note', at: 0,
+    message: `the drawing is not checked against the plan: the kit "${name}" does not say marks: true, so the review cannot read what it draws`,
+    fix: 'draw each piece inside owned(ctx, {id, role}, fn) with the plan\'s ids, and say marks: true beside compile'}];
+  const findingsFor = (hang) => deepFreeze([...(standsBack ? [standsBackFinding(plan, standsBack)] : []), ...(side.mode === 'sheet' ? sheetEdges(plan, hang) : []), ...unmarked]);
   const home = plan.framings.home;
   const things = Object.freeze(Object.fromEntries(Object.entries(side.kit.things ?? {}).map(([id, t]) => [id, Object.freeze([...t.box])])));
   /** The plan at t as the kit draws it: footprint-story's sample, each label's ink origin, home's view while the pushes stand back. */
@@ -68,7 +74,7 @@ export function planFor({raw, story, spec, name, where, clock, ends, hand = null
     return now;
   };
   const viewAt = (t) => (standsBack ? home : at(t).view);
-  return Object.freeze({mode: side.mode, room: side.room, plan, intent, kit: deepFreeze(kit), paths, things, standsBack, cameraFindingsFor,
+  return Object.freeze({mode: side.mode, room: side.room, plan, intent, kit: deepFreeze(kit), paths, things, standsBack, findingsFor,
     at, viewAt, cameraMoves: standsBack ? [] : pushMoves(plan), handle: Object.freeze({plan, at}), name, path});
 }
 

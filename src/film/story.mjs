@@ -49,6 +49,6 @@ export function buildStory(state) {
   const geo = {zoomScale: S * ZOOM, pushed: (bx, by) => { const [x, y] = onPage(bx, by); return [800 + (x - propCentre[0]) * ZOOM, 450 + (y - propCentre[1]) * ZOOM]; }};
   // a planned story's camera, judged once its hang is known (a view past the sheet's edge, the pushes standing back)
   const planned = plannedOf(story);
-  state.storyPlanned = planned ? Object.freeze({planned, cameraFindings: planned.cameraFindingsFor(storyWorld.S)}) : null;
+  state.storyPlanned = planned ? Object.freeze({planned, filmFindings: planned.findingsFor(storyWorld.S)}) : null;
   Object.assign(state, {storyIntent, storyContinuity, storyReads, storyQuestions, storySpec, story, push, card, boardEnd, TURN, storyWorld, ZOOM, propCentre, geo});
 }

@@ -67,8 +67,8 @@ export function filmOf(state) {
 }
 
 /** One planned world as the film hands it out: {name, kit, mode, plan, findings, paths, run}. */
-function planEntry(name, kit, {planned, cameraFindings}) {
-  return Object.freeze({name, kit, mode: planned.mode, plan: planned.plan, findings: Object.freeze([...planned.plan.findings, ...cameraFindings]), paths: planned.paths,
+function planEntry(name, kit, {planned, filmFindings}) {
+  return Object.freeze({name, kit, mode: planned.mode, plan: planned.plan, findings: Object.freeze([...planned.plan.findings, ...filmFindings]), paths: planned.paths,
     run: planRunOf(planned)});
 }
 

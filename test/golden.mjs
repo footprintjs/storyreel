@@ -8,6 +8,7 @@ import {compileFilm, evenTimings, paceTimings, cartoonKit, frameHashes} from '..
 import {isometricKit} from '../src/kits/isometric/index.mjs';
 import {cardsKit} from '../examples/kit-moves/kit.mjs';
 import {stopsKit as handStopsKit} from './fixtures/choreography-hand/kit.mjs';
+import {stopsKit} from '../examples/choreography/kit.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 /**
@@ -40,6 +41,8 @@ export const FILMS = {
   // A kit that marks every piece it draws (footprint-storyreel/drawn · owned): a hero travels a route from one stop to the next, then the stop answers.
   // Hand-timed, as 0.53.0 shipped it as the example (kept as a fixture: a film without the recipe's choreography key is pinned as it was).
   'choreography-by-hand': {tail: 1.2, kits: [handStopsKit], dir: 'test/fixtures/choreography-hand'},
+  // The same film planned (0.54.0): the recipe writes intent (story.choreography), footprint-story plans it, the kit draws the plan.
+  choreography: {tail: 1.2, kits: [stopsKit]},
 };
 
 /** The folder an example film is read from: examples/<name>, or the fixture it names (`dir`, from the package's root). */

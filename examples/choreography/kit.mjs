@@ -25,7 +25,7 @@ const clamp01 = v => Math.max(0, Math.min(1, v));
 
 /** Where the stops stand on the sheet (the one layout the kit owns), as the plan reads them: world px, the sheet's own. */
 function layoutOf(fault) {
-  const stops = [{id: 'a', x: 300}, {id: 'b', x: fault === 'stop-off-frame' ? 1540 : 1300}];
+  const stops = [{id: 'a', x: 300}, {id: 'b', x: fault === 'stop-off-frame' ? 1520 : 1300}];
   const things = {};
   for (const s of stops) {
     things[s.id] = {role: 'stop', box: [s.x - R, Y - R, s.x + R, Y + R], ports: s.id === 'a' ? {out: [s.x + R, Y]} : {in: [s.x - R, Y]}};
@@ -90,3 +90,14 @@ export const stopsKit = {name: 'stops', story: {context: true, marks: true,
       },
     };
   }}};
+
+/**
+ * The recipe with one deliberate fault: the kit's own spec key (`fault`), and for a key word cut short, the key word the
+ * plan places (on the hero, as the stop answers) — the kit then draws it for a moment only, against the plan.
+ */
+export function withFault(recipe, fault) {
+  if (!fault) return recipe;
+  const story = {...recipe.story, fault, choreography: {...recipe.story.choreography}};
+  if (fault === 'short-keyword') story.choreography.beats = [...story.choreography.beats, {keyword: 'go', text: 'GO', on: 'hero', at: ['trip', 'it answers']}];
+  return {...recipe, story};
+}

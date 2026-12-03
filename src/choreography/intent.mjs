@@ -41,7 +41,8 @@ function timeOf(orig, copy, at, clock) {
   // a phrase as said spans its words; written with an offset or an edge it names one moment, as clock.at reads it
   if (r.plus !== undefined || r.edge !== undefined) return t;
   const place = clock.places(r.scene, r.phrase)[r.nth ?? 0];
-  return place && Math.abs(place.start - t) < 1e-9 ? [place.start, Math.max(place.start, place.end)] : t;
+  // a written moment ("{hop}") is one time: its place starts where it ends
+  return place && Math.abs(place.start - t) < 1e-9 && place.end > place.start + 1e-9 ? [place.start, place.end] : t;
 }
 
 /**
