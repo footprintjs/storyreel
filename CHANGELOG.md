@@ -26,7 +26,7 @@ pins are unchanged).
   `marks: true`: it samples the part 15 times a second (the 0.15 s settle gap holds two samples), runs the ten critics
   (`quiet-stage`, `labels-clear`, `rest-beside`, `route-shape`, `owner-alpha`, `stray-after-hide`, `home-frame`,
   `hero-size`, `keyword-hold`, `rests`) and words each finding at the moment its own measure names, at its entry, with
-  its fix: `note 0:04.6–0:04.6 trip · what the kit draws warns: owner-alpha: part "plug-a" of "route" drawn at 0.80 while
+  its fix: `note 0:04.5–0:04.5 trip · what the kit draws warns: owner-alpha: part "plug-a" of "route" drawn at 0.80 while
   its owner is at 0.07 · at story · fix: draw the part inside its owner's mark so it fades as one group`. **Drawn checks
   warn** (the design's decision 7): its findings are advice (`choreography`, `choreography-note`), never an error; it is
   an advisory verdict that answers `passed` or `not run` — `not run` in words when the kit marks nothing or the record

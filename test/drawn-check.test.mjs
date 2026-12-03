@@ -37,16 +37,16 @@ test('the clean example: every critic that has something to judge runs, and none
 
 /** What each fault must make its critic say (the words that matter; the rest of the line is the critic's own). */
 const EXPECT = {
-  'badge-early': /^quiet-stage: "badge-b" changes while "hero" travels \(0\.2–3\.8 s, settled 3\.95 s\)$/,
+  'badge-early': /^quiet-stage: "badge-b" changes while "hero" travels \(0\.3–3\.7 s, settled 3\.89 s\)$/,
   'label-over-stop': /^labels-clear: label "name-b" lies over stop "stop-b" \(\d+ % of the plate\)$/,
   'rest-on-stop': /^rest-beside: "hero" rests on stop "stop-b": the stop shows \d+ % and its badge \d+ % \(each needs 90 %\)$/,
   'no-plug': /^route-shape: route "route" has no plug at "b\.in"/,
   'plugs-black': /^owner-alpha: part "plug-a" of "route" drawn at 0\.80 while its owner is at 0\.07$/,
-  stray: /^stray-after-hide: after "route" hides at 4\.6 s, 2 of its marks remain \("plug-a" and "plug-b"\)$/,
+  stray: /^stray-after-hide: after "route" hides at 4\.5 s, 2 of its marks remain \("plug-a" and "plug-b"\)$/,
   'stop-off-frame': /^home-frame: stop "stop-b" sits 16 px past the safe area's right edge under "home"$/,
   'small-hero': /^hero-size: the hero is 120 px wide at 0\.0 s \(needs 170\)$/,
   'short-keyword': /^keyword-hold: "GO" held 0\.33 s \(needs 1\.00: the reading law, at least 1 s\)$/,
-  'long-hold': /^rests: still 1\.33 s in the opening \(at 1\.5 s; the first 6 s keep moving\)$/,
+  'long-hold': /^rests: still 1\.33 s in the opening \(at 1\.6 s; the first 6 s keep moving\)$/,
 };
 
 for (const [fault, critic] of Object.entries(FAULTS)) {
@@ -68,17 +68,17 @@ for (const [fault, critic] of Object.entries(FAULTS)) {
   });
 }
 
-test('the moment of a finding is its own measure\'s: the long hold is said at 1.5 s, the late plugs at 4.6 s', async () => {
+test('the moment of a finding is its own measure\'s: the long hold is said at 1.6 s, the late plugs at 4.5 s', async () => {
   const hold = drawnFindings(await reviewPart(await film({fault: 'long-hold'}))).find(f => f.what.startsWith('rests: '));
-  assert.equal(+hold.from.toFixed(1), 1.5);
+  assert.equal(+hold.from.toFixed(1), 1.6);
   const plugs = drawnFindings(await reviewPart(await film({fault: 'plugs-black'}))).filter(f => f.what.startsWith('owner-alpha: '));
-  assert.ok(plugs.length && plugs.every(f => Math.abs(f.from - 4.6) < .1), plugs.map(f => f.from).join(', '));
+  assert.ok(plugs.length && plugs.every(f => Math.abs(f.from - 4.5) < .1), plugs.map(f => f.from).join(', '));
 });
 
 test('what storyreel check says of the example with a fault: the verdict line, then the drawn findings as notes', async () => {
   const said = reply(await reviewPart(await film({fault: 'plugs-black'})));
   assert.match(said, /^clean — nothing to fix · 2 pieces of advice\n/);
-  assert.match(said, /\nnote 0:04\.\d–0:0\d\.\d trip · what the kit draws warns: owner-alpha: part "plug-a" of "route" drawn at 0\.80 while its owner is at 0\.07 · at story · fix: draw the part inside its owner's mark so it fades as one group\n/);
+  assert.match(said, /\nnote 0:04\.5–0:04\.5 trip · what the kit draws warns: owner-alpha: part "plug-a" of "route" drawn at 0\.80 while its owner is at 0\.07 · at story · fix: draw the part inside its owner's mark so it fades as one group\n/);
 });
 
 test('a kit that says it marks but marks nothing: not run, in words — never passed', async () => {
@@ -100,7 +100,7 @@ test('a record that cannot be read is not run, its refusal listed with the fix �
   assert.equal(choreo(r).verdict, 'not run');
   assert.match(choreo(r).why, /^the drawn record could not be judged/);
   const [f] = drawnFindings(r);
-  assert.match(f.what, /^the drawn record was not judged: the frame at 0 s: "p" is drawn twice in one frame, as a piece and as a stop — one name, one owner and role$/);
+  assert.match(f.what, /^the drawn record was not judged: the frame at 0 s: "p" is drawn twice in one frame, as a piece and as a stop — one name, one owner and role: name the two pieces apart, or draw both with one owner and role$/);
   assert.match(f.fix, /name each once/);
 });
 
@@ -132,7 +132,7 @@ test('storyreel check on the example as a project: clean reads clean; a fault is
   assert.doesNotMatch(clean, /kit draws|choreography:/);
   const fault = await check(await readInputs({cwd: project, out: tempDir('choreo-fault', t), fault: 'plugs-black'}));
   assert.match(fault, /^clean — nothing to fix · 2 pieces of advice\n/);
-  assert.match(fault, /\nnote 0:04\.6–0:04\.6 trip · what the kit draws warns: owner-alpha: part "plug-a" of "route" drawn at 0\.80 while its owner is at 0\.07 · at story · fix: draw the part inside its owner's mark so it fades as one group\n/);
+  assert.match(fault, /\nnote 0:04\.5–0:04\.5 trip · what the kit draws warns: owner-alpha: part "plug-a" of "route" drawn at 0\.80 while its owner is at 0\.07 · at story · fix: draw the part inside its owner's mark so it fades as one group\n/);
   const blank = await check(await readInputs({cwd: project, out: tempDir('choreo-blank', t), blank: 'true'}));
   assert.match(blank, /\nnot run · The stage keeps its choreography: the kit marks nothing: draw each piece inside owned\(ctx, \{id, role\}, fn\) \(footprint-storyreel\/drawn\)\n/);
 });

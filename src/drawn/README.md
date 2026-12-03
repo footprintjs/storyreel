@@ -100,7 +100,7 @@ measured where it is drawn.
 are as they were. It samples the part at **15 frames a second** (the critics' shortest span is the 0.15 s settle gap: at
 least two samples in it; the trial's witness read 15; "px a frame" is a speed in footprint-story, so any rate reads
 alike), runs footprint-story's ten critics (`checkChoreography`), and words each finding at the moment its own measure
-names, at the entry drawing there: `note 0:04.6–0:04.6 trip · what the kit draws warns: owner-alpha: part "plug-a" of
+names, at the entry drawing there: `note 0:04.5–0:04.5 trip · what the kit draws warns: owner-alpha: part "plug-a" of
 "route" drawn at 0.80 while its owner is at 0.07 · at story · fix: draw the part inside its owner's mark so it fades as
 one group`. A world's `choreography: {plan, framings}` hands the critics what the drawing cannot say (routes, reactions,
 planned rests, key words, the home view).

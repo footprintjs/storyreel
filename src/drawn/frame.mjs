@@ -41,7 +41,7 @@ export function recordFrame(canvas, paint, t) {
   const {tape, trouble} = recordPaint(canvas, paint);
   if (trouble) throw new Error(`drawnAt: the frame at ${t} s could not be recorded — ${trouble}`);
   if (tape.overflow) throw new Error(`drawnAt: the frame at ${t} s draws ${MOST_MARKS + tape.overflow} marks, more than the ${MOST_MARKS} the drawn record holds — draw small pieces inside one owned(…) each group`);
-  if (tape.conflicts.length) throw new Error(`drawnAt: the frame at ${t} s: ${tape.conflicts[0]}`);
+  if (tape.conflicts.length) throw new Error(`drawnAt: the frame at ${t} s: ${tape.conflicts[0]}: name the two pieces apart, or draw both with one owner and role`);
   return {t, view: viewOf(tape.views), marks: tape.marks()};
 }
 

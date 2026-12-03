@@ -3943,7 +3943,7 @@ drawnAt(film, 4.6).marks   // [{id, owner, role, box: [x0, y0, x1, y1] (frame px
   choreography critics over the record: one mover at a time, labels clear, a part fading with its owner, a resting piece
   beside its stop, routes (bends, detour, stroke, plugs), the home frame, the hero's size, key words held, rests. Each
   finding comes at its moment and entry, with its fix — as advice (drawn checks warn, never fail the build):
-  `note 0:04.6–0:04.6 trip · what the kit draws warns: owner-alpha: part "plug-a" of "route" drawn at 0.80 while its owner
+  `note 0:04.5–0:04.5 trip · what the kit draws warns: owner-alpha: part "plug-a" of "route" drawn at 0.80 while its owner
   is at 0.07 · at story · fix: draw the part inside its owner's mark so it fades as one group`. A kit that says `marks:
   true` and marks nothing is `not run`, in words. A film whose kit does not say it is not asked: its reply is as it was.
 - **Proven first, on pixels**: the recorded box equals the painted extent within 1 px for a path under a transform, a

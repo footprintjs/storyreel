@@ -15,14 +15,16 @@ export const FAULTS = Object.freeze({
   'badge-early': 'quiet-stage', 'label-over-stop': 'labels-clear', 'rest-on-stop': 'rest-beside', 'no-plug': 'route-shape', 'plugs-black': 'owner-alpha',
   stray: 'stray-after-hide', 'stop-off-frame': 'home-frame', 'small-hero': 'hero-size', 'short-keyword': 'keyword-hold', 'long-hold': 'rests',
 });
-/** When the hero travels (s on the film clock), and when the stop it reaches answers. */
-const LEAVE = .25, ARRIVE = 3.8, NAME = 3.95, LIGHT = 4.55, LIT = 6.5;
 const Y = 470, R = 46;
 /** Two #rrggbb colours mixed, u of the way from a to b. */
 const mix = (a, b, u) => `#${[1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - u) + parseInt(b.slice(i, i + 2), 16) * u).toString(16).padStart(2, '0')).join('')}`;
 
-export const stopsKit = {name: 'stops', story: {context: true, marks: true, compile(spec, {where}) {
+export const stopsKit = {name: 'stops', story: {context: true, marks: true, compile(spec, {clock, where}) {
   const fault = spec.fault ?? null;
+  // When the hero leaves and arrives: phrases the recipe names (`leaves`, `arrives`), never seconds in the code. The stop
+  // it reaches is named once it has settled (0.15 s, the choreography critics' settle gap) and lights after its name.
+  const LEAVE = clock.at(spec.leaves), ARRIVE = clock.at(spec.arrives), NAME = ARRIVE + .15, LIGHT = NAME + .6, LIT = LIGHT + 2;
+  if (!(ARRIVE > LEAVE)) throw new Error(`${where}: stops arrives (${ARRIVE.toFixed(2)} s) comes after leaves (${LEAVE.toFixed(2)} s) — name a later phrase in arrives`);
   if (fault !== null && !(fault in FAULTS)) throw new Error(`${where}: stops fault is one of ${Object.keys(FAULTS).join(', ')} — not ${JSON.stringify(fault)}`);
   const A = {id: 'a', x: 260}, B = {id: 'b', x: fault === 'stop-off-frame' ? 1530 : 1250};
   const out = [A.x + R, Y], into = [B.x - R, Y];
@@ -32,15 +34,15 @@ export const stopsKit = {name: 'stops', story: {context: true, marks: true, comp
   const heroX = t => {
     const u = Math.max(0, Math.min(1, (t - LEAVE) / (ARRIVE - LEAVE)));
     if (fault !== 'long-hold') return startX + (endX - startX) * u;
-    const hold = [1.5, 2.9], at = s => (s - LEAVE) / (ARRIVE - LEAVE - (hold[1] - hold[0]));   // the same way, with a stop
+    const hold = [LEAVE + 1.25, LEAVE + 2.65], at = s => (s - LEAVE) / (ARRIVE - LEAVE - (hold[1] - hold[0]));   // the same way, with a stop
     const v = t < hold[0] ? at(t) : t < hold[1] ? at(hold[0]) : at(t - (hold[1] - hold[0]));
     return startX + (endX - startX) * Math.max(0, Math.min(1, v));
   };
   const routeAlpha = t => (fault === 'plugs-black' && t >= LIGHT ? .07 : fault === 'stray' && t >= LIGHT ? 0 : 1);
   /** How far stop B's badge has lit, 0 to 1: it warms from grey to amber once the hero has settled (early, for the fault). */
-  const badgeLit = (stop, t) => (stop !== B ? 0 : fault === 'badge-early' ? (t >= 2 ? 1 : 0) : Math.max(0, Math.min(1, (t - LIGHT) / (LIT - LIGHT))));
+  const badgeLit = (stop, t) => (stop !== B ? 0 : fault === 'badge-early' ? (t >= LEAVE + 1.75 ? 1 : 0) : Math.max(0, Math.min(1, (t - LIGHT) / (LIT - LIGHT))));
   // the first name comes in as the film opens, before the hero leaves (so the record opens on neither a still screen nor a flight)
-  const names = [{id: 'name-a', text: 'Stop A', at: [A.x - 70, Y + 120], from: 0, fade: .15}, {id: 'name-b', text: 'Stop B', at: fault === 'label-over-stop' ? [B.x - 40, Y + 12] : [B.x - 70, Y + 120], from: NAME, fade: .6}];
+  const names = [{id: 'name-a', text: 'Stop A', at: [A.x - 70, Y + 120], from: 0, fade: .2}, {id: 'name-b', text: 'Stop B', at: fault === 'label-over-stop' ? [B.x - 40, Y + 12] : [B.x - 70, Y + 120], from: NAME, fade: .6}];
 
   function drawStop(ctx, s, t) {
     owned(ctx, {id: `stop-${s.id}`, role: 'stop'}, () => { ctx.fillStyle = '#2d5c9a'; ctx.beginPath(); ctx.arc(s.x, Y, R, 0, 2 * Math.PI); ctx.fill(); });
@@ -71,7 +73,7 @@ export const stopsKit = {name: 'stops', story: {context: true, marks: true, comp
       }
       const x = heroX(t);
       owned(ctx, {id: 'hero', role: 'hero'}, () => { ctx.fillStyle = '#c8553d'; ctx.beginPath(); ctx.roundRect(x - W / 2, Y - 80 - H / 2, W, H, 14); ctx.fill(); });
-      if (fault === 'short-keyword' && t >= 4.6 && t < 5) owned(ctx, {id: 'go', owner: 'hero', role: 'keyword'}, () => { ctx.fillStyle = '#1d2733'; ctx.font = '800 30px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('GO', x, Y - 150); });
+      if (fault === 'short-keyword' && t >= LIGHT + .05 && t < LIGHT + .45) owned(ctx, {id: 'go', owner: 'hero', role: 'keyword'}, () => { ctx.fillStyle = '#1d2733'; ctx.font = '800 30px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('GO', x, Y - 150); });
     },
   };
 }}};
