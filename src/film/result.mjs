@@ -55,7 +55,22 @@ export function filmOf(state) {
     ...(attention?.focus?.run ? {cameraRuns: Object.freeze([attention.focus.run])} : {}),
     // What the film says of its emphasis (attention.mjs · notes): two focuses at once, two pulses on one phrase, a keyword
     // with no room. Only when it says something, so a film whose emphasis is sound is as it was.
-    ...(attention?.notes?.length ? {emphasisNotes: Object.freeze(attention.notes.map(n => Object.freeze({...n})))} : {})};
+    ...(attention?.notes?.length ? {emphasisNotes: Object.freeze(attention.notes.map(n => Object.freeze({...n})))} : {}),
+    // What a world says its drawing cannot (a world's `choreography`: {plan, framings}, footprint-story/choreography's
+    // shapes): the review's choreography check hands it to the critics beside the drawn record. Only when a world gives one.
+    ...choreographyOfWorlds(storyPathName, storyWorld, stages, allKits)};
+}
+
+/**
+ * Every world drawn by a kit that marks its drawing (`marks: true`), named by its recipe path: {choreography: [{name, kit,
+ * given, overlay}]} — `given` its optional `choreography` ({plan, framings}), `overlay` whether it draws on the frame
+ * outside its sheet (not read: said by the check) — when any world does, else {}, so a film whose kits mark nothing is as it was.
+ */
+function choreographyOfWorlds(storyPath, storyWorld, stages, kits) {
+  const marking = name => kits.find(k => k.name === name)?.story?.marks === true;
+  const worlds = worldsOf(storyPath, storyWorld, stages).filter(([, w]) => w?.instance && marking(w.kit))
+    .map(([name, w]) => Object.freeze({name, kit: w.kit, given: w.instance.choreography && typeof w.instance.choreography === 'object' ? w.instance.choreography : null, overlay: typeof w.instance.overlay === 'function'}));
+  return worlds.length ? {choreography: Object.freeze(worlds)} : {};
 }
 
 /** The recipe's worlds as [path, world]: the story's (its path `story`), then each stage's (`stages[1]`). */

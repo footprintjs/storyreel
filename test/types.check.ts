@@ -855,3 +855,15 @@ export const needShare: number | null = readableShare({ink: '#23211c', ground: '
 export const keywordSide: 'above' | 'right' | 'below' | 'left' = keywordPlace('LANDS', [360, 500, 480, 572]).side;
 export const speaks: Recipe['focus'] = {strategy: 'dim', share: .3, keys: [{at: ['s', 'Watch'], on: 'card', until: ['s', 'Now'], pulse: true}]};
 export const keyword: Recipe['emphasis'] = {strategy: 'keyword', words: [{at: ['s', 'lands'], text: 'LANDS', from: 'card'}]};
+import {owned, layer, drawnAt, DRAWN_ROLES, type DrawnFrame} from '../types/sub/drawn.js';
+declare const drawCtx: object;
+export const ownedAnswer: number = owned(drawCtx, {id: 'hero', role: 'hero'}, () => 1);
+owned(drawCtx, {id: 'plug-a', owner: 'route', role: 'part'}, () => undefined);
+// @ts-expect-error a mark's role is one of DRAWN_ROLES
+owned(drawCtx, {id: 'hero', role: 'star'}, () => 1);
+export const aLayer: unknown = layer(drawCtx, 240, 120);
+export const firstRole: string = DRAWN_ROLES[0];
+declare const someFilm: {frame(ctx: any, t: number): void; total: number};
+export const drawnFrame: DrawnFrame = drawnAt(someFilm, 1);
+export const markKind: 'path' | 'text' | 'image' | 'opaque' = drawnFrame.marks[0].kind;
+export const markingKit: ContextKit = {name: 'stops', story: {context: true, marks: true, compile: () => ({draw() {}, choreography: {plan: {routes: []}, framings: {home: {z: 1, tx: 0, ty: 0}}}})}};

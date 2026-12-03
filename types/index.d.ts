@@ -529,6 +529,7 @@ export interface Film {
   motionRuns?: readonly {readonly name: string; readonly kit: string; readonly findings: readonly {readonly path: string; readonly from: number; readonly to: number; readonly critic: string; readonly level: string; readonly what: string; readonly fix: string}[];
     run(options?: {sink?: unknown; recorders?: readonly unknown[]}): Promise<{snapshot: unknown; differs: string | null}>}[];
   /** The focus's flights between its shots, run again as a footprintjs run for its record (flight/run.mjs): present only when the focus moves the camera. `storyreel check` runs it; the review's `motion` check reads the findings (paths 'focus.keys[1]'). */
+  /** The worlds drawn by a kit that marks its drawing (present only then): see sub/drawn.d.ts. */ choreography?: import('./sub/drawn.js').FilmChoreography;
   /** What the film says of its emphasis (attention.mjs): two focuses at once, two pulses on one phrase, a keyword with no room — present only when it says something; the review's `emphasis` check says each. */
   emphasisNotes?: readonly {readonly level: 'warn'; readonly path: string; readonly t: number; readonly message: string; readonly fix: string}[];
   cameraRuns?: readonly {readonly name: 'focus'; readonly kit: string; readonly findings: readonly {readonly path: string; readonly from: number; readonly to: number; readonly critic: string; readonly level: string; readonly what: string; readonly fix: string}[];
@@ -620,6 +621,7 @@ export interface StoryWorld {
   motionRun?(options?: {sink?: unknown; recorders?: readonly unknown[]}): Promise<{snapshot: unknown; differs: string | null}>;
   /** What the critics found in the world's moves, each naming its entry (relative to the world) and the fix. */
   motionFindings?: readonly {readonly path: string; readonly from: number; readonly to: number; readonly critic: string; readonly level: string; readonly what: string; readonly fix: string}[];
+  /** What its drawing cannot say, for the choreography check (a kit that says `marks: true`): see sub/drawn.d.ts. */ choreography?: import('./sub/drawn.js').WorldChoreography;
 }
 
 /**
@@ -675,6 +677,7 @@ export interface Kit {
     motion?: string[];
     /** Today's contract: compile(spec, clock, motion). `context: true` is the other contract (ContextKit). */
     context?: false;
+    /** Its pieces are drawn inside footprint-storyreel/drawn · owned: the review's choreography check reads them (src/drawn/README.md). */ marks?: boolean;
     /** What it takes from the director (footprint-storyreel/director): the spec keys for framing and mood keys, for every world or per spec (null: none). */
     direction?: import('./sub/director.js').KitDirection | ((spec: any) => import('./sub/director.js').KitDirection | null);
     compile(spec: any, clock: Clock, motion: {cameraSpeed: number}): StoryWorld;
@@ -699,6 +702,7 @@ export interface ContextKit extends Omit<Kit, 'story'> {
   story: {
     motion?: string[];
     context: true;
+    /** Its pieces are drawn inside footprint-storyreel/drawn · owned: the review's choreography check reads them (src/drawn/README.md). */ marks?: boolean;
     /** What it takes from the director (footprint-storyreel/director): the spec keys for framing and mood keys, for every world or per spec (null: none). */
     direction?: import('./sub/director.js').KitDirection | ((spec: any) => import('./sub/director.js').KitDirection | null);
     compile(spec: any, context: KitContext): StoryWorld;

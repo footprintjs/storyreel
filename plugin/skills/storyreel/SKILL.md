@@ -37,6 +37,7 @@ README's "A film from a conversation" has the steps. For a voice: `narrate --kit
 | write a kit: what it returns, the built-in cartoon and whiteboard kits (a whiteboard draws by footprint-story's hand: you give what and when) | [kits.md](../storyreel-cartoon/kits.md) |
 | an isometric map (StoryDeck's) in a film, in one of footprint-story's looks (`"style": {"look": "duotone"}`: `outlined`, `line-art`, `paper-grain`, `duotone`, `sketchy`; a dark theme's ground and ink are taken, names keep contrast; a ball in any look, but a hand-drawn one does not roll or tumble) | `node_modules/footprint-storyreel/src/kits/isometric/README.md`, section Named looks; `examples/iso-looks/` |
 | a kit's own pieces moved by intent (`planMoves`) | [kits.md](../storyreel-cartoon/kits.md#pieces-of-your-own-that-move-by-intent) |
+| let the checks see what your kit draws: name each piece with `owned(ctx, {id, role}, fn)`, say `marks: true`; `storyreel check` runs the choreography critics (one mover at a time, labels clear, parts fade with their owner) as advice | [kits.md](../storyreel-cartoon/kits.md#what-your-kit-draws-seen-by-the-checks); `examples/choreography/` |
 | motion by name: moves, eases, walks, acting, the animator's principles | [motion.md](../storyreel-cartoon/motion.md) |
 | one thing speaks: `share`, `until`, `pulse`, `keyword` | [camera.md](../storyreel-cartoon/camera.md#other-camera-words) |
 | camera moves by name: dolly, pan, orbit, rack focus; one camera at a time | [camera.md](../storyreel-cartoon/camera.md) |

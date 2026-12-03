@@ -25,10 +25,11 @@ had to work out itself what its last edit did. Each of those tools is still ther
    fixing (1 after a clean check; one more each check that still has something to fix).
 
 What counts as an error: a phrase the film is keyed to and cannot place, a verdict that failed, and every review
-finding but the eight that are advice (`still`, `stale`, `slideshow`, `hook`: a held title can be right; `motion-note`, a
+finding but the ones that are advice (`still`, `stale`, `slideshow`, `hook`: a held title can be right; `motion-note`, a
 critic's note on a move; `motion-accepted`, a finding its entry accepts; `director-note`, a key the director's own
-grammar held back; `world-note`, a world's kit's `info`). A phrase the film still places (said twice: the first place
-is used) is advice.
+grammar held back; `world-note`, a world's kit's `info`; `emphasis-note`; and from 0.53.0 `choreography` and
+`choreography-note`, what footprint-story's choreography critics find in a kit's marked drawing — drawn checks warn,
+never fail: `../drawn/README.md`). A phrase the film still places (said twice: the first place is used) is advice.
 
 **What the film knows is said** (`../fix/told.mjs`, from 0.51.0). A key the recipe's `director` left out
 (`film.director.dropped`) is a review finding at the moment it would have landed, `at director`, with its why and its

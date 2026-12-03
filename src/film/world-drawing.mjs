@@ -12,10 +12,12 @@ import {inOut as ease} from '../ease.mjs';
 import {drawThought} from '../thought/index.mjs';
 import {SHEET_SHADOW} from '../frame.mjs';
 import {aim} from './util.mjs';
+import {worldSheet, kitSheet, drewAtOnce} from '../drawn/tap.mjs';
 
 export function worldDrawing(state) {
   const {paper, blank, boardEnd, TURN, ZOOM, propCentre} = state;
-  const sheet = createCanvas(1600, 900);
+  // the sheets a kit draws its world on record what it draws when a record is asked (drawn/tap.mjs: a mark in a set, nothing more)
+  const sheet = worldSheet(createCanvas(1600, 900));
   /**
    * A world at t: its kit draws on the sheet, the sheet hangs on the paper, the camera follows the
    * world's spotlight (and, for the story of a pushIn film, pushes into the prop: `camera`).
@@ -32,7 +34,7 @@ export function worldDrawing(state) {
     else ctx.drawImage(sheet, 0, 0);
     ctx.restore();
   }
-  const layerSheet = createCanvas(1600, 900), softSheets = new Map();
+  const layerSheet = kitSheet(createCanvas(1600, 900)), softSheets = new Map();
   /**
    * A world on its sheet at t (drawn as at `shown`): by its kit's draw, or — while a depth move has moved its layers
    * (camerawork.mjs · depthAt) — layer by layer, back to front, each drawn whole (drawLayer), then slid, scaled
@@ -40,10 +42,10 @@ export function worldDrawing(state) {
    */
   function paintWorld(c, w, t, shown, spot) {
     const layers = state.camerawork?.depthAt(w, t);
-    if (!layers) { w.instance.draw(c, shown, spot); return; }
+    if (!layers) { drewAtOnce(w.instance.draw(c, shown, spot), 'the world\'s draw'); return; }
     const lc = layerSheet.getContext('2d');
     for (const l of layers) {
-      lc.resetTransform(); lc.clearRect(0, 0, 1600, 900); w.instance.drawLayer(lc, shown, l.name, spot);
+      lc.resetTransform(); lc.clearRect(0, 0, 1600, 900); drewAtOnce(w.instance.drawLayer(lc, shown, l.name, spot), 'the world\'s drawLayer');
       const picture = l.blur >= .5 ? softened(l.blur) : layerSheet;   // under half a pixel a blur shows nothing: not drawn
       c.save(); c.translate(800 + l.dx, 450); c.scale(l.scale, l.scale); c.translate(-800, -450); c.drawImage(picture, 0, 0, 1600, 900); c.restore();
     }

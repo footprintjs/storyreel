@@ -3908,6 +3908,54 @@ sounds: [{time: clock.at(['story', 'the door opens']), type: 'door', gain: .45},
 // type: 'dor' → the story kit "farm" makes a sound "dor"; the sounds are slide, settle, tap, … crumble
 ```
 
+### What a kit draws, seen by the checks (0.53.0)
+
+StoryReel's checks cannot see a kit's own drawing on their own: not what a piece is, who owns it, how opaque it is, or
+whether it changed. A kit names each piece with one call, and when a check asks, StoryReel records every draw call as it
+is made — its real extent through the transform, clip, stroke, shadow and blur; its real alpha (`globalAlpha` × the
+style's × every layer it lands on); and the name it was drawn under. The record is what was really drawn, not what the
+kit says it drew (so a plug drawn black under a cable that fades is seen as exactly that).
+
+```js
+import {owned, layer, drawnAt} from 'footprint-storyreel/drawn';
+const stopsKit = {name: 'stops', story: {context: true, marks: true, compile(spec, context) {   // marks: true asks the check
+  return {hang: 1,
+    // what the drawing cannot say: the routes' ways (world px), reactions, planned rests, key words, the home view
+    choreography: {plan: {routes: [{id: 'route', from: 'a.out', to: 'b.in', points: [[306, 470], [1204, 470]], width: 6}]}, framings: {home: {z: 1, tx: 0, ty: 0}}},
+    draw(ctx, t) {
+      owned(ctx, {id: 'ground', role: 'ground'}, () => drawGround(ctx));
+      owned(ctx, {id: 'route', role: 'route'}, () => drawRoute(ctx, t));
+      owned(ctx, {id: 'plug-a', owner: 'route', role: 'part'}, () => drawPlug(ctx, t));
+      owned(ctx, {id: 'hero', role: 'hero'}, () => drawHero(ctx, t));
+    }};
+}}};
+drawnAt(film, 4.6).marks   // [{id, owner, role, box: [x0, y0, x1, y1] (frame px), alpha, kind, sig, note?}, …]
+```
+
+- **Roles** are a closed list (`DRAWN_ROLES`: hero, piece, stop, badge, device, route, part, label, keyword, legend,
+  ground). A part names its `owner` (or is drawn inside its owner's mark). Drawing left outside any mark on the world's
+  sheet is an unowned mark: seen by every check, named by none — mark the background `ground`.
+- **`owned` is a scope**: what `fn` sets ends with it, and a mark that cannot be read (a role off the list, an id that is
+  no name, a getter) is refused before anything is drawn. Apply the camera before `owned`: a zoom inside it is part of
+  the piece's drawing, so every camera move would read as a change (the check names it). An `overlay` drawn on the frame
+  outside `owned` is not read (the check says so).
+- **`layer(ctx, w, h)`** is an offscreen canvas whose drawing keeps its names, boxes and alpha when stamped; a plain
+  canvas stamped is one opaque mark, as are `putImageData` and filters other than one blur — each with a note.
+- **The check.** `storyreel check` (and `review`) samples the film 15 times a second and runs footprint-story's ten
+  choreography critics over the record: one mover at a time, labels clear, a part fading with its owner, a resting piece
+  beside its stop, routes (bends, detour, stroke, plugs), the home frame, the hero's size, key words held, rests. Each
+  finding comes at its moment and entry, with its fix — a warning, never an error (drawn checks never fail the build;
+  the verdict line counts them: `clean — no errors · 2 warnings on what the kit draws`):
+  `warn 0:04.5–0:04.5 trip · what the kit draws warns: owner-alpha: part "plug-a" of "route" drawn at 0.80 while its owner
+  is at 0.07 · at story · fix: draw the part inside its owner's mark so it fades as one group`. A kit that says `marks:
+  true` and marks nothing is `not run`, in words. A film whose kit does not say it is not asked: its reply is as it was.
+- **Proven first, on pixels**: the recorded box equals the painted extent within 1 px for a path under a transform, a
+  clipped path, stroked text, a blurred shadow and a stamped layer; a pure move keeps the drawing's digest, a change of
+  colour, words or inner drawing changes it (`test/drawn-proof.test.mjs`). A frame drawn without a record is untouched:
+  the same pixels, no wrapper installed.
+- Worked example with one deliberate fault per critic: `examples/choreography/` (`node examples/choreography/make.mjs
+  plugs-black`). How and why, the readings and the bounds: `src/drawn/README.md`.
+
 ## Motion from a video
 
 A walk planned by numbers looks like a walk; a child's wave filmed on a phone looks like that child. Real people

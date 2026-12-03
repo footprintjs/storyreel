@@ -52,6 +52,8 @@ import {cutText, quote, unmarked, LINE_MOST, WHERE_MOST, FIX_MOST} from './fix/t
 import {beatFix, holdsFix, geometryFix} from './fix/say.mjs';
 import {wordsIn, readingPace} from './reading.mjs';
 import {isDecorative, isCode} from './decorative.mjs';
+import {watching} from './drawn/watch.mjs';
+import {choreographyOf, choreographySummary, marksDrawing, readDrawnPart, CHOREOGRAPHY_VERDICT} from './drawn/check.mjs';
 
 /**
  * The words a frame draws at t: [{text, box: [x0, y0, x1, y1], alpha, decorative?, code?, differs?}] (decorative: drawn inside
@@ -111,26 +113,30 @@ const clamp01 = v => Math.max(0, Math.min(1, v));
 /** How opaque a fill style is: an rgba()/hsla() alpha or a #rrggbbaa alpha; a solid colour, a gradient or a pattern is opaque. */
 const fillAlpha = style => { if (typeof style !== 'string') return 1; const m = /^(?:rgba|hsla)\(([^)]+)\)$/.exec(style.trim()); if (m) { const p = m[1].split(/[,/\s]+/).filter(Boolean); return p.length === 4 ? Number(p[3]) : 1; } const h = /^#[0-9a-f]{6}([0-9a-f]{2})$/i.exec(style.trim()); return h ? parseInt(h[1], 16) / 255 : 1; };
 function readWords(canvas, paint) {
-  const proto = Object.getPrototypeOf(canvas.getContext('2d')), original = {fillText: proto.fillText, strokeText: proto.strokeText, drawImage: proto.drawImage, clearRect: proto.clearRect, fillRect: proto.fillRect};
+  const proto = Object.getPrototypeOf(canvas.getContext('2d'));
   const notes = new WeakMap(), on = c => { if (!notes.has(c)) notes.set(c, []); return notes.get(c); };
   const note = (ctx, text, x, y) => {
     const s = String(text); if (!s.trim()) return;
     const m = ctx.measureText(s), box = [x - (m.actualBoundingBoxLeft ?? 0), y - (m.actualBoundingBoxAscent ?? 0), x + (m.actualBoundingBoxRight ?? m.width), y + (m.actualBoundingBoxDescent ?? 0)];
     on(ctx.canvas).push({text: s, quad: apply(ctx.getTransform(), corners(box)), alpha: ctx.globalAlpha, ...(isDecorative(ctx) ? {decorative: true} : {}), ...(isCode(ctx) ? {code: true} : {}), ...(labelMark(ctx) ? {differs: labelMark(ctx)} : {})});
   };
-  proto.fillText = function (text, x, y, ...rest) { note(this, text, x, y); return original.fillText.call(this, text, x, y, ...rest); };
-  proto.strokeText = function (text, x, y, ...rest) { note(this, text, x, y); return original.strokeText.call(this, text, x, y, ...rest); };
-  proto.clearRect = function (x, y, w, h) {   // a whole canvas cleared forgets its words (a sheet is reused for every world)
-    const [x0, y0, x1, y1] = bounds(apply(this.getTransform(), corners([x, y, x + w, y + h])));
-    if (x0 <= 0 && y0 <= 0 && x1 >= this.canvas.width && y1 >= this.canvas.height) notes.set(this.canvas, []);
-    return original.clearRect.call(this, x, y, w, h);
+  // the one watch both readers of a frame use (drawn/watch.mjs): each call noted, then made as given; all put back after the paint
+  const wrappers = {
+    fillText(original, [text, x, y, ...rest]) { note(this, text, x, y); return original.call(this, text, x, y, ...rest); },
+    strokeText(original, [text, x, y, ...rest]) { note(this, text, x, y); return original.call(this, text, x, y, ...rest); },
+    clearRect(original, [x, y, w, h]) {   // a whole canvas cleared forgets its words (a sheet is reused for every world)
+      const [x0, y0, x1, y1] = bounds(apply(this.getTransform(), corners([x, y, x + w, y + h])));
+      if (x0 <= 0 && y0 <= 0 && x1 >= this.canvas.width && y1 >= this.canvas.height) notes.set(this.canvas, []);
+      return original.call(this, x, y, w, h);
+    },
+    fillRect(original, [x, y, w, h]) {   // a rectangle filled over words veils them, as much as it is opaque
+      const [x0, y0, x1, y1] = bounds(apply(this.getTransform(), corners([x, y, x + w, y + h]))), a = clamp01(this.globalAlpha * fillAlpha(this.fillStyle));
+      if (a > 0) for (const n of on(this.canvas)) { const [bx0, by0, bx1, by1] = bounds(n.quad); if (bx0 >= x0 - 1 && by0 >= y0 - 1 && bx1 <= x1 + 1 && by1 <= y1 + 1) n.alpha *= 1 - a; }
+      return original.call(this, x, y, w, h);
+    },
+    drawImage(original, [src, ...args]) { return stamped.call(this, original, src, args); },
   };
-  proto.fillRect = function (x, y, w, h) {   // a rectangle filled over words veils them, as much as it is opaque
-    const [x0, y0, x1, y1] = bounds(apply(this.getTransform(), corners([x, y, x + w, y + h]))), a = clamp01(this.globalAlpha * fillAlpha(this.fillStyle));
-    if (a > 0) for (const n of on(this.canvas)) { const [bx0, by0, bx1, by1] = bounds(n.quad); if (bx0 >= x0 - 1 && by0 >= y0 - 1 && bx1 <= x1 + 1 && by1 <= y1 + 1) n.alpha *= 1 - a; }
-    return original.fillRect.call(this, x, y, w, h);
-  };
-  proto.drawImage = function (src, ...args) {   // a canvas drawn here brings its words, mapped from its pixels to these
+  function stamped(original, src, args) {   // a canvas drawn here brings its words, mapped from its pixels to these
     const carried = src && notes.get(src);
     if (carried?.length) {
       let [sx, sy, sw, sh] = [0, 0, src.width, src.height], dx, dy, dw, dh;
@@ -141,9 +147,9 @@ function readWords(canvas, paint) {
         here.push({text: n.text, quad: apply(T, n.quad.map(([x, y]) => [dx + (x - sx) * kx, dy + (y - sy) * ky])), alpha: n.alpha * this.globalAlpha, ...(n.decorative ? {decorative: true} : {}), ...(n.code ? {code: true} : {}), ...(n.differs ? {differs: n.differs} : {})});
       }
     }
-    return original.drawImage.call(this, src, ...args);
-  };
-  try { paint(); } finally { Object.assign(proto, original); }
+    return original.call(this, src, ...args);
+  }
+  watching([[proto, wrappers]], paint);
   const round = p => p.map(v => +v.toFixed(1));
   return (notes.get(canvas) ?? []).map(w => ({text: w.text, box: round(bounds(w.quad)), quad: w.quad.map(round), alpha: +w.alpha.toFixed(3), ...(w.decorative ? {decorative: true} : {}), ...(w.code ? {code: true} : {}), ...(w.differs ? {differs: w.differs} : {})}));
 }
@@ -495,6 +501,16 @@ export const REVIEW_CHECKS = Object.freeze({
   // asks for a fix (`emphasis`). WHY: one thing speaks at a time; a recipe that asks for two is a fault the author fixes.
   emphasis: {label: 'One thing speaks', why: 'the recipe\'s focus or emphasis asks for two things at once, or a word has no room', when: s => (s.facts.emphasisNotes ?? 0) > 0,
     find: ({film, window}) => emphasisIn(film, window).map(n => ({kind: n.level === 'warn' ? 'emphasis' : 'emphasis-note', t: Math.max(window.from, n.t), what: n.message, where: n.path, fix: n.fix}))},
+  // What a kit draws, as the drawn record holds it (drawn/check.mjs): footprint-story's choreography critics over the
+  // marks a kit names with owned(…) — one mover at a time, labels clear, a part following its owner, a resting piece
+  // beside its stop, routes, the home frame, the hero's size, key words held, rests. Asked only by a film whose kit says
+  // it marks its drawing (`marks: true`), so every other film is as it was. ADVICE: an advisory verdict — its findings are
+  // listed whatever it answers, and it answers only passed or not run (decision 7: drawn checks warn, never fail).
+  choreography: {label: 'The stage keeps its choreography', why: 'a world\'s kit marks what it draws (owned)', notRun: 'the part has no moment to sample', advice: true,
+    asked: marksDrawing, when: s => s.facts.seconds >= 0,
+    read: ({film, window}) => readDrawnPart(film, window),
+    measure: ({film, window, places, read}) => choreographyOf(film, read.choreography, {window, places}),
+    summary: choreographySummary, verdict: CHOREOGRAPHY_VERDICT},
 });
 /** The film's emphasis notes whose moment lies in the window (a note at the window's end belongs to the next part). */
 const emphasisIn = (film, window) => (film.emphasisNotes ?? []).filter(n => n.t >= window.from - 1e-9 && n.t < window.to - 1e-9);
@@ -527,7 +543,8 @@ function frozenWords(film, f) {
 const LABEL = {'under-captions': 'under the captions', 'words-overlap': 'words over words', 'cut-off': 'cut off at the edge', still: 'nothing changes', hook: 'no hook', 'text-density': 'too much to read', silences: 'no breath', stale: 'nothing new', loop: 'the loop jumps', 'frozen-voice': 'a freeze over the voice',
   slideshow: 'held still', geometry: 'the drawing breaks', pure: 'drawn differently twice', contrast: 'too faint to read', differs: 'does not say how it differs', claims: 'no source', 'example-lingers': 'example data over real numbers',
   'words-over-drawing': 'words over a drawing', 'drawing-off-frame': 'a drawing off the frame', motion: 'a move that reads wrong', 'motion-note': 'a note on a move', 'motion-accepted': 'a move accepted as written',
-  director: 'left out by the director', 'director-note': 'held back by the director', world: 'its world warns', 'world-note': 'its world notes', emphasis: 'one thing speaks', 'emphasis-note': 'emphasis advice'};
+  director: 'left out by the director', 'director-note': 'held back by the director', world: 'its world warns', 'world-note': 'its world notes', emphasis: 'one thing speaks', 'emphasis-note': 'emphasis advice',
+  choreography: 'what the kit draws warns', 'choreography-note': 'a note on what the kit draws'};
 /** How many faint words the contrast verdict keeps as evidence, each with its ratio (low counts them all). */
 export const FAINT_KEPT = 50;
 
@@ -564,7 +581,7 @@ function findingLine(f) {
 }
 
 /** The findings that are advice, not errors (a held title can be right): listed after the rest in a summary. */
-const ADVICE = new Set(['still', 'stale', 'slideshow', 'hook', 'motion-note', 'motion-accepted', 'director-note', 'world-note', 'emphasis-note']);
+const ADVICE = new Set(['still', 'stale', 'slideshow', 'hook', 'motion-note', 'motion-accepted', 'director-note', 'world-note', 'emphasis-note', 'choreography', 'choreography-note']);
 /** How many findings a summary lists in full (the rest are counted). */
 export const SUMMARY_TOP = 5;
 /**
@@ -617,7 +634,7 @@ const SAYS = Object.freeze({find: {promise: 'find returned a promise', list: 'fi
 function spans(film, hits, every, lasting) {
   // a move's finding is held too: it is the record's (a critic measured the whole move), not a word seen for a while
   // and so is a key the director left out and a world's note: a moment the record names, not a word seen for a while
-  const held = new Set(['still', 'hook', 'silences', 'stale', 'loop', 'example-lingers', 'motion', 'motion-note', 'motion-accepted', 'director', 'director-note', 'world', 'world-note', 'emphasis', 'emphasis-note', ...hits.filter(h => h.held).map(h => h.kind)]);
+  const held = new Set(['still', 'hook', 'silences', 'stale', 'loop', 'example-lingers', 'motion', 'motion-note', 'motion-accepted', 'director', 'director-note', 'world', 'world-note', 'emphasis', 'emphasis-note', 'choreography', 'choreography-note', ...hits.filter(h => h.held).map(h => h.kind)]);
   const groups = new Map();
   for (const h of hits) { const k = `${h.kind}\u0000${h.what}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(h); }
   const sceneAt = t => { let id = null; film.timings.scenes.forEach((s, i) => { if (film.clock.offsets[i] <= t + 1e-6) id = s.id; }); return id; };
@@ -675,9 +692,12 @@ export async function reviewPart(film, {part = null, from = 0, to = film.total, 
   }
   // a verdict may depend on the film (the slideshow's on its pace): read for this film, once
   checks = Object.fromEntries(Object.entries(checks).filter(([, c]) => c.asked?.(film) ?? true).map(([id, c]) => [id, typeof c.verdict === 'function' ? {...c, verdict: c.verdict(film)} : c]));
-  for (const [id, c] of Object.entries(checks)) if (typeof c.find !== 'function') readVerdict(c.verdict, `review check "${id}": verdict`);
+  for (const [id, c] of Object.entries(checks)) if (typeof c.find !== 'function') {
+    readVerdict(c.verdict, `review check "${id}": verdict`);
+    if (c.advice && c.verdict.rules.some(r => r.then === 'failed')) throw new Error(`review check "${id}" is advice (advice: true): its verdict answers passed or not run, never failed — a rule chooses 'failed'`);
+  }
   // places: where a finding is in the recipe (fix/places.mjs: the film's own regions and pointAt), for every check's where and fix
-  const review = {film, window, part: own, layout: framed, width: framed?.width ?? 1600, height: framed?.height ?? 900, every, stillFor, maxWords, minSilence, newEvery, minAlpha, samples: [], hashes: {}, greys: new Map(), frozen: [], drawn: [], lingers: [], picked: [],
+  const review = {film, window, part: own, layout: framed, width: framed?.width ?? 1600, height: framed?.height ?? 900, every, stillFor, maxWords, minSilence, newEvery, minAlpha, samples: [], hashes: {}, greys: new Map(), frozen: [], drawn: [], lingers: [], picked: [], read: {},
     places: placesOf(film, framed)};
   let findings = [];
   const read = async s => {
@@ -732,6 +752,9 @@ export async function reviewPart(film, {part = null, from = 0, to = film.total, 
       ...(film.motionRuns?.length ? {motions: film.motionRuns.length} : {}), ...(film.cameraRuns?.length ? {flights: film.cameraRuns.length} : {}),
       ...(dropsIn(film, window).length ? {dropped: dropsIn(film, window).length} : {}), ...(notesIn(film, window).length ? {worldNotes: notesIn(film, window).length} : {}),
       ...(emphasisIn(film, window).length ? {emphasisNotes: emphasisIn(film, window).length} : {})};
+    // A check that reads the picture its own way (`read(review)`, asynchronous: the choreography check's drawn record) reads
+    // it here, once, before any check is picked — where the event loop may turn — and finds it as review.read[id].
+    for (const [id, c] of Object.entries(checks)) if (typeof c.read === 'function') review.read[id] = await c.read(review);
     s.ran = []; s.hits = []; s.failed = []; s.verdicts = [];
   };
   // The picks go on the review too, so a check can leave a finding to another that runs. A when() that throws is a
@@ -767,7 +790,8 @@ export async function reviewPart(film, {part = null, from = 0, to = film.total, 
   };
   // What a verdict check answers, for the review: its verdict, why, what it measured; its hits are findings only when it
   // failed (they are the reasons), held whatever their length.
-  const verdictOut = (id, c) => out => ({hits: out.verdict === 'failed' ? (out.hits ?? []).map(h => ({...h, held: true})) : [], ran: [id], failed: out.failed ?? [],
+  // An advisory verdict (`advice: true`: the choreography check's) lists its hits whatever it answers: they are advice, never its reasons for failing.
+  const verdictOut = (id, c) => out => ({hits: out.verdict === 'failed' || c.advice ? (out.hits ?? []).map(h => ({...h, held: true})) : [], ran: [id], failed: out.failed ?? [],
     verdicts: [{check: id, label: c.label, verdict: out.verdict ?? 'not run', why: out.why ?? '', measured: Object.fromEntries(Object.entries(out).filter(([k]) => !MACHINERY.has(k))), ...(out.summary ? {summary: out.summary} : {})}]});
   // The engine's own lines (an error it contained, say) are kept for the report, never printed: stdout is where a
   // tool's answer goes (an MCP client reads it as the answer).
