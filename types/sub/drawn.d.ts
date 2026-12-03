@@ -43,4 +43,4 @@ export function drawnAt(film: {frame(ctx: any, t: number): void; total: number},
  */
 export interface WorldChoreography { plan?: Record<string, unknown>; framings?: Record<string, {z: number; tx: number; ty: number}> }
 /** film.choreography: every world drawn by a marking kit, by recipe path — its `choreography` (or null) and whether it draws an overlay on the frame (not read: the check says so). */
-export type FilmChoreography = readonly {readonly name: string; readonly kit: string; readonly given: WorldChoreography | null; readonly overlay: boolean}[];
+export type FilmChoreography = readonly {readonly name: string; readonly kit: string; readonly given: WorldChoreography | null; readonly overlay: boolean; /** a planned world's: see sub/choreography.d.ts */ readonly planned?: import('./choreography.js').WorldPlanned}[];

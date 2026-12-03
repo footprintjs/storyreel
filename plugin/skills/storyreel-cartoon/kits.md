@@ -160,9 +160,85 @@ export const stopsKit = {name: 'stops', story: {context: true, marks: true, comp
   opaque mark (its content unseen), as are `putImageData` and filters other than one blur.
 - What the drawing cannot say goes in the world's `choreography`: `plan` (routes in world px with their ports and
   width, `reactions` `[{of, mark, because}]`, `plannedRests`, `keywords` `[{id, text, rides}]`, `moments`, `film`) and
-  `framings` (`home`). `drawnAt(film, t)` shows one frame of the record. Worked example, one deliberate fault per critic:
+  `framings` (`home`). `drawnAt(film, t)` shows one frame of the record. A kit that draws from a plan gets this field from the film: see [Pieces planned from intent](#pieces-planned-from-intent-choreography-in-the-recipe). Worked example, one deliberate fault per critic:
   `examples/choreography/` (`node examples/choreography/make.mjs plugs-black`). The folder's README:
   `node_modules/footprint-storyreel/src/drawn/README.md`.
+
+## Pieces planned from intent: choreography in the recipe
+
+A kit that draws a hero travelling between stops, names coming and going and a camera closing in need not time any of
+it. The recipe writes the intent in `story.choreography` — who goes where on which phrase, which name shows when, which
+moment the camera closes in on — and footprint-story plans it (when each piece leaves and lands, where it stands beside
+its stop, where each name's plate goes, how each route runs, the home view and each close). The kit says only what it
+draws still, and draws what its draw is handed. No coordinate and no start time in the recipe; none in the kit's code.
+
+```js run
+import assert from 'node:assert/strict';
+import {compileFilm, evenTimings} from 'footprint-storyreel';
+import {owned} from 'footprint-storyreel/drawn';
+
+const stops = {name: 'stops', story: {context: true, marks: true,
+  // what it draws still, world px (the 1600×900 sheet): stops with ports, the hero's size, the font of a name
+  choreography: () => ({things: {a: {role: 'stop', box: [240, 410, 360, 530], ports: {out: [360, 470]}}, b: {role: 'stop', box: [1240, 410, 1360, 530], ports: {in: [1240, 470]}}},
+    pieces: {hero: {role: 'hero', size: [150, 90]}}, text: {label: '600 28px sans-serif'}}),
+  compile(spec, {choreography: {plan}}) {
+    return {hang: 1, draw(ctx, t, spot, now) {   // `now`: the plan at t — draw it, work out nothing
+      for (const id of ['a', 'b']) owned(ctx, {id, role: 'stop'}, () => { ctx.fillStyle = '#2d5c9a'; const [x0, y0, x1, y1] = id === 'a' ? [240, 410, 360, 530] : [1240, 410, 1360, 530]; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); });
+      owned(ctx, {id: plan.routes[0].id, role: 'route'}, () => { ctx.lineWidth = 6; ctx.beginPath(); plan.routes[0].points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); });
+      for (const l of now.labels) owned(ctx, {id: l.id, role: l.role}, () => { ctx.globalAlpha = l.alpha; ctx.font = l.ink.font; ctx.fillText(l.text, ...l.ink.origin); });
+      for (const p of now.pieces) owned(ctx, {id: p.id, role: p.role}, () => { ctx.fillStyle = '#c8553d'; ctx.fillRect(p.box[0], p.box[1], p.box[2] - p.box[0], p.box[3] - p.box[1]); });
+    }};
+  }}};
+
+const storyboard = {scenes: [{id: 'trip', narration: 'The hero travels the route to the next stop, and then it answers.'}]};
+const recipe = {story: {kit: 'stops', choreography: {
+  pieces: [{id: 'hero', starts: 'a'}], routes: [{from: 'a', to: 'b'}],
+  labels: [{id: 'name-a', of: 'a', text: 'Stop A'}, {id: 'name-b', of: 'b', text: 'Stop B'}],
+  beats: [{show: 'name-a', at: ['trip', 'The hero']}, {go: 'hero', to: 'b', at: ['trip', 'travels the route to the next stop']}, {show: 'name-b', at: ['trip', 'it answers']}]}}};
+const film = await compileFilm({storyboard, recipe, kits: [stops], timings: evenTimings(storyboard, {tail: 1.2})});
+const [{plan, findings}] = film.choreographyPlans;
+assert.deepEqual(plan.callouts.map(c => [c.id, c.side]), [['name-a', 'below'], ['name-b', 'below']]);   // each name's place, and why: c.why
+assert.equal(plan.decisions.label, 'clean in one pass');
+assert.deepEqual(findings.filter(f => f.level === 'warn'), []);
+// A phrase the scene does not say is refused at its path, in the clock's words.
+recipe.story.choreography.beats[1].at = ['trip', 'the hero flies'];
+await assert.rejects(compileFilm({storyboard, recipe, kits: [stops], timings: evenTimings(storyboard)}), {message: 'story.choreography.beats[1].at: Phrase not in trip: "the hero flies"'});
+```
+
+- **The intent** is footprint-story's, as written: `pieces [{id, starts, hidden?}]`, `routes [{from, to, id?, oneWay?}]`
+  (`"a"` leaves by stop a's `out` port and arrives by `in`; `"a.west"` names one), `labels [{id, of, text}]`,
+  `reactions [{of, mark, because}]`, `accept [{critic, who?, because}]` (a planner's finding kept as a note), `film`
+  (`overview` or `drill-down`), `ends`, and `beats`, one verb each: `{go: piece, to, at}`, `{show: label | piece, at,
+  until?}`, `{hide, at}`, `{keyword: id, text, on, at, until?}`, `{change: piece, stop, from, to, beats: [out, struck,
+  in]}`, `{spot: thing, at, until}`, `{close: thing, at, until, why}`. Every time is an anchor: `["scene", "words"]` is
+  the phrase as said (the move may happen anywhere in it), `["scene", "words", 1.5]` or `["scene", "{moment}"]` one
+  moment, or seconds. The story's world only: a world stage with `choreography` is refused, saying why.
+- **The kit's side**: `choreography` beside `compile` (an object, or a function of the spec, as `direction` is):
+  `{things, pieces, text, camera?, room?, safe?, routeWidth?}` in world px; it compiles with `context: true` and gets
+  `context.choreography = {plan, at(t)}` (routes' points, a mover's times for a sound). `draw(ctx, t, spot, now)` (and
+  `drawLayer(…, now)`) is handed `now`: each piece's box and alpha, each label's box, plate, pointer, alpha, `struck` and
+  `ink: {font, origin}` (`fillText(text, ...origin)` lays the ink on the planned box — the text is measured with the
+  drawn record's own measure, in that font), spots and change beats. Mark each piece with the plan's id (`hero`, `a`,
+  `a→b`, `name-b`).
+- **Two camera modes.** `camera: 'sheet'` (left out): the world is the sheet, StoryReel lays it under the plan's view —
+  never apply `now.view` yourself; a box off the sheet is refused. `camera: 'kit'` with `room: [x0, y0, x1, y1]`: a world
+  larger than the sheet (a map several frames wide; home may zoom out under 1), and the kit applies the view before it
+  draws, `ctx.transform(v.z, 0, 0, v.z, v.tx, v.ty)` with `v = now.view` — the drawn check then holds each declared
+  thing to where that view puts it (within 1.5 px), so a kit drawing under another view is said.
+- **One camera.** The plan's pushes are the world's own camera moves: a push note or a camera move by name takes turns
+  with them; a planned world takes no framing from the director. When your own key moves the camera while the story is
+  on screen (a `camera` focus key, a camera move, a push note), yours wins: the plan's closes stand back, home stays, and
+  the plan check says so. A focus that moves no camera (`dim`, `spotlight`, a pulse, a key word) plays over the plan.
+- **What `storyreel check` says**: `choreography-plan` ("The plan keeps what was asked") lists what the planner could
+  not do, at its entry and moment — `warn … the plan warns: schedule: "hero" needs 0.60 s to reach "b" … · at
+  story.choreography.pieces[0] · fix: name a longer phrase in at, or a stop nearer` — and the verdict line counts them
+  apart: `clean — no errors · 1 warning on the plan · 2 warnings on what the kit draws`. Why each thing is where it is:
+  `making-of.json` → `choreography` (every part with its why), or `storyreel log --run 1 --why callouts --choreography
+  story` after a check. Worked example, with one deliberate fault per critic: `examples/choreography/` (`node
+  examples/choreography/make.mjs label-over-stop`); the folder's README: `node_modules/footprint-storyreel/src/choreography/README.md`.
+- Left out for now: labels drawn at one size on screen whatever the zoom (the planner places them in world px, so they
+  grow with a close; a kit camera hands its fonts in world px at its home zoom), and the drawn roles for plates, the
+  change beat and the hero (the kit draws them).
 
 ## The laws a kit keeps
 

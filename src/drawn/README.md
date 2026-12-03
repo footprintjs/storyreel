@@ -122,6 +122,19 @@ judged by their box alone; a marking world that draws an `overlay` on the frame 
 is not read — also in the verdict's summary); a mark whose drawing changes at every sample its box scales (a zoom inside
 `owned`).
 
+**Over a planned world** (the recipe's `story.choreography`, `src/choreography/`), two checks of its own over the same
+samples (`planned.mjs`), each a `choreography` warning: *planned* — a piece or label the plan has on screen (alpha 0.5 or
+more) that the kit draws no mark of, a mark of a planned id drawn while the plan has it gone, a declared thing not drawn;
+and *view* — each declared thing's drawn box beside its declared world box under the frame's view, every edge within
+1.5 frame px (the record's own 1 px and half a pixel for a stamp's resampling), else once a thing, where it is worst:
+`view: "a" is drawn at [81, 326, 169, 414] at 5.3 s, and its declared box under the frame's view {z: 0.55, tx: -80.1,
+ty: 122.5} is [41, 326, 129, 414] (40 px apart, at most 1.5): the kit draws under another view than the plan's`. WHY: the
+critics judge what was drawn and cannot know it was drawn from the plan; and a kit that flies its own camera (`camera:
+'kit'`) tells the record the view it was handed (`tap.mjs` · `insideView`: the sheet's stamp then carries it), so the
+record checks the kit drew under it — "the record is what was drawn" stays true. Such a sheet's marks are kept as drawn,
+not rounded out to its whole pixels nor cut at its edge (`record.mjs`): the sheet is the frame there, and under a moving
+view those would move the world's boxes where nothing moved; every other sheet is recorded as before.
+
 **Decision 7: drawn checks warn.** Its findings are advice (`choreography`, `choreography-note`), never an error; in the
 check's reply a `choreography` warning starts `warn` and the verdict line counts them (`clean — no errors · 2 warnings on
 what the kit draws`), never "nothing to fix". It is an
@@ -177,4 +190,5 @@ A marked piece as a name `regionsAt` gives (so the spotlight, pulse and key word
 | `style.mjs` | a style's alpha and words, read from the painter |
 | `frame.mjs` | `drawnAt`: one frame in readDrawn's shape, refused in words |
 | `check.mjs` | the review's `choreography` check: reading the record (asynchronously), the plan, the critics, the words, what it could not see |
+| `planned.mjs` | over a planned world: what the plan shows that the kit does not draw, and a thing drawn under another view |
 | `pool.mjs` | the ring of native paths the recorder reuses |

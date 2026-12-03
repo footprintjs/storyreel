@@ -529,7 +529,7 @@ export interface Film {
   motionRuns?: readonly {readonly name: string; readonly kit: string; readonly findings: readonly {readonly path: string; readonly from: number; readonly to: number; readonly critic: string; readonly level: string; readonly what: string; readonly fix: string}[];
     run(options?: {sink?: unknown; recorders?: readonly unknown[]}): Promise<{snapshot: unknown; differs: string | null}>}[];
   /** The focus's flights between its shots, run again as a footprintjs run for its record (flight/run.mjs): present only when the focus moves the camera. `storyreel check` runs it; the review's `motion` check reads the findings (paths 'focus.keys[1]'). */
-  /** The worlds drawn by a kit that marks its drawing (present only then): see sub/drawn.d.ts. */ choreography?: import('./sub/drawn.js').FilmChoreography;
+  /** The worlds drawn by a kit that marks its drawing (present only then): see sub/drawn.d.ts. */ choreography?: import('./sub/drawn.js').FilmChoreography; /** The worlds the recipe plans (present only then): see sub/choreography.d.ts. */ choreographyPlans?: import('./sub/choreography.js').FilmChoreographyPlans;
   /** What the film says of its emphasis (attention.mjs): two focuses at once, two pulses on one phrase, a keyword with no room — present only when it says something; the review's `emphasis` check says each. */
   emphasisNotes?: readonly {readonly level: 'warn'; readonly path: string; readonly t: number; readonly message: string; readonly fix: string}[];
   cameraRuns?: readonly {readonly name: 'focus'; readonly kit: string; readonly findings: readonly {readonly path: string; readonly from: number; readonly to: number; readonly critic: string; readonly level: string; readonly what: string; readonly fix: string}[];
@@ -584,7 +584,7 @@ export interface CompileRecord {
 /** What a story kit's compile returns: a world the engine hangs on the paper and draws at any t. */
 export interface StoryWorld {
   hang?: number;
-  draw(ctx: any, t: number, spot: unknown): void;
+  draw(ctx: any, t: number, spot: unknown, now?: import('./sub/choreography.js').ChoreographyNow): void;   // now: the plan at t, for a planned world (story.choreography)
   spotAt?(t: number): {cx: number; cy: number; r: number; zoom: number; w: number} | null;
   sounds?: SoundEvent[];
   regionsAt?(t: number): Region[];
@@ -608,7 +608,7 @@ export interface StoryWorld {
    */
   layers?: readonly WorldLayer[];
   /** Draws one layer, by name, on a clear sheet: every layer, back to front, draws what draw does. */
-  drawLayer?(ctx: any, t: number, name: string, spot: unknown): void;
+  drawLayer?(ctx: any, t: number, name: string, spot: unknown, now?: import('./sub/choreography.js').ChoreographyNow): void;
   /** When the kit's own camera moves (seconds on the film's clock): a push note and a camera move take turns with it (the cartoon kit's camera keys). */
   cameraMoves?: readonly {from: number; to: number}[];
   /** What the kit found in the world it built, each naming its entry (relative to the world) and the fix (`fix`: the words after " — " in the message, when it names one): the film carries them as film.kitNotes, its record beside the world, and `storyreel check` says each (a warn is a fix, an info advice). */
@@ -644,7 +644,7 @@ export interface KitContext {
   /** The film's cast (cast.mjs): {role: {name, …the look the kit reads}}, frozen; null without one. */
   readonly cast: Cast | null;
   readonly library: Readonly<Record<string, unknown>>;
-  readonly labels: Readonly<Record<string, unknown>>;
+  readonly labels: Readonly<Record<string, unknown>>; /** A planned world's plan and its sampler (the recipe's story.choreography; src/choreography/README.md). */ readonly choreography?: import('./sub/choreography.js').ChoreographyHandle;
   /** The real path of a file inside root; a path outside it (a sibling folder, a link out) refuses. */
   insideRoot(file: string): string;
   /** A file's bytes, read only from inside root (insideRoot). */
@@ -702,7 +702,7 @@ export interface ContextKit extends Omit<Kit, 'story'> {
   story: {
     motion?: string[];
     context: true;
-    /** Its pieces are drawn inside footprint-storyreel/drawn · owned: the review's choreography check reads them (src/drawn/README.md). */ marks?: boolean;
+    /** Its pieces are drawn inside footprint-storyreel/drawn · owned: the review's choreography check reads them (src/drawn/README.md). */ marks?: boolean; /** What it draws still, for a recipe that plans its world (story.choreography): see sub/choreography.d.ts. */ choreography?: import('./sub/choreography.js').KitChoreographyDeclaration;
     /** What it takes from the director (footprint-storyreel/director): the spec keys for framing and mood keys, for every world or per spec (null: none). */
     direction?: import('./sub/director.js').KitDirection | ((spec: any) => import('./sub/director.js').KitDirection | null);
     compile(spec: any, context: KitContext): StoryWorld;

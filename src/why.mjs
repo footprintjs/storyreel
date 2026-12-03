@@ -42,7 +42,8 @@ export const WHY_LINES = WHY_LIMITS.lines, WHY_VALUE = WHY_LIMITS.value, RECORD_
  * says which features do. Returns text.
  */
 export async function whyText(run, key, {all = false, map = null, motion = null, camera = null, choreography = null} = {}) {
-  if ([map, motion, camera, choreography].filter(x => x !== null).length > 1) throw new Error('--map, --motion, --camera and --choreography each pick the record --why reads: give one of them');
+  if ([map, motion, camera].filter(x => x !== null).length > 1) throw new Error('--map, --motion and --camera each pick the record --why reads: give one of them');
+  if (choreography !== null && [map, motion, camera].some(x => x !== null)) throw new Error('--choreography picks the record --why reads, as --map, --motion and --camera each do: give one of them');
   if (choreography !== null && (typeof key !== 'string' || !key.trim())) throw new Error(`--why names a part of the plan, one of what its steps write: ${PLAN_KEYS.join(', ')}`);
   if (camera !== null && (typeof key !== 'string' || !key.trim())) throw new Error(`--why names a value of the flights, one of what their steps write: ${CAMERA_LISTED}`);
   if (map !== null && (typeof key !== 'string' || !key.trim())) throw new Error(`--why names a value of the map, one of what its steps write: ${MAP_KEYS.join(', ')}`);

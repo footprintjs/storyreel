@@ -3956,6 +3956,38 @@ drawnAt(film, 4.6).marks   // [{id, owner, role, box: [x0, y0, x1, y1] (frame px
 - Worked example with one deliberate fault per critic: `examples/choreography/` (`node examples/choreography/make.mjs
   plugs-black`). How and why, the readings and the bounds: `src/drawn/README.md`.
 
+### Choreography in the recipe: the author writes intent, the kit draws (0.54.0)
+
+The kit above still decides when the name enters, where it sits, where the hero stops and how it travels. With
+`story.choreography` the recipe says only what happens — who goes where on which phrase, which name shows when, which
+moment the camera closes in on — and footprint-story plans the rest: when each piece leaves, lands and settles, where it
+stands beside its stop, where each name's plate goes, how each route runs (at most one rounded bend), the home view and
+each close. No coordinate and no start time, in the recipe or the kit's code.
+
+```json
+{"story": {"kit": "stops", "choreography": {
+  "pieces": [{"id": "hero", "starts": "a"}], "routes": [{"from": "a", "to": "b"}],
+  "labels": [{"id": "name-a", "of": "a", "text": "Stop A"}, {"id": "name-b", "of": "b", "text": "Stop B"}],
+  "beats": [{"show": "name-a", "at": ["trip", "The hero"]}, {"go": "hero", "to": "b", "at": ["trip", "travels the route to the next stop"]},
+            {"show": "name-b", "at": ["trip", "it answers"]}]}}}
+```
+
+- **The intent** is footprint-story's, as written; StoryReel's only translation is time: `["scene", "words"]` is the
+  phrase as said (the move may happen anywhere in it), `["scene", "words", 1.5]` or `["scene", "{moment}"]` one moment,
+  or seconds. Refusals name the recipe path (`story.choreography.beats[1].at: Phrase not in trip: "the hero flies"`).
+- **The kit** declares what it draws still beside `compile` — `choreography: spec => ({things, pieces, text})`, world px
+  — and its draw is handed the plan at t: `draw(ctx, t, spot, now)`, each piece's box and alpha, each label's box, plate,
+  pointer and `ink: {font, origin}`. Each text is measured by the drawn record itself, so the planned box is the drawn one.
+- **Two camera modes**: `camera: 'sheet'` (the world is the sheet; StoryReel lays it under the plan's view) and `camera:
+  'kit'` with a `room` (a world larger than the sheet; the kit applies `now.view`, and the drawn check holds each declared
+  thing to where that view puts it). The plan's pushes are the world's own camera moves; a camera key of your own wins,
+  and the plan says its closes stood back. A focus that moves no camera plays over the plan.
+- **`storyreel check`** lists what the planner could not do (`choreography-plan`: the plan warns, never fails), counted on
+  its own; `making-of.json` keeps every part of the plan with its why; `storyreel log --run 1 --why callouts
+  --choreography story` walks a check's run of the plan back.
+- Worked example: `examples/choreography/` (planned; one deliberate fault per critic). Guide: the cartoon skill's
+  `kits.md` ("Pieces planned from intent"); how and why: `src/choreography/README.md`.
+
 ## Motion from a video
 
 A walk planned by numbers looks like a walk; a child's wave filmed on a phone looks like that child. Real people
