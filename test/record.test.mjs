@@ -98,7 +98,15 @@ test('a refused build keeps its record: the error names the stage that refused',
   const stages = error.record.narrative.filter(e => e.type === 'stage').map(e => e.stageId);
   assert.deepEqual(stages, ['read-inputs', 'build-worlds-and-stages', 'guesses-and-notes'], 'resolve lines never ran');
   assert.ok(error.record.narrative.some(e => e.type === 'error' && /at checks: .*Too short to read/.test(e.text)), 'the refusal is in the narrative, at checks');
-  assert.ok(structuredClone(error.record).snapshot.sharedState['stage.stages[0]'], 'what ran before the refusal is kept');
+  const refused = structuredClone(error.record);
+  assert.ok(refused.snapshot.sharedState['stage.stages[0]'], 'what ran before the refusal is kept');
+  // Compare the same line across two saved runs. The refusal must never borrow the completed run's writer.
+  const completed = await compileExample('recap', {record: true});
+  const key = `when.${completed.beats[0].path}`;
+  assert.match(sliceToJSON(sliceOf(structuredClone(completed.record), key)).writerId, /^resolve-lines#/);
+  const missing = sliceToJSON(sliceOf(refused, key));
+  assert.equal(missing.missing, 'never-written');
+  assert.equal(missing.writerId, undefined);
   // Off, the same refusal carries no record.
   const plain = await compileExample('recap', {recipe: {...recipeOf('recap'), reading: 'refuse'}}).then(() => null, e => e);
   assert.match(plain.message, /Too short to read/);

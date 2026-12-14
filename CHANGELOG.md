@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### Migration: Foottrace 3
+
+This branch requires `foottrace ^3.3.1` and `footprintjs ^14.11.0`.
+Upgrade the packages sharing the film record together, including `footprint-story ^0.45.0`.
+Install from the lockfile and check `npm ls footprintjs foottrace --all` for a single
+copy of each. Stay on the previous release while a required peer needs Foottrace 2.
+
 ## 0.53.0 — the drawn record: checks can see what a kit draws
 
 A kit names each piece it draws with one call, and `storyreel check` can then see what was really drawn — each piece's
