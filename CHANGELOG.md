@@ -2,12 +2,14 @@
 
 ## [Unreleased]
 
+## 0.54.0 — trace film recordings with FootPrintJS 15
+
 ### Migration: Foottrace 3
 
-This branch requires `foottrace ^3.3.1` and `footprintjs ^14.11.0`.
-Upgrade the packages sharing the film record together, including `footprint-story ^0.45.0`.
-Install from the lockfile and check `npm ls footprintjs foottrace --all` for a single
-copy of each. Stay on the previous release while a required peer needs Foottrace 2.
+This release supports `footprintjs ^14.11.0 || ^15.0.0` with `foottrace ^3.3.1`.
+Upgrade the packages sharing the film record together, including `footprint-story ^0.46.0`.
+Install from the lockfile and check `npm ls footprint-story footprintjs foottrace --all` for a single
+copy of each. Stay on a release compatible with Foottrace 2 while a required peer still needs it.
 
 ## 0.53.0 — the drawn record: checks can see what a kit draws
 
