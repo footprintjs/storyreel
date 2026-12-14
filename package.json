@@ -317,8 +317,8 @@
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.0.9",
-    "footprint-story": "^0.45.0",
-    "footprintjs": "^14.11.0",
+    "footprint-story": "^0.46.0",
+    "footprintjs": "^14.11.0 || ^15.0.0",
     "foottrace": "^3.3.1",
     "perfect-freehand": "^1.2.3",
     "roughjs": "^4.6.6",

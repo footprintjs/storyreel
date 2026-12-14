@@ -62,7 +62,7 @@ jobs:
       - run: npm ci
       - run: npm run test:skills:render
 
-  recorded-rc:
+  recorded-host:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     strategy:
@@ -72,58 +72,29 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          path: consumer
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: footprintjs/footprint-story
-          ref: 90e170a441eaa02eb6dbcf80c1928bbad172a913
-          path: story
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
-      - name: Read saved records with packed Story and the exact FootPrintJS 15 preview
+      - run: npm ci --ignore-scripts --strict-peer-deps
+      - run: npm run test:temp -- test/record.test.mjs
+      - name: Read recordings in clean hosts on both supported engines
         shell: bash
         run: |
-          test "$(git -C story rev-parse HEAD)" = 90e170a441eaa02eb6dbcf80c1928bbad172a913
-          trial=$(mktemp -d "$RUNNER_TEMP/recorded-rc.XXXXXX")
+          trial=$(mktemp -d "$RUNNER_TEMP/recorded-host.XXXXXX")
           trap 'rm -rf -- "$trial"' EXIT
-          git -C consumer archive HEAD | tar -x -C "$trial"
-          (cd story && npm pack --ignore-scripts --pack-destination "$trial")
-          cd "$trial"
-          # Remove stale peers together in this copy. Keep the ordinary checkout and lock intact.
-          flags=(--strict-peer-deps --ignore-scripts --no-audit --no-fund)
-          npm uninstall "${flags[@]}" --package-lock-only footprint-story footprintjs foottrace
-          npm install "${flags[@]}" --package-lock-only --save-exact ./footprint-story-0.45.0.tgz footprintjs@15.0.0-rc.0 foottrace@3.3.1
-          npm ci "${flags[@]}"
-          npm ls footprint-story footprintjs foottrace --all
-          npm query '[name=footprint-story], [name=footprintjs], [name=foottrace]' > owners.json
-          export ENGINE_SRI READER_SRI
-          ENGINE_SRI=$(npm view footprintjs@15.0.0-rc.0 dist.integrity)
-          READER_SRI=$(npm view foottrace@3.3.1 dist.integrity)
-          node --input-type=commonjs <<'NODE'
-          const assert = require('node:assert/strict');
-          const {readFileSync, realpathSync} = require('node:fs');
-          const {createHash} = require('node:crypto');
-          const owners = require('./owners.json');
-          const {packages} = require('./package-lock.json');
-          const versions = {'footprint-story': '0.45.0', footprintjs: '15.0.0-rc.0', foottrace: '3.3.1'};
-          assert.deepEqual(owners.map(p => p.location).sort(), Object.keys(versions).map(name => 'node_modules/' + name));
-          for (const [name, version] of Object.entries(versions)) {
-            const root = 'node_modules/' + name;
-            const pkg = JSON.parse(readFileSync(root + '/package.json'));
-            assert.equal(realpathSync(root), process.cwd() + '/' + root);
-            assert.equal(pkg.name, name);
-            assert.equal(pkg.version, version);
-            assert.equal(packages[root].version, version);
-            const integrity = name === 'footprint-story'
-              ? 'sha512-' + createHash('sha512').update(readFileSync('footprint-story-0.45.0.tgz')).digest('base64')
-              : name === 'footprintjs' ? process.env.ENGINE_SRI : process.env.READER_SRI;
-            assert.match(integrity, /^sha512-[A-Za-z0-9+/]{86}==$/);
-            assert.equal(packages[root].integrity, integrity);
-            console.log(name, version, integrity);
-          }
-          NODE
-          npm run test:temp -- test/record.test.mjs
+          packed=$(npm pack --silent --ignore-scripts --pack-destination "$trial")
+          for engine in 14.11.0 15.0.0; do
+            mkdir "$trial/$engine"
+            cp scripts/recorded-host.mjs test/fonts.mjs "$trial/$engine/"
+            (
+              cd "$trial/$engine"
+              echo '{"private":true}' > package.json
+              npm install --strict-peer-deps --ignore-scripts --no-audit --no-fund "$trial/$packed" \
+                "footprintjs@$engine" footprint-story@0.46.0 foottrace@3.3.1
+              npm ls footprint-story footprintjs foottrace --all
+              npm query '[name=footprint-story], [name=footprintjs], [name=foottrace]' > owners.json
+              node --import ./fonts.mjs recorded-host.mjs "$engine"
+            )
+          done
