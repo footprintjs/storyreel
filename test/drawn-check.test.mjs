@@ -30,7 +30,7 @@ test('the clean example: every critic that has something to judge runs, and none
   const r = await reviewPart(await film());
   const v = choreo(r);
   assert.equal(v.verdict, 'passed');
-  assert.equal(v.summary, `98 frames at ${SAMPLE_RATE} a second, 11 named pieces; not run: keyword-hold (no key word is drawn)`);
+  assert.equal(v.summary, `98 frames at ${SAMPLE_RATE} a second, 11 named pieces; not run: keyword-hold (no key word is drawn), said-again (there are no lines (lines: [{text, at?, words?}, …])), one-name (there is no glossary (glossary: {thing: [name, …]}))`);
   assert.deepEqual(drawnFindings(r), []);
   assert.ok(r.ran.includes('choreography'));
 });
@@ -46,7 +46,7 @@ const EXPECT = {
   'stop-off-frame': /^home-frame: stop "stop-b" sits 16 px past the safe area's right edge under "home"$/,
   'small-hero': /^hero-size: the hero is 120 px wide at 0\.0 s \(needs 170\)$/,
   'short-keyword': /^keyword-hold: "GO" held 0\.33 s \(needs 1\.00: the reading law, at least 1 s\)$/,
-  'long-hold': /^rests: still 1\.33 s in the opening \(at 1\.6 s; the first 6 s keep moving\)$/,
+  'long-hold': /^rests: still 1\.33 s in the opening \(at 1\.6 s; the first 6 s hold no still stretch of 0\.5 s or more\)$/,
 };
 
 for (const [fault, critic] of Object.entries(FAULTS)) {
