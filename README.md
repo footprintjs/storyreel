@@ -45,9 +45,9 @@ npm i footprint-storyreel
 ```
 
 - **Node 22 or later.**
-- **Reading film records directly** requires `foottrace ^3.3.1` on this branch.
-  Use `footprintjs ^14.11.0` and `footprint-story ^0.45.0` when sharing the record.
-  See the [migration note](CHANGELOG.md#unreleased).
+- **Reading film records directly** requires `foottrace ^3.3.1`.
+  Use `footprintjs ^14.11.0 || ^15.0.0` and `footprint-story ^0.46.0` when sharing the record.
+  See the [migration note](CHANGELOG.md#migration-foottrace-3).
 - **FFmpeg on your PATH** to render MP4s (`brew install ffmpeg`, `apt install ffmpeg`, …); breaking a reference film
   down needs FFmpeg 5.1 or later. Compiling, drawing frames, the studio and the checks need no FFmpeg.
 - Drawing is native (`@napi-rs/canvas`, prebuilt for macOS, Linux and Windows). The handwriting font
