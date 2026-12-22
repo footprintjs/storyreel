@@ -114,7 +114,7 @@ test('a folder that may not be written is said, not thrown raw', {skip: process.
 test('only a file in the renderer\'s own folder is taken: a store moves what it takes', async t => {
   const out = tempDir('r3d', t), mine = path.join(tempDir('mine', t), 'holiday.png'), renderer = standIn(async ({frames, landed}) => { landed(frames[0].key, mine); return {trouble: null}; });
   writeFileSync(mine, png(...SIZE));
-  await assert.rejects(renderScene3d(scene(), {out, renderer}), /stand-in gave a file outside the folder it draws in: .*holiday\.png/);
+  await assert.rejects(renderScene3d(scene(), {out, renderer}), /stand-in gave .*holiday\.png, which is outside the folder it draws in: write each frame in .*work-/);
   assert.ok(existsSync(mine));
 });
 

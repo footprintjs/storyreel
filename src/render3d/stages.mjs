@@ -100,7 +100,7 @@ export const drawPass = run => async s => {
   const take = (key, file) => {
     if (unkept !== null || !waiting.has(key)) return;
     try {
-      if (!isInside(dir, file)) throw new Error(`${name} gave a file outside the folder it draws in: ${file}`);
+      if (!isInside(dir, file)) throw new Error(`${name} gave ${file}, which is outside the folder it draws in: write each frame in ${dir} (job.dir)`);
       if (!run.store.take(key, file)) return;
     } catch (e) { unkept = `a frame cannot be kept: ${e?.message ?? e}`; pass.abort(); return; }
     waiting.delete(key); run.drawn.add(key); run.progress();
@@ -122,10 +122,10 @@ export const drawPass = run => async s => {
 
 /** It cannot go on: how far it came, and why. What was drawn is kept, so the next run starts from there. */
 export const refuseStuck = run => s => {
-  const have = run.first.size - run.missing.length, far = `${have} of ${run.first.size} pictures are drawn and kept, so running it again goes on from there`;
-  if (s.stopped) throw new Error(`renderScene3d: stopped — ${far}`);
+  const far = `${run.first.size - run.missing.length} of ${run.first.size} pictures are drawn and kept`;
+  if (s.stopped) throw new Error(`renderScene3d: stopped — ${far}: run it again to go on from there`);
   if (s.vanished > MOST_VANISHED) throw new Error(`renderScene3d: frames that were drawn keep disappearing from ${run.store.dir} — something else is clearing it: draw into a folder of its own`);
-  throw new Error(`renderScene3d: ${run.renderer.name} could not draw the rest${s.trouble ? ` (${s.trouble})` : ''} — ${far}`);
+  throw new Error(`renderScene3d: ${run.renderer.name} could not draw the rest${s.trouble ? ` (${s.trouble})` : ''} — ${far}: run it again to go on from there`);
 };
 
 /** The frames in the film's order, each the file that shows its moment. */

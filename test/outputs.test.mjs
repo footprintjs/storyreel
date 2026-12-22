@@ -510,7 +510,7 @@ const OWN = [
   ['segments/clip.mjs', "spawnSync(ffmpeg, ['-y', '-loglevel', 'error', ...inputs", 'writeClip: the review clip, into the render\'s work folder (changes.mjs moves it onto its output with writeOutput)'],
   ['stills.mjs', 'writeFileSync(script, filter)', 'the stills pass\'s tempScratch folder'],
   ['share.mjs', "spawnSync(ffmpeg, ['-y', '-hide_banner', '-nostdin', '-loglevel', 'error', ...args]", 'shareCopy: the copy and its poster, into its own tempScratch folder (moved onto their outputs with writeOutput)'],
-  ['render3d/store.mjs', "const fd = openSync(file, 'r')", 'pngSize: a plain file opened to read, never created or written'],
+  ['render3d/store.mjs', "try { fd = openSync(file, 'r'); }", 'pngSize: a plain file opened to read, never created or written'],
   ['mcp.mjs', 'writeSync(pictureFd, ', 'sendPicture: the picture\'s path, one line on fd 3 — a pipe the MCP server opened for this call (callTool), not a file'],
 ];
 const RUNS = [
