@@ -14,6 +14,7 @@ import {transitionCatalog} from '../transitions.mjs';
 
 export function loadKits(state) {
   const {clock, motion, notes, paper, root, cast, within} = state;
+  if (!Array.isArray(state.kits) || state.kits.some(k => !k || typeof k !== 'object')) throw new TypeError('kits must be a list of kits: kits: [myKit]');
   const allKits = [whiteboardKit, ...state.kits];
   const storyKits = Object.fromEntries(allKits.filter(k => k.story).map(k => [k.name, k.story]));
   const stageKits = Object.fromEntries(allKits.flatMap(k => Object.entries(k.stages ?? {})));

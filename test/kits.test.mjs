@@ -8,6 +8,16 @@ import {EASES, easeNamed, inOut, overshoots} from '../src/ease.mjs';
 import {ease as boardEase} from '../src/kits/whiteboard/board.mjs';
 import {tempDir} from './tmp.mjs';
 
+test('kits that are not a list of kits, and timings that are not complete, are refused with what is wrong with them', async () => {
+  const storyboard = {title: 'T', scenes: [{id: 'a', narration: 'One two three.'}]}, timings = evenTimings(storyboard), recipe = {story: {kit: 'k', board: {}}, stages: []}, [scene] = timings.scenes;
+  for (const kits of [{}, 'k', [null], [undefined]]) await assert.rejects(compileFilm({storyboard, timings, recipe, kits}), /kits must be a list of kits: kits: \[myKit\]/);
+  const says = async (change, why) => assert.rejects(compileFilm({storyboard, timings: {scenes: [{...scene, ...change}]}, recipe}), e => { assert.match(e.message, /^Complete word timings are required for a: /); assert.match(e.message, why); assert.match(e.message, /or time it with evenTimings$/); return true; });
+  await says({alignment: undefined}, /does not say alignment: \{status: 'available'\}/);
+  await says({words: []}, /has no words/);
+  await says({words: scene.words.slice(1)}, /the timed words are not the words of its text/);
+  await says({words: scene.words.map((w, i) => (i === 1 ? {...w, end: undefined} : w))}, /the word "two" is timed [\d.]+ to undefined, and a word starts after/);
+});
+
 // The ease table (src/ease.mjs): one place every curve is named.
 const grid = Array.from({length: 241}, (_, i) => -.1 + i * 1.2 / 240);
 

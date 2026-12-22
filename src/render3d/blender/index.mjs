@@ -17,7 +17,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {writeOutput} from '../../files.mjs';
 import {hashOf, hashBytes} from '../../hash.mjs';
-import {spawned, startError} from '../../spawned.mjs';
+import {spawned, startError, stopProgram} from '../../spawned.mjs';
 
 const SCENE = new URL('scene.py', import.meta.url), CODE = [SCENE, new URL('shapes.py', import.meta.url), new URL('look.py', import.meta.url)];
 /** The oldest Blender whose drawing engine and mesh calls the Python uses. */
@@ -32,9 +32,13 @@ const ANSWER = 60_000;
 /** What Blender prints last when a script of ours fails: that it did, not why. */
 const LEAVING = /^Error: script failed\b/;
 
+/** Kill a program, and stop listening to it. WHY both: a script round Blender that does not `exec` it leaves a Blender we cannot
+ *  reach, holding what we listen to, and a run would wait until that had drawn everything. Unheard, it ends at its next frame. */
+const cutOff = child => { stopProgram(child); child.stdout?.destroy(); child.stderr?.destroy(); };
+
 /** What a program printed, as {text}, or {why} it did not: not there, failed, silent too long, or told to stop. */
 export async function saidBy(command, args, {signal, most = ANSWER} = {}) {
-  const {child, finished} = spawned(command, args, {stdio: ['ignore', 'pipe', 'ignore']}), stop = () => child.kill('SIGKILL');
+  const {child, finished} = spawned(command, args, {stdio: ['ignore', 'pipe', 'ignore']}), stop = () => cutOff(child);
   let text = '', late = false;
   const timer = setTimeout(() => { late = true; stop(); }, most);
   if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, {once: true});
@@ -42,15 +46,18 @@ export async function saidBy(command, args, {signal, most = ANSWER} = {}) {
   try { return (await finished) === 0 ? {text} : {why: `${path.basename(command)} ${args.join(' ')} ${late ? `gave no answer in ${most / 1000} seconds` : 'failed'}`}; } catch (e) { return {why: startError(command, e)}; } finally { clearTimeout(timer); signal?.removeEventListener('abort', stop); }
 }
 
-/** One Blender drawing one list of frames. Settles with null, or why it stopped before the end. */
-async function drawWith(command, jobFile, {signal, wanted, landed}) {
-  const {child, finished} = spawned(command, ['-b', '--factory-startup', '-noaudio', '--python-exit-code', '1', '-P', fileURLToPath(SCENE), '--', jobFile], {stdio: ['ignore', 'pipe', 'pipe']});
+/** One Blender drawing one list of frames. Settles with null, or why it stopped before the end. Its own temp folder is made in
+ *  `dir`, which goes when the drawing is over: one that is stopped has no time to remove it. */
+async function drawWith(command, jobFile, {dir, signal, wanted, landed}) {
+  const {child, finished} = spawned(command, ['-b', '--factory-startup', '-noaudio', '--python-exit-code', '1', '-P', fileURLToPath(SCENE), '--', jobFile], {stdio: ['ignore', 'pipe', 'pipe'], env: {...process.env, TMPDIR: dir, TMP: dir, TEMP: dir}});
   const last = [], keep = line => { if (line.trim()) { last.push(line.slice(0, LINE)); if (last.length > SAID) last.shift(); } };
   let killer = null;
-  const stop = () => { child.kill('SIGTERM'); killer = setTimeout(() => child.kill('SIGKILL'), GRACE); };
+  const stop = () => { stopProgram(child, 'SIGTERM'); killer = setTimeout(() => cutOff(child), GRACE); };
   if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, {once: true});
-  const reading = child.stdout ? (async () => {
-    for await (const line of createInterface({input: child.stdout, crlfDelay: Infinity})) {
+  const lines = child.stdout ? createInterface({input: child.stdout, crlfDelay: Infinity}) : null;
+  child.stdout?.once('close', () => lines.close());   // it goes on waiting for a line when what it reads is cut off
+  const reading = lines ? (async () => {
+    for await (const line of lines) {
       const key = /^FRAME ([0-9a-f]{16}) /.exec(line)?.[1];
       if (key && wanted.has(key)) landed(key); else keep(line);
     }
@@ -102,7 +109,7 @@ export function blenderRenderer({blender, processes = 1, fonts = {}, bloom = 0.1
       const stopped = await Promise.all(split(frames, processes).map((own, k) => {
         const jobFile = path.join(dir, `job-${k}.json`);
         writeOutput(jobFile, JSON.stringify({...same, pictures, frames: own}));
-        return drawWith(command, jobFile, {signal, wanted: new Set(own.map(f => f.key)), landed: key => landed(key, path.join(dir, `${key}.png`))});
+        return drawWith(command, jobFile, {dir, signal, wanted: new Set(own.map(f => f.key)), landed: key => landed(key, path.join(dir, `${key}.png`))});
       }));
       return {trouble: stopped.find(Boolean) ?? null};
     },

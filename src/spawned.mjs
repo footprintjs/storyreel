@@ -19,6 +19,12 @@ export function spawned(command, args, options) {
   return {child, finished};
 }
 
+/**
+ * Stop a program that was started. WHY not its own `kill`: one that could not start (not installed) has no process, and Node
+ * then sends the signal to process 0, which is this process and every one started with it: the terminal's whole job.
+ */
+export const stopProgram = (child, signal = 'SIGKILL') => child.pid !== undefined && child.kill(signal);
+
 /** Why a program could not start, in words: not there (ENOENT), or the system's own message. */
 export const startError = (command, error) => (error?.code === 'ENOENT' ? `there is no ${path.basename(command)} at ${command}` : error?.message ?? String(error));
 

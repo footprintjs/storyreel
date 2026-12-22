@@ -101,6 +101,22 @@ test('told to stop, Blender is stopped too', {skip}, async t => {
   assert.throws(() => process.kill(Number(readFileSync(`${file}.pid`, 'utf8')), 0), {code: 'ESRCH'}, 'it is not left running');
 });
 
+test('a script round Blender that does not hand over to it is stopped as well, and what is in it soon after', {skip}, async t => {
+  const {file} = program(t, `fs.writeFileSync(__filename + '.pid', String(process.pid)); process.stdout.on('error', () => process.exit(1)); draw(job.frames[0]); setInterval(() => console.log('drawing'), 100);`), round = path.join(tempDir('blender', t), 'blender'), stop = new AbortController();
+  writeFileSync(round, `#!/bin/sh\n"${file}" "$@"\nexit $?\n`); chmodSync(round, 0o755);
+  await assert.rejects(renderScene3d(scene, {out: tempDir('r3d', t), renderer: blenderRenderer({blender: round}), signal: stop.signal, onProgress: ({done}) => { if (done === 1) stop.abort(); }}), /stopped — 1 of 6/);
+  const inner = Number(readFileSync(`${file}.pid`, 'utf8')), left = () => { try { process.kill(inner, 0); return true; } catch { return false; } };
+  for (let i = 0; i < 50 && left(); i++) await new Promise(r => setTimeout(r, 100));
+  assert.equal(left(), false, 'nobody hears it, so it ends');
+});
+
+test('what Blender writes for itself is in the folder it draws in, and goes with it', {skip}, async t => {
+  const {file} = program(t, `fs.writeFileSync(__filename + '.temp', [process.env.TMPDIR, process.env.TMP, process.env.TEMP, job.dir].join('\\n')); fs.mkdirSync(path.join(process.env.TMPDIR, 'blender_x')); job.frames.forEach(draw);`);
+  await renderScene3d(scene, {out: tempDir('r3d', t), renderer: blenderRenderer({blender: file})});
+  const temps = readFileSync(`${file}.temp`, 'utf8').split('\n');
+  assert.equal(new Set(temps).size, 1, `${temps}`); assert.equal(existsSync(temps[0]), false);
+});
+
 test('its options are checked', () => {
   for (const [options, says] of [[{blender: ''}, /path of the program/], [{processes: 0}, /1 to 16/], [{processes: 1.5}, /1 to 16/], [{bloom: 2}, /0 to 1/], [{fonts: {serif: 'x'}}, /plain, mono/], [{fonts: null}, /plain, mono/]]) assert.throws(() => blenderRenderer(options), says);
 });
