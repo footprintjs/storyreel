@@ -16,6 +16,7 @@ import {controlDepRecorder} from 'footprintjs/trace';
 import {planScene3d} from 'footprint-story/scene3d';
 import {dropPending, keepFailedRun, keepRun, pendingRecord, withRecord} from '../runlog.mjs';
 import {renderChart} from './chart.mjs';
+import {picturesFrom} from './pictures.mjs';
 import {QUALITIES, rendererFrom} from './port.mjs';
 import {frameStore} from './store.mjs';
 
@@ -25,12 +26,12 @@ export {renderChart} from './chart.mjs';
 export {QUALITIES} from './port.mjs';
 export {LIGHT_SETS} from './lights.mjs';
 
-const OPTIONS = ['out', 'renderer', 'width', 'fps', 'times', 'quality', 'keep', 'dryRun', 'signal', 'onProgress'], MOST_WIDTH = 8192, MOST_TIMES = 100000;
+const OPTIONS = ['out', 'pictures', 'renderer', 'width', 'fps', 'times', 'quality', 'keep', 'dryRun', 'signal', 'onProgress'], MOST_WIDTH = 8192, MOST_TIMES = 100000;
 
 function optionsFrom(options) {
   if (!options || typeof options !== 'object' || Array.isArray(options)) throw new TypeError('renderScene3d: say where the frames go and what draws them: renderScene3d(scene, {out, renderer})');
   for (const k of Object.keys(options)) if (!OPTIONS.includes(k)) throw new TypeError(`renderScene3d: ${JSON.stringify(k)} is not one of its options: use ${OPTIONS.join(', ')}`);
-  const {out, renderer, width, fps, times, quality = 'good', keep = [], dryRun = false, signal, onProgress = () => {}} = options;
+  const {out, renderer, width, fps, times, quality = 'good', keep = [], dryRun = false, signal, onProgress = () => {}, pictures} = options;
   if (typeof out !== 'string' || !out) throw new TypeError('renderScene3d: out must be the folder its frames are kept in, such as "out"');
   if (width !== undefined && (!Number.isInteger(width) || width < 16 || width > MOST_WIDTH || width % 2)) throw new TypeError(`renderScene3d: width must be an even number of pixels from 16 to ${MOST_WIDTH}`);
   if (fps !== undefined && !(typeof fps === 'number' && fps >= 1 && fps <= 120)) throw new TypeError('renderScene3d: fps must be a number from 1 to 120');
@@ -41,7 +42,7 @@ function optionsFrom(options) {
   if (!QUALITIES.includes(quality)) throw new TypeError(`renderScene3d: quality must be one of ${QUALITIES.join(', ')}`);
   if (typeof onProgress !== 'function') throw new TypeError('renderScene3d: onProgress must be a function, told {done, of} as frames land');
   if (signal !== undefined && (typeof signal?.addEventListener !== 'function' || typeof signal.removeEventListener !== 'function')) throw new TypeError('renderScene3d: signal must be an AbortSignal (new AbortController().signal)');
-  return {out, renderer: rendererFrom(renderer), quality, signal, onProgress, keep: [...keep], dryRun, times: times === undefined ? null : [...times], asked: {...(width === undefined ? {} : {width}), ...(fps === undefined ? {} : {fps}), ...(times === undefined ? {} : {moments: times.length})}};
+  return {out, pictures: picturesFrom(pictures, 'renderScene3d'), renderer: rendererFrom(renderer), quality, signal, onProgress, keep: [...keep], dryRun, times: times === undefined ? null : [...times], asked: {...(width === undefined ? {} : {width}), ...(fps === undefined ? {} : {fps}), ...(times === undefined ? {} : {moments: times.length})}};
 }
 
 /** The scene as it is now, a copy: a drawing takes minutes. One that is not plain data is refused in the planner's words, which say where. */
@@ -58,7 +59,8 @@ function sceneFrom(scene) {
  * the run is not in the log, or null. Rejects when the scene cannot be read, when there is nothing to draw with, or when the
  * renderer cannot go on: what it did draw is kept, and the failed run is in the log.
  *
- * `times` draws those moments of the scene in place of every frame: a few to look at, or a film's own (a moment before 0 or
+ * `pictures` are what the scene's sheets show, `{poster: 'poster.png'}` by the names its models call them: a PNG's path or its
+ * bytes. `times` draws those moments of the scene in place of every frame: a few to look at, or a film's own (a moment before 0 or
  * past the end is the scene waiting there). `dryRun` draws none: `frames` are where each would be, `missing` how many are not
  * there yet, and nothing is written in the log. `keep` names frames of another drawing into the same folder, which are never
  * dropped to make room.

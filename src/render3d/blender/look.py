@@ -1,5 +1,6 @@
 """Paints, lights and the sky. A paint's glow and how much of it is there are the object's own numbers (its colour's red and
-alpha), so one material serves every object of that paint and a frame changes no material.
+alpha), so one material serves every object of that paint and a frame changes none of it. An object that shows a picture or
+has a hole in it has a material of its own, and what a frame changes there is told by its `Dials`.
 """
 import math
 
@@ -49,8 +50,81 @@ def _speckle(nodes, links, paint, scale):
     return ramp.outputs['Color'], None
 
 
-def material(name, paint, scale):
-    made = bpy.data.materials.new(name)
+class Dials:
+    """What a frame may change in an object's own material: the picture on it, and the hole in it."""
+
+    def __init__(self):
+        self.image = self.centre = self.inner = self.outer = self.glow = None
+
+    def show(self, image):
+        if self.image is not None and self.image.image != image:
+            self.image.image = image
+
+    def open(self, at, r, wide, glow):
+        """A ball of nothing at `at`, `r` in Blender's units, its rim as wide as `wide`; a radius below nothing closes it."""
+        self.centre.default_value, self.inner.default_value, self.outer.default_value, self.glow.default_value = at, r, r + wide, glow
+
+
+def _maths(nodes, links, does, *given):
+    node = nodes.new('ShaderNodeMath')
+    node.operation = does
+    for socket, one in zip(node.inputs, given):
+        _feed(links, one, socket)
+    return node.outputs[0]
+
+
+def _feed(links, one, socket):
+    """Into a socket: what another node gives, or a plain value."""
+    if isinstance(one, bpy.types.NodeSocket):
+        links.new(one, socket)
+    else:
+        socket.default_value = one
+
+
+def _between(nodes, links, share, a, b):
+    """Colour `a` where `share` is 0, `b` where it is 1."""
+    node = nodes.new('ShaderNodeMix')
+    node.data_type = 'RGBA'
+    first, second = [next(s for s in node.inputs if s.name == n and s.type == 'RGBA') for n in 'AB']
+    _feed(links, share, node.inputs['Factor']); _feed(links, a, first); _feed(links, b, second)
+    return next(s for s in node.outputs if s.type == 'RGBA')
+
+
+def _picture(nodes, links, dials, under):
+    """The picture over the paint's own colour, which is what shows where the picture is clear."""
+    dials.image = nodes.new('ShaderNodeTexImage')
+    dials.image.extension = 'EXTEND'
+    return _between(nodes, links, dials.image.outputs['Alpha'], under, dials.image.outputs['Color'])
+
+
+def _hole(nodes, links, dials, edge, face):
+    """Nothing within the hole, and the rim's paint around it: worked out from how far a point of the scene is from its middle."""
+    place, far = nodes.new('ShaderNodeNewGeometry'), nodes.new('ShaderNodeVectorMath')
+    far.operation = 'DISTANCE'
+    links.new(place.outputs['Position'], far.inputs[0])
+    there, past = (_maths(nodes, links, 'GREATER_THAN', far.outputs['Value'], -1.0) for _ in range(2))
+    own = {name: _source(face.inputs[name]) for name in ('Base Color', 'Emission Color', 'Emission Strength', 'Alpha')}
+    colour = (*linear(edge['colour']), 1) if edge else None
+    for name in ('Base Color', 'Emission Color'):
+        if edge:
+            _feed(links, _between(nodes, links, past, colour, own[name]), face.inputs[name])
+    # the rim's glow where it is not past it, the object's own beyond
+    rim = _maths(nodes, links, 'SUBTRACT', 1.0, past)
+    lit = _maths(nodes, links, 'MULTIPLY', rim, 0.0)
+    _feed(links, _maths(nodes, links, 'ADD', lit, _maths(nodes, links, 'MULTIPLY', past, own['Emission Strength'])), face.inputs['Emission Strength'])
+    _feed(links, _maths(nodes, links, 'MULTIPLY', there, own['Alpha']), face.inputs['Alpha'])
+    dials.centre, dials.inner, dials.outer, dials.glow = far.inputs[1], there.node.inputs[1], past.node.inputs[1], lit.node.inputs[1]
+
+
+def _source(socket):
+    """What feeds a socket now, so something can be put between."""
+    return socket.links[0].from_socket if socket.is_linked else tuple(socket.default_value) if hasattr(socket.default_value, '__len__') else socket.default_value
+
+
+def material(name, paint, scale, hole=None, paints=None):
+    """A paint as a material. With a picture in the paint, or a `hole` ({edge}, a paint's name or none), it is one object's own:
+    then what a frame changes in it is in the Dials given beside it."""
+    made, dials = bpy.data.materials.new(name), Dials()
     made.use_nodes = True
     nodes, links = made.node_tree.nodes, made.node_tree.links
     face, own, split = nodes['Principled BSDF'], nodes.new('ShaderNodeObjectInfo'), nodes.new('ShaderNodeSeparateColor')
@@ -72,7 +146,12 @@ def material(name, paint, scale):
                 links.new(rough_out, rough.inputs['Value']); links.new(rough.outputs['Result'], face.inputs['Roughness'])
         elif paint['pattern']['kind'] == 'brushed':
             face.inputs['Anisotropic'].default_value, face.inputs['Anisotropic Rotation'].default_value = 0.7, (paint['pattern'].get('turn') or 0) / 360 % 1
-    return made
+    if paint.get('picture'):
+        seen = _picture(nodes, links, dials, colour)
+        links.new(seen, face.inputs['Base Color']); links.new(seen, face.inputs['Emission Color'])
+    if hole:
+        _hole(nodes, links, dials, (paints or {}).get(hole['edge']), face)
+    return made, dials
 
 
 def light(scene, one, place, scale):

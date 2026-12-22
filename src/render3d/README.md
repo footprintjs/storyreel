@@ -19,11 +19,17 @@ const {frames, fps, drawn, kept} = await renderScene3d(scene, {out: 'out', rende
 puts a scene in a film, with its voice, music and changes of picture). `dryRun: true` draws nothing and says how many are
 `missing`. `keep` names frames of another drawing into the same folder, which are never dropped to make room.
 
+`pictures: {poster: 'art/poster.png'}` says what the scene's screens and posters show, by the names its models call them
+(`{sheet: [2, 3], paint: 'print'}`, `paints: {print: {picture: 'poster'}}`): a PNG, 8-bit RGB or RGBA, or its bytes. The
+picture goes on the sheet's front as it is, upright. A name nobody gave a picture is refused before anything is drawn, and
+so is a picture that cannot be shown whole. Each is read once, when the scene is, and held until it is drawn.
+
 ## What it promises
 
 - **Nothing is drawn twice.** A frame is kept in `out` under a name made from everything it shows: shapes, paints,
-  lights, every pose, the camera, the size, the quality and the renderer. Run it again and nothing is drawn; move one
-  chair and only the frames that see it move are drawn.
+  lights, every pose, the camera, the size, the quality, the renderer, and what the pictures on it hold. Run it again and
+  nothing is drawn; move one chair and only the frames that see it move are drawn; draw a poster anew and only the frames
+  that show it are.
 - **Nothing is lost.** A frame is kept as it lands. When a renderer crashes, the rest is asked for again; when it cannot
   go on, the run is refused with the renderer's own words, and the next run goes on from there. So it is when a frame
   cannot be kept: a full disk is said, and the renderer is told to stop.
@@ -42,14 +48,17 @@ puts a scene in a film, with its voice, music and changes of picture). `dryRun: 
 | `stages.mjs` | what each stage does |
 | `port.mjs` | what a renderer is: `{name, find(), draw(job)}` |
 | `keys.mjs` | a frame's name |
+| `pictures.mjs` | the pictures on sheets: read once, checked, each known by what it holds |
 | `store.mjs` | where frames are kept, whole or not at all |
-| `png.mjs` | a kept frame read back at once, checked as it is read |
+| `png.mjs` | a PNG read at once, checked as it is read |
 | `lights.mjs` | the light sets: `studio`, `day`, `evening` |
 | `blender/` | Blender as a renderer: finds it, runs `scene.py` in it, passes frames on |
-| `sketch/` | flat faces on a canvas, in this process |
+| `sketch/` | flat faces, the nearest at every pixel, in this process |
 
-A renderer of your own is an object of that shape. It is given shapes, paints, lights and, for each frame, where
-everything is; it writes one PNG per frame, 8-bit RGB or RGBA, not interlaced. `port.mjs` says exactly what it is given and what it gives back.
+A renderer of your own is an object of that shape. It is given shapes, paints, lights and pictures and, for each frame,
+where everything is, which picture is on which sheet (`pictured`) and which holes are open (`holes`: a ball with nothing in
+it, `{at, r}`, and round it a rim `wide` in the paint `object.hole.edge`). It writes one PNG per frame, 8-bit RGB or RGBA,
+not interlaced. `port.mjs` says exactly what it is given and what it gives back.
 
 ## Blender
 
@@ -67,7 +76,9 @@ asked --> plan
 plan["plan the scene"]
 plan --> shapes
 shapes["build its shapes"]
-shapes --> find
+shapes --> pictures
+pictures["read its pictures"]
+pictures --> find
 find["find what draws"]
 find --> here
 here["is it here"]
@@ -96,7 +107,8 @@ default_2 --> look
 ## Stages
 
 - **what was asked** (`asked`, stage) — The size, the frames a second and the quality asked for
-- **build its shapes** (`shapes`, stage) — The scene as a renderer is given it: shapes, paints, lights, and how many frames
+- **build its shapes** (`shapes`, stage) — The scene as solids and paints, and how many frames
+- **read its pictures** (`pictures`, stage) — What its screens and posters show, each known by what it holds
 - **find what draws** (`find`, stage) — Whether the renderer is here, and which version
 - **is it here** (`here`, decision) — Go on, or say what to install
 - **say why it cannot start** (`missing`, stage) — Nothing to draw with, or asked to stop already: the run ends with what to do

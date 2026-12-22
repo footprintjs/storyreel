@@ -2,7 +2,7 @@
 import type {Act3d, CastMember, Prop3d, Scene3dIntent, Shot3d} from 'footprint-story/scene3d';
 import type {Model3d} from 'footprint-story/model3d';
 import type {Beat, ContextKit, KitContext, StoryWorld} from '../index.js';
-import type {Quality3d, Renderer3d} from './render3d.js';
+import type {Pictures3d, Quality3d, Renderer3d} from './render3d.js';
 
 /** When something happens in the scene: a phrase the voice says while it is on screen, or seconds after the scene starts. */
 export type Moment3d = Beat | number;
@@ -30,6 +30,8 @@ export interface Scene3dSpec {
 export interface Scene3dKitOptions {
   /** What things look like, by the name a thing calls its `model` (footprint-story/model3d). */
   models?: Readonly<Record<string, Model3d>>;
+  /** What their screens and posters show, by the name a paint calls its `picture`: PNG files, or their bytes. Read as a film is compiled. */
+  pictures?: Pictures3d;
   /** What draws the pictures: `blenderRenderer(…)`, or `sketchRenderer()` (the default: flat faces, for a draft). */
   renderer?: Renderer3d;
   /** `'good'` when left out. */
@@ -43,4 +45,4 @@ export interface Scene3dKitOptions {
 /** The kit: pass it in `kits`; a world stage or the story names it (`kit: 'scene3d'`). */
 export function scene3dKit(options?: Scene3dKitOptions): ContextKit;
 /** The world itself, for a kit of your own that wraps this one: every option given. */
-export function compileScene3d(spec: Scene3dSpec, context: KitContext, options: Required<Pick<Scene3dKitOptions, 'models' | 'renderer' | 'quality'>> & Pick<Scene3dKitOptions, 'width' | 'dir' | 'onProgress'>): StoryWorld;
+export function compileScene3d(spec: Scene3dSpec, context: KitContext, options: Required<Pick<Scene3dKitOptions, 'models' | 'renderer' | 'quality'>> & Pick<Scene3dKitOptions, 'pictures' | 'width' | 'dir' | 'onProgress'>): StoryWorld;

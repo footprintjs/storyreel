@@ -1,20 +1,22 @@
 // chart — a 3D scene drawn, as a footprintjs flowchart: wiring only (the stages are stages.mjs).
 //
-//   plan the scene (footprint-story's own chart, mounted whole) → build its shapes → find what draws → is it here? → missing | name each frame
+//   plan the scene (footprint-story's own chart, mounted whole) → build its shapes → read its pictures → find what draws → is it here?
+//     → missing | name each frame
 //     → see what is missing → what next? → draw ⟲ see what is missing | stuck | done
 //
 // The planner is mounted, not called, so "why did shot 3 cut" and "why were 40 frames drawn again" are read back from one record.
 import {flowChart} from 'footprintjs';
 import {scene3dFlow} from 'footprint-story/scene3dflow';
-import {buildShapes, findRenderer, decideFound, refuseMissing, nameFrames, seeMissing, decideNext, drawPass, refuseStuck, collect} from './stages.mjs';
+import {buildShapes, readPictures, findRenderer, decideFound, refuseMissing, nameFrames, seeMissing, decideNext, drawPass, refuseStuck, collect} from './stages.mjs';
 
 const QUIET = Object.freeze({info() {}, warn() {}, error() {}, log() {}, debug() {}});
 
-/** The chart of one drawing. `run`: {intent, asked: {fps, width}, times, quality, renderer, keep, dryRun, storeFor(size), signal, progress()}, and where the stages leave the scene and its frames. */
+/** The chart of one drawing. `run`: {intent, pictures, asked: {fps, width}, times, quality, renderer, keep, dryRun, storeFor(size), signal, progress()}, and where the stages leave the scene and its frames. */
 export function renderChart(run) {
   return flowChart('what was asked', s => { s.asked = run.asked; s.quality = run.quality; }, 'asked', {description: 'The size, the frames a second and the quality asked for'})
     .addSubFlowChartNext('plan', scene3dFlow(), 'plan the scene', {inputMapper: () => ({intent: run.intent}), outputMapper: out => ({plan: out.plan})})
-    .addFunction('build its shapes', buildShapes(run), 'shapes', 'The scene as a renderer is given it: shapes, paints, lights, and how many frames')
+    .addFunction('build its shapes', buildShapes(run), 'shapes', 'The scene as solids and paints, and how many frames')
+    .addFunction('read its pictures', readPictures(run), 'pictures', 'What its screens and posters show, each known by what it holds')
     .addFunction('find what draws', findRenderer(run), 'find', 'Whether the renderer is here, and which version')
     .addDeciderFunction('is it here', decideFound(run), 'here', 'Go on, or say what to install')
     .addFunctionBranch('missing', 'say why it cannot start', refuseMissing(run), 'Nothing to draw with, or asked to stop already: the run ends with what to do')

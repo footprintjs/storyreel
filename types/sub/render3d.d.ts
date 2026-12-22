@@ -9,8 +9,18 @@ export const QUALITIES: readonly Quality3d[];
 type Vector = readonly [number, number, number];
 export interface SceneLight { readonly kind: string; readonly at: readonly number[]; readonly to?: readonly number[] | null; readonly size: number; readonly power: number; readonly colour: string; readonly cone?: number }
 /** What a renderer is given once: every shape and how it is painted, the lights, and how many metres a unit is drawn as. */
-export interface RenderScene { readonly paints: BuiltScene3d['paints']; readonly objects: BuiltScene3d['objects']; readonly lights: readonly SceneLight[]; readonly sky: string; readonly bright: number; readonly metres: number }
-/** What a renderer is given for each frame: its name, the camera, and where everything is. */
+export interface RenderScene {
+  /** A paint with a `picture` (true) is a sheet's: which one it shows is told frame by frame (`pictured`), and its own colour shows where the picture is clear. */
+  readonly paints: Readonly<Record<string, Omit<BuiltScene3d['paints'][string], 'picture'> & {readonly picture?: true}>>;
+  readonly objects: BuiltScene3d['objects']; readonly lights: readonly SceneLight[]; readonly sky: string; readonly bright: number; readonly metres: number;
+  /** Every picture the scene shows, by its key: a frame's `pictured` says which. */
+  readonly pictures: Readonly<Record<string, ScenePicture>>;
+}
+/** A picture a sheet shows: a PNG, 8-bit RGB or RGBA. `key` is its name by what it holds; `read()` gives its pixels, four bytes each. */
+export interface ScenePicture { readonly key: string; readonly width: number; readonly height: number; readonly bytes: Uint8Array; read(): {readonly width: number; readonly height: number; readonly data: Uint8Array | Uint8ClampedArray} }
+/** What sheets show, by the names their models call them: a PNG's path, or its bytes. */
+export type Pictures3d = Readonly<Record<string, string | Uint8Array>>;
+/** What a renderer is given for each frame: its name, the camera, where everything is, the holes in things, and the picture on each sheet, by its key in `scene.pictures`. */
 export type RenderFrame = Omit<DrawnScene3d, 't'> & {readonly key: string};
 export interface RenderJob {
   readonly scene: RenderScene;
@@ -33,6 +43,8 @@ export interface RenderScene3dOptions {
   /** The folder its frames are kept in, and its run for `storyreel log`. */
   out: string;
   renderer: Renderer3d;
+  /** What its screens and posters show, by the names the models call them (`{picture: 'poster'}`): PNG files, or their bytes. Each at most 8192 pixels a side. */
+  pictures?: Pictures3d;
   /** Pixels across, even (the scene's own frame when left out); the height follows. */
   width?: number;
   /** Frames a second (the scene's own when left out). */

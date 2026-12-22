@@ -10,9 +10,10 @@ import {rmSync} from 'node:fs';
 import path from 'node:path';
 import {setImmediate as breath} from 'node:timers/promises';
 import {decide} from 'footprintjs';
-import {buildScene3d, drawScene3d} from 'footprint-story/scene3d';
+import {buildScene3d} from 'footprint-story/scene3d';
 import {frameKey, metresOf, setKey} from './keys.mjs';
 import {lightsOf} from './lights.mjs';
+import {frameAt, picturesOf} from './pictures.mjs';
 import {foundFrom} from './port.mjs';
 import {isInside} from './store.mjs';
 
@@ -23,21 +24,29 @@ export const MOST_VANISHED = 2;
 /** The most passes one drawing takes: three times what the longest scene needs, for a renderer that keeps dying part way. */
 export const MOST_PASSES = 900;
 
-/** A built scene as a renderer is given it: its shapes and paints, its lights worked out, and how big a unit of it is. */
-export function sceneOf(built) {
+/** A built scene as a renderer is given it: its shapes and paints, its lights worked out, the pictures it shows by their keys, and how big a unit of it is. */
+export function sceneOf(built, {shown}) {
   const {plan} = built, {lights, sky} = lightsOf(plan);
-  return Object.freeze({paints: built.paints, objects: built.objects, lights, sky, bright: plan.look.bright, metres: metresOf(plan)});
+  // which picture a sheet shows is told frame by frame, so that a paint has one is all a renderer needs of it here
+  const paints = Object.fromEntries(Object.entries(built.paints).map(([name, paint]) => [name, paint.picture ? {...paint, picture: true} : paint]));
+  return Object.freeze({paints, objects: built.objects, lights, sky, bright: plan.look.bright, metres: metresOf(plan), pictures: shown});
 }
 
 /** The planned scene's shapes, built once, and the moments to draw: every frame of it, or the ones asked for. */
 export const buildShapes = run => s => {
   const plan = structuredClone(s.$getValue('plan')), built = buildScene3d(plan, run.intent.models ?? {});
-  run.plan = built.plan; run.built = built; run.scene = sceneOf(built);
+  run.plan = built.plan; run.built = built;
   run.fps = run.asked.fps ?? plan.fps;
   const [w, h] = plan.frame, width = run.asked.width ?? w;
   run.size = [2 * Math.max(1, Math.round(width / 2)), 2 * Math.max(1, Math.round(width * h / w / 2))];
   run.times = run.times ?? Array.from({length: Math.max(1, Math.round(plan.seconds * run.fps))}, (_, i) => i / run.fps);
-  s.objects = built.objects.length; s.shots = plan.camera.length; s.findings = plan.findings.length; s.frames = run.times.length; s.size = run.size.join(' × '); s.framesPerSecond = run.fps; s.metresPerUnit = run.scene.metres;
+  s.objects = built.objects.length; s.shots = plan.camera.length; s.findings = plan.findings.length; s.frames = run.times.length; s.size = run.size.join(' × '); s.framesPerSecond = run.fps;
+};
+
+/** The pictures its sheets show, read once, and the scene made ready for a renderer. */
+export const readPictures = run => s => {
+  run.shown = picturesOf(run.built, run.pictures, 'renderScene3d'); run.scene = sceneOf(run.built, run.shown);
+  s.shows = run.built.pictures.length; s.metresPerUnit = run.scene.metres;
 };
 
 /** Is the renderer here, and which one is it. Asking can take a while (a big program starts), so it is told to stop too. */
@@ -61,7 +70,7 @@ export const nameFrames = run => async s => {
   const set = setKey(run.scene, {size: run.size, quality: run.quality, renderer: run.renderer.name, fingerprint: run.found.fingerprint});
   run.store = run.storeFor(run.size); run.first = new Map(); run.keys = []; run.missing = null;
   for (const t of run.times) {
-    const key = frameKey(set, drawScene3d(run.built, t));
+    const key = frameKey(set, frameAt(run.built, run.shown, t));
     run.keys.push(key); if (!run.first.has(key)) run.first.set(key, t);
     if (run.keys.length % 50 === 0) await breath();
   }
@@ -119,7 +128,7 @@ export const drawPass = run => async s => {
   if (run.signal?.aborted) stop(); else run.signal?.addEventListener('abort', stop, {once: true});
   try {
     try { dir = run.store.workFolder(); } catch (e) { throw new Error(`there is no folder to draw in: ${e?.message ?? e}`); }
-    const frames = keys.map(key => { const {t, ...drawn} = drawScene3d(run.built, run.first.get(key)); return {key, ...drawn}; });
+    const frames = keys.map(key => { const {t, ...drawn} = frameAt(run.built, run.shown, run.first.get(key)); return {key, ...drawn}; });
     trouble = (await s.$call(name, () => run.renderer.draw({scene: run.scene, frames, dir, size: run.size, quality: run.quality, signal: pass.signal, landed: take})))?.trouble ?? null;
   } catch (e) { trouble = String(e?.message ?? e); } finally {
     run.signal?.removeEventListener('abort', stop);

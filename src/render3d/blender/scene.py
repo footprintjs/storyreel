@@ -71,11 +71,16 @@ def setting_up():
 
 def building():
     fonts = {kind: bpy.data.fonts.load(path) for kind, path in job['fonts'].items() if path}
-    paints = {name: look.material(name, p, scale) for name, p in job['paints'].items()}
-    things = {}
+    paints, things, dials = {}, {}, {}
     for o in job['objects']:
-        mesh = shapes.mesh_of(o['name'], o['solids'], fonts)
-        mesh.materials.append(paints[o['paint']])
+        mesh, paint = shapes.mesh_of(o['name'], o['solids'], fonts), job['paints'][o['paint']]
+        if paint.get('picture') or o.get('hole'):
+            made, dials[o['name']] = look.material(o['name'], paint, scale, o.get('hole'), job['paints'])
+        else:
+            if o['paint'] not in paints:
+                paints[o['paint']], _ = look.material(o['paint'], paint, scale)
+            made = paints[o['paint']]
+        mesh.materials.append(made)
         things[o['name']] = bpy.data.objects.new(o['name'], mesh)
         scene.collection.objects.link(things[o['name']])
     for one in job['lights']:
@@ -89,7 +94,28 @@ def building():
     scene.camera = camera
     lens.sensor_fit, lens.sensor_height = 'VERTICAL', 24
     lens.clip_start, lens.clip_end = 0.01, 1000
-    return things, camera, {o['name']: job['paints'][o['paint']] for o in job['objects']}
+    return things, camera, {o['name']: job['paints'][o['paint']] for o in job['objects']}, dials
+
+
+images = {}
+
+
+def surfaces(frame, dials):
+    """The pictures and the holes of one frame. A picture is read when it is first shown and let go when nothing shows it."""
+    for name, own in dials.items():
+        key, hole = frame['pictured'].get(name), frame['holes'].get(name)
+        if key is not None:
+            if key not in images:
+                images[key] = bpy.data.images.load(job['pictures'][key])
+                images[key].colorspace_settings.name = 'sRGB'
+            own.show(images[key])
+        if own.centre is not None:
+            if hole:
+                own.open(place(hole['at']), hole['r'] * scale, hole['wide'] * scale, hole['glow'])
+            else:
+                own.open((0, 0, 0), -1, 0, 0)
+    for key in [k for k, image in images.items() if image.users == 0]:
+        bpy.data.images.remove(images.pop(key))
 
 
 def pose(frame, things, camera, painted, last):
@@ -116,12 +142,13 @@ def pose(frame, things, camera, painted, last):
 
 started = time.time()
 setting_up()
-things, camera, painted = building()
+things, camera, painted, dials = building()
 print(f'BUILT {len(things)} objects in {time.time() - started:.1f}s', flush=True)
 last = {}
 for frame in job['frames']:
     began = time.time()
     pose(frame, things, camera, painted, last)
+    surfaces(frame, dials)
     done = os.path.join(job['dir'], frame['key'] + '.png')
     # saved by us, not by the render: Blender reads {…} in an output path as something to fill in, and a folder may be called that
     part = done[:-4] + '.part.png'

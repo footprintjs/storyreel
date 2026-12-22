@@ -877,8 +877,15 @@ export const drawn3d = async (): Promise<string[]> => {
   await renderScene3d(scene, {out: 'out', renderer: sketchRenderer(), width: 960});
   await renderScene3d(scene, {out: 'out', renderer: flat, onProgress: ({done, of}) => console.log(done / of)});
   const {frames, drawn, kept, findings} = await renderScene3d(scene, {out: 'out', renderer: blenderRenderer({processes: 2, fonts: {plain: 'a.ttf'}}), quality: 'best', fps: 24});
+  await renderScene3d(scene, {out: 'out', renderer: flat, pictures: {poster: 'poster.png', wave: new Uint8Array(8)}});
   return drawn + kept > 0 && findings.every(f => f.message) ? frames : [LIGHT_SETS.studio.sky];
 };
+export const shows3d: Renderer3d = {name: 'shows', find: () => ({found: true, version: '1', fingerprint: 'shows-1'}), draw: async ({scene, frames}) => {
+  const [frame] = frames, keys = Object.values(frame?.pictured ?? {}), first = keys[0] === undefined ? undefined : scene.pictures[keys[0]], hole = Object.values(frame?.holes ?? {})[0];
+  return {trouble: first && hole && first.read().data.length === first.width * first.height * 4 && hole.r > 0 ? null : first?.key ?? 'nothing shown'};
+}};
+// @ts-expect-error a picture is a file or its bytes
+export const drawnAs3d = renderScene3d({seconds: 1, shots: []}, {out: 'out', renderer: flat, pictures: {poster: 7}});
 // @ts-expect-error a scene is drawn into a folder, by something
 export const nowhere3d = renderScene3d({seconds: 1, shots: []}, {out: 'out'});
 // @ts-expect-error the qualities are draft, good and best
@@ -892,7 +899,7 @@ import {makePictures} from 'footprint-storyreel/render';
 export const room3d: Scene3dSpec = {kit: 'scene3d', cast: [{name: 'ana'}], props: [{name: 'lamp', model: 'lamp'}], look: {light: 'evening'},
   acts: [{who: 'lamp', at: ['light', 'switched on'], until: ['light', 'could see'], set: {on: 1}}, {who: 'ana', at: 1.5, look: 'lamp'}],
   shots: [{on: 'lamp', from: {azimuth: 20}, size: 0.6}, {at: ['light', 'could see'], on: 'ana', do: 'fly', seconds: 1}]};
-export const kits3d: ContextKit[] = [scene3dKit(), scene3dKit({models: {lamp: {paints: {light: '#ffd27a'}, parts: [{ball: 1, at: [0, 1, 0], paint: 'light'}]}}, renderer: blenderRenderer(), quality: 'best', width: 1920, dir: 'out/scene', onProgress: ({done, of}) => console.log(done / of)})];
+export const kits3d: ContextKit[] = [scene3dKit(), scene3dKit({models: {lamp: {paints: {light: '#ffd27a'}, parts: [{ball: 1, at: [0, 1, 0], paint: 'light'}]}}, pictures: {desktop: 'desktop.png'}, renderer: blenderRenderer(), quality: 'best', width: 1920, dir: 'out/scene', onProgress: ({done, of}) => console.log(done / of)})];
 // @ts-expect-error the film says how long a scene is
 export const long3d: Scene3dSpec = {shots: [{on: 'lamp'}], seconds: 4};
 // @ts-expect-error an act does one thing

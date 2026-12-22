@@ -3,13 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {readFileSync, readdirSync, truncateSync, existsSync} from 'node:fs';
+import {readFileSync, readdirSync, truncateSync, existsSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {createCanvas} from '@napi-rs/canvas';
 import {compileFilm, evenTimings, makeFilm, previewChanges} from '../src/index.mjs';
 import {makePictures, prepareRender, renderFilm} from '../src/render.mjs';
 import {scene3dKit} from '../src/kits/scene3d/index.mjs';
 import {sceneFor, wordsFor} from '../src/kits/scene3d/read.mjs';
+import {REVIEW_CHECKS, reviewPart, wordsAt} from '../src/review.mjs';
 import {unlocked} from '../src/approval.mjs';
 import {kineticKit} from '../src/kits/kinetic/index.mjs';
 import {lamp as floorLamp} from '../examples/room3d/lamp.mjs';
@@ -79,6 +80,17 @@ test('each thing is named where it is, so a camera frames it and a check finds i
   assert.deepEqual(read.map(l => l.path), ['stages[0].world.props[2]'], 'the sign is a line to read'); assert.ok(read[0].to <= film.clock.at(['light', 'we all']) + 0.3, 'until the camera goes behind it');
 });
 
+test('the words on a model are read where they stand, sketched as they are: faint ones are found, hidden ones are not there', async () => {
+  const signs = ink => ({models: {sign: {...sign, paints: {...sign.paints, ink: {colour: ink}}}}}), world = azimuth => entry({props: [{name: 'shop', model: 'sign'}], acts: [], look: {sky: '#ffffff'}, shots: [{on: 'shop', from: {azimuth, elevation: 5}, size: 0.6}]});
+  const film = await compileFilm(films(world(0), {kit: signs('#1b2330')})), t = film.clock.at(['light', 'we all']), [open, ...more] = wordsAt(film, t).filter(w => w.text === 'OPEN');
+  assert.equal(more.length, 0); assert.equal(open.alpha, 1);
+  const px = pixels(film, t), ink = [1600, 900, 0, 0]; for (let i = 0; i < px.length; i += 4) if (px[i] < 90 && px[i + 1] < 90 && px[i + 2] < 90) { const x = (i / 4) % 1600, y = Math.floor(i / 6400); [x, y].forEach((v, k) => { ink[k] = Math.min(ink[k], v); ink[k + 2] = Math.max(ink[k + 2], v); }); }
+  assert.ok(open.box.every((v, i) => Math.abs(v - ink[i]) < 8), `read at ${open.box}, drawn at ${ink}`);
+  assert.deepEqual(wordsAt(await compileFilm(films(world(180), {kit: signs('#1b2330')})), t).filter(w => w.text === 'OPEN'), [], 'from behind, the board hides them');
+  const faint = async ink => (await reviewPart(await compileFilm(films(world(0), {kit: signs(ink)})), {from: t - 0.3, to: t + 0.3, checks: {contrast: REVIEW_CHECKS.contrast}})).findings.filter(f => f.kind === 'contrast' && f.what.includes('OPEN')).length;
+  assert.deepEqual([await faint('#1b2330'), await faint('#d8ccb6')], [0, 1]);
+});
+
 test('what the planner found is said of the film, at its moment, with its fix', async () => {
   const film = await compileFilm(films(entry({props: [{name: 'lamp', model: 'lamp'}, {name: 'wall', at: [0, 0, 1.2], size: [4, 3, 0.2]}], shots: [{on: 'lamp', from: {azimuth: 0}, size: 0.6}]})));
   assert.equal(film.kitNotes.length, 1); const [note] = film.kitNotes;
@@ -121,6 +133,20 @@ test('only what an edit changed is drawn: not a scene moved by a longer one befo
   const edited = await draws(entry({acts: [{who: 'lamp', at: ['light', 'switched'], set: {on: 0.5}, seconds: 0.4}]}));
   assert.ok(edited.drawn > 0 && edited.kept > 0 && edited.drawn < edited.pictures, 'half as bright: before the switch it is the same lamp');
   assert.equal((await draws(entry(), {job: {width: 640, height: 360}})).kept, 0, 'a finer render draws its own');
+});
+
+test('a screen in the scene shows the file it is given: sketched, drawn, and drawn again only when the file changed', async t => {
+  const colour = c => { const canvas = createCanvas(80, 45), x = canvas.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 80, 45); return canvas.toBuffer('image/png'); };
+  const file = path.join(tempDir('art', t), 'desktop.png'), models = {screen: {paints: {show: {picture: 'desktop', colour: '#000000', glow: 1}}, parts: [{sheet: [1.6, 0.9], at: [0, 0.6, 0], paint: 'show'}]}}, out = tempDir('scene3d', t);
+  const given = pictures => ({...films(entry({props: [{name: 'tv', model: 'screen'}], acts: [], shots: [{on: 'tv', from: {azimuth: 0, elevation: 0}, size: 0.6}]})), kits: [plain, scene3dKit({models, pictures})]});
+  const middle = (film, at) => [...pixels(film, at, 160).slice((45 * 160 + 80) * 4, (45 * 160 + 80) * 4 + 3)], draws = async () => { const g = given({desktop: file}), film = await compileFilm(g), job = jobOf(film, g.storyboard, out), [made] = await makePictures(job), at = film.clock.at(['light', 'we all']); return {made, from: film.inputs.pictures['stages[0]'], sketched: middle(film, at), drawn: middle(job.film, Math.round(at * FPS) / FPS)}; };
+  writeFileSync(file, colour('#00c000')); const green = await draws();
+  assert.ok(green.sketched[1] > 150 && green.sketched[0] < 120, `${green.sketched}`); assert.ok(green.drawn[1] > 150 && green.drawn[0] < 120, `${green.drawn}`);
+  assert.equal((await draws()).made.drawn, 0, 'the same file: nothing');
+  writeFileSync(file, colour('#c00000')); const red = await draws();
+  assert.ok(red.made.drawn > 0 && red.drawn[0] > 150, 'drawn anew'); assert.notEqual(red.from, green.from, 'and it is not what was approved');
+  await assert.rejects(compileFilm(given({})), /^Error: stage light: its models show "desktop", and no such picture is given: use pictures: \{"desktop": 'file\.png'\}/);
+  assert.throws(() => scene3dKit({pictures: {desktop: 7}}), /^TypeError: scene3dKit: pictures\.desktop must be a PNG file's path, or its bytes/);
 });
 
 test('a picture that was damaged on the disk is refused when it is shown, with what to do', async t => {

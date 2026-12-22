@@ -1,4 +1,4 @@
-"""Meshes for the three solids a scene is made of: a block with round edges, an outline turned on a lathe, and letters.
+"""Meshes for the four solids a scene is made of: a block with round edges, an outline turned on a lathe, a flat sheet, and letters.
 
 Every solid of one object goes into one mesh, worked out with numpy, so a circuit board of thousands of parts is one object
 and builds in a blink. Ours is y up with +z to the viewer; Blender is z up: `turned_up` is the one place that says so.
@@ -102,13 +102,33 @@ def letters(s, fonts):
     return points, np.tile([0.0, 0.0, 1.0], (len(points), 1)), faces
 
 
+CORNER = 12
+
+
+def sheet(s):
+    """One flat face to +z, its corners rounded."""
+    (w, h), r = s['size'], float(s['round'])
+    if r > 0:
+        turn = np.linspace(0, np.pi / 2, CORNER + 1)
+        out = [(sx * (w / 2 - r) + r * np.cos(a + k * np.pi / 2), sy * (h / 2 - r) + r * np.sin(a + k * np.pi / 2), 0.0) for k, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))) for a in turn]
+        # corners that meet in the middle of a side are one corner
+        out = [p for i, p in enumerate(out) if np.hypot(p[0] - out[i - 1][0], p[1] - out[i - 1][1]) > 1e-9 * (w + h)]
+    else:
+        out = [(sx * w / 2, sy * h / 2, 0.0) for sx, sy in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
+    return np.array(out, dtype=np.float64), np.tile([0.0, 0.0, 1.0], (len(out), 1)), [list(range(len(out)))]
+
+
+KINDS = {'block': lambda s, _: block(s), 'turned': lambda s, _: turned(s), 'sheet': lambda s, _: sheet(s), 'letters': letters}
+
+
 def mesh_of(name, solids, fonts):
-    """One mesh of every solid: points and normals in Blender's space."""
-    points, normals, faces, base = [], [], [], 0
+    """One mesh of every solid: points and normals in Blender's space, and on a sheet where each point is in its picture."""
+    points, normals, faces, spread, base = [], [], [], [], 0
     for s in solids:
-        p, n, f = block(s) if s['kind'] == 'block' else turned(s) if s['kind'] == 'turned' else letters(s, fonts)
+        p, n, f = KINDS[s['kind']](s, fonts)
         if not len(p):
             continue
+        spread.append(p[:, :2] / np.array(s['size'], dtype=np.float64) + 0.5 if s['kind'] == 'sheet' else np.zeros((len(p), 2)))
         p, n = placed(s['m'], p, n)
         points.append(p); normals.append(n)
         faces.append([[v + base for v in one] for one in f] if isinstance(f, list) else f + base)
@@ -126,5 +146,8 @@ def mesh_of(name, solids, fonts):
         mesh.from_pydata(points.tolist(), [], [list(map(int, one)) for f in faces for one in f])
     mesh.polygons.foreach_set('use_smooth', np.ones(len(mesh.polygons), dtype=bool))
     mesh.update()
+    if any(s['kind'] == 'sheet' for s in solids):
+        corner = np.zeros(len(mesh.loops), dtype=np.int32); mesh.loops.foreach_get('vertex_index', corner)
+        mesh.uv_layers.new(name='picture').data.foreach_set('uv', np.concatenate(spread)[corner].ravel())
     mesh.normals_split_custom_set_from_vertices(normals.tolist())
     return mesh
