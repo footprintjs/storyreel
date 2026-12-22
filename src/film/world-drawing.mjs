@@ -27,7 +27,7 @@ export function worldDrawing(state) {
    * world's spotlight (and, for the story of a pushIn film, pushes into the prop: `camera`).
    */
   function drawWorld(ctx, w, t, spot, until = Infinity, camera = null) {
-    const {sheet: on, density: d} = w.instance.sharp ? sharpSheet(state.density ?? 1) : {sheet, density: 1};
+    const {sheet: on, density: d} = w.instance.sharp && (state.density ?? 1) > 1 ? sharpSheet(state.density) : {sheet, density: 1};
     { const c = on.getContext('2d'); c.resetTransform(); c.clearRect(0, 0, on.width, on.height); if (d !== 1) c.scale(d, d); paintWorld(c, w, t, Math.min(t, until), spot); }
     ctx.drawImage(blank, 0, 0); // the page under the camera: a push never uncovers the frame edge
     ctx.save();

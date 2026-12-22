@@ -48,5 +48,5 @@ export function textsOf(built, scene, seconds, drawnAt) {
 /** What the planner found, as a kit's notes: each on its entry, at its moment in the film, with its fix. */
 export function notesOf(plan, {from}, where) {
   const path = f => (f.shot !== undefined ? `shots[${f.shot}]` : (i => (i >= 0 ? `cast[${i}]` : `props[${Math.max(0, plan.props.findIndex(p => p.name === f.on))}]`))(plan.cast.findIndex(c => c.name === f.on || `${c.name}${FACE}` === f.on)));
-  return Object.freeze(plan.findings.map(f => Object.freeze({level: f.level === 'note' ? 'info' : 'warn', path: path(f), message: `${where}: ${f.message} (${(from + f.at).toFixed(2)} s) — ${f.fix}`, fix: f.fix})));
+  return Object.freeze(plan.findings.map(f => Object.freeze({level: f.level === 'note' ? 'info' : 'warn', path: path(f), message: `${where}: ${f.message} (${(from + f.at).toFixed(2)} s in the film) — ${f.fix}`, fix: f.fix})));
 }

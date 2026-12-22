@@ -11,6 +11,8 @@ The order of work, so nothing slow runs before it is worth it:
 3. **Sketch it.** Flat faces, in seconds, nothing to install. Judge who stands where and when things move.
 4. **Draw it.** Blender 4.2 or newer: light, shadow, a lens. A small size first, the full size once it is right.
 
+In a film with a voice, go straight to [In a film](#in-a-film): the same scene in the recipe, and the same order.
+
 ```js run file=scene.mjs
 import assert from 'node:assert/strict';
 import {planScene3d} from 'footprint-story/scene3d';
@@ -37,8 +39,43 @@ console.log(frames.length, fps, `${drawn} drawn, ${kept} there already`);
 nothing, and an edit draws only the frames it changed: change one thing at a time and look. `quality` is `draft`, `good` or
 `best`. A renderer that stops half way loses only its unfinished frames; run it again to go on.
 
+## In a film
+
+`scene3dKit` makes the scene a world of the recipe, between any two shots, with the voice, captions, music and an
+entrance (`"enter": "iris"` opens on it in a circle). Give the models and the renderer to the kit, in code:
+
+```js file=film.mjs
+import {scene3dKit} from 'footprint-storyreel/kits/scene3d';
+import {blenderRenderer} from 'footprint-storyreel/render3d';
+import {scene} from './scene.mjs';
+export const room = scene3dKit({models: scene.models});                                          // sketched: for drafts
+export const drawnRoom = scene3dKit({models: scene.models, renderer: blenderRenderer()});       // for the film
+```
+
+```json
+{"type": "world", "scene": "light", "enter": "iris", "world": {"kit": "scene3d",
+  "props": [{"name": "floor", "at": [0, -0.1, 0], "size": [8, 0.1, 6]}, {"name": "lamp", "model": "lamp"}],
+  "acts": [{"who": "lamp", "at": ["light", "switched on"], "set": {"on": 1}, "seconds": 0.4}],
+  "shots": [{"on": "lamp", "from": {"azimuth": 20, "elevation": 15}, "size": 0.6, "drift": "in"}]}}
+```
+
+- **Times are phrases.** `at` is what the voice says (`["light", "switched on"]`), or seconds after the scene starts;
+  `until` a later phrase, in place of `seconds`. Never write `seconds`, `fps`, `frame`, `words` or `models` in the world: the
+  film, the render, the voice and the kit say them, and each is refused with where it goes.
+- **Who speaks** is the storyboard's: a scene's `"speaker": "bolt"` moves the mouth of the `cast` member of that name.
+- **Read `film.kitNotes`** (`npx storyreel check` lists them): what the planner found, each with its fix. Take them before
+  drawing. A check, a sheet and the studio show the scene sketched, so they need no Blender.
+- **Count before you draw.** `npx storyreel changes` says `stages[0]: 24 of 336 pictures to draw first`. An edit draws only
+  what it changed, and a longer scene before it draws none. Sketch until it is right, then draw once.
+- **Drafts and the film keep apart.** A sketch and a drawn picture have different names; so do two sizes. Drafts at a small
+  size cost nothing later.
+- A whole one: `node_modules/footprint-storyreel/examples/room3d/make.mjs`.
+
+## What a drawing keeps
+
 - `npx storyreel log --folder out/scene` lists the runs; `--run 1` says what the planner put right, how many frames were there
   already, and why it stopped.
 - No Blender on the machine: the refusal says how to install it or name it. The sketch always works.
+- One picture to look at: `renderScene3d(scene, {out, renderer, times: [1.7]})`.
 - `node_modules/footprint-storyreel/examples/robot3d.mjs` is a whole one: a robot, a chest, and a video at the end.
 - Not here yet: skin that bends, cloth, hair, pictures on a surface.

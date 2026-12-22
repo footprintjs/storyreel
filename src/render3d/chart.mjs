@@ -10,7 +10,7 @@ import {buildShapes, findRenderer, decideFound, refuseMissing, nameFrames, seeMi
 
 const QUIET = Object.freeze({info() {}, warn() {}, error() {}, log() {}, debug() {}});
 
-/** The chart of one drawing. `run`: {intent, asked: {fps, width}, quality, renderer, storeFor(size), signal, progress()}, and where the stages leave the scene and its frames. */
+/** The chart of one drawing. `run`: {intent, asked: {fps, width}, times, quality, renderer, keep, dryRun, storeFor(size), signal, progress()}, and where the stages leave the scene and its frames. */
 export function renderChart(run) {
   return flowChart('what was asked', s => { s.asked = run.asked; s.quality = run.quality; }, 'asked', {description: 'The size, the frames a second and the quality asked for'})
     .addSubFlowChartNext('plan', scene3dFlow(), 'plan the scene', {inputMapper: () => ({intent: run.intent}), outputMapper: out => ({plan: out.plan})})

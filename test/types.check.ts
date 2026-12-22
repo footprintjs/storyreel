@@ -883,3 +883,21 @@ export const drawn3d = async (): Promise<string[]> => {
 export const nowhere3d = renderScene3d({seconds: 1, shots: []}, {out: 'out'});
 // @ts-expect-error the qualities are draft, good and best
 export const fine3d = renderScene3d({seconds: 1, shots: []}, {out: 'out', renderer: flat, quality: 'fine'});
+
+// A 3D scene in a film: its words timed by the voice; and a kit of the reader's own that makes pictures.
+import {scene3dKit} from 'footprint-storyreel/kits/scene3d';
+import type {Scene3dSpec} from 'footprint-storyreel/kits/scene3d';
+import type {WorldPictures, KitContext as OwnContext} from 'footprint-storyreel';
+import {makePictures} from 'footprint-storyreel/render';
+export const room3d: Scene3dSpec = {kit: 'scene3d', cast: [{name: 'ana'}], props: [{name: 'lamp', model: 'lamp'}], look: {light: 'evening'},
+  acts: [{who: 'lamp', at: ['light', 'switched on'], until: ['light', 'could see'], set: {on: 1}}, {who: 'ana', at: 1.5, look: 'lamp'}],
+  shots: [{on: 'lamp', from: {azimuth: 20}, size: 0.6}, {at: ['light', 'could see'], on: 'ana', do: 'fly', seconds: 1}]};
+export const kits3d: ContextKit[] = [scene3dKit(), scene3dKit({models: {lamp: {paints: {light: '#ffd27a'}, parts: [{ball: 1, at: [0, 1, 0], paint: 'light'}]}}, renderer: blenderRenderer(), quality: 'best', width: 1920, dir: 'out/scene', onProgress: ({done, of}) => console.log(done / of)})];
+// @ts-expect-error the film says how long a scene is
+export const long3d: Scene3dSpec = {shots: [{on: 'lamp'}], seconds: 4};
+// @ts-expect-error an act does one thing
+export const two3d: Scene3dSpec = {shots: [{on: 'lamp'}], acts: [{who: 'lamp', at: 1, look: 'camera', turn: 20}]};
+const slides: WorldPictures = {from: 'v1', make: async ({times, dir}) => ({files: times.map(t => `${dir}/${t}.png`), pictures: times.length, drawn: times.length, kept: 0}), key: spans => spans.length};
+export const slideKit: ContextKit = {name: 'slides', story: {context: true, pictures: true, compile: (_spec, {shown, where}: OwnContext) => ({sharp: shown.to > shown.from && where !== '', pictures: slides, draw() {}})}};
+declare const job3d: {film: import('footprint-storyreel').Film};
+export const made3d = async (): Promise<number> => ((await makePictures(job3d, {dryRun: true})) ?? []).reduce((n, w) => n + (w.missing ?? 0), 0) + (job3d.film.worldPictures?.worlds.length ?? 0) + Object.keys(job3d.film.inputs.pictures ?? {}).length;

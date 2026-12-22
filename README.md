@@ -2094,8 +2094,40 @@ const {frames, fps, drawn, kept} = await renderScene3d(scene, {out: 'out', rende
 - **It says why.** The run is a chart, kept for `storyreel log --folder out`.
 
 Blender 4.2 or newer is yours to install; it is found on the PATH, in its usual place, or where `blenderRenderer({blender})`
-or `STORYREEL_BLENDER` says. `examples/robot3d.mjs` goes from a scene to a video; `src/render3d/README.md` has the chart, the
+or `STORYREEL_BLENDER` says. `times: [1.2, 3]` draws those moments and no others; `dryRun: true` draws nothing and says how
+many are `missing`. `examples/robot3d.mjs` goes from a scene to a video; `src/render3d/README.md` has the chart, the
 parts and what a renderer is given.
+
+### A 3D scene in a film
+
+`scene3dKit` makes the same scene a world of a film: with the voice, captions, music, and any change of picture before and
+after it. It is written in the recipe, and its times are phrases the voice says.
+
+```js
+import {scene3dKit} from 'footprint-storyreel/kits/scene3d';
+await makeFilm({storyboard, recipe, narrationDir, kits: [scene3dKit({models: {robot, lamp}, renderer: blenderRenderer()})], out: 'out/film.mp4'});
+```
+
+```json
+{"type": "world", "scene": "room", "enter": "iris", "world": {"kit": "scene3d",
+  "cast": [{"name": "bolt", "model": "robot", "at": [-1.7, 0, 0.2]}], "props": [{"name": "lamp", "model": "lamp", "at": [1.1, 0, 0]}],
+  "acts": [{"who": "lamp", "at": ["room", "light came on"], "set": {"on": 1}, "seconds": 0.4}],
+  "shots": [{"on": ["bolt", "lamp"], "drift": "in"}, {"at": ["room", "One push"], "on": "lamp", "do": "fly", "seconds": 1.2}]}}
+```
+
+- **Its pictures are drawn first, then the film.** Only the moments the render shows, as wide as it shows them. A second
+  render draws none; an edit draws what it changed; a longer scene before it draws none, for its pictures only come later.
+- **`storyreel changes` counts them** before anything is drawn (`stages[0]: 24 of 336 pictures to draw first`), and the
+  making-of record says what drew them (`worldPictures`).
+- **A draft needs nothing installed.** With no `renderer` the scene is sketched, and so it is in `storyreel check` and the
+  studio. A storyboard scene's `speaker` who is in the `cast` moves their mouth.
+
+`node examples/room3d/make.mjs`; every key and option: src/kits/scene3d/README.md.
+
+**A kit of your own** can do the same with pictures of any kind: say `pictures: true` beside `compile`, and return
+`pictures: {from, make(job), key(spans)}` from it (src/film/pictures.mjs says what each is given and gives), with `sharp:
+true` for a world drawn as fine as the frame. A script that prepares a render job itself calls `await makePictures(job)`
+(`footprint-storyreel/render`) before it draws.
 
 ## Moves: motion asked for by name
 
@@ -3595,6 +3627,8 @@ A studio whose recipe file is not known (no `--recipe`, no `recipe.json` beside 
  "world": {"kit": "kinetic", "scene": "beat", "words": ["Every", "beat", "lands", "cut"], "flip": true, "sound": "tap"}}
 ```
 
+- **scene3d** (story or world stage) — a 3D scene, drawn by Blender or sketched, timed by the voice: [A 3D scene in a
+  film](#a-3d-scene-in-a-film). `import {scene3dKit} from 'footprint-storyreel/kits/scene3d'`; `kits: [scene3dKit({models, renderer})]`.
 - **isometric** (story or world stage) — StoryDeck's maps in a film: blocks, cylinders and balls on a floor seen from a
   corner, floors with their names, groups, cables between blocks and ports, packets riding the cables. The recipe uses
   StoryDeck's words as keys (`name`, `kind`, `at`, `size`, `label`, `group`, `ports`; a wire's `arrow: "lap.rj45 to

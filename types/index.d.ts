@@ -523,6 +523,8 @@ export interface Film {
   drawnBy: Readonly<Record<string, string>>;
   /** What the kits say of the worlds they built (each world's `notes`), each path the recipe's ('story.wires[2]'): present only when a world keeps notes. */
   kitNotes?: readonly {readonly level: 'warn' | 'info'; readonly path: string; readonly message: string; readonly fix?: string; readonly kit: string}[];
+  /** The worlds that are pictures made before a render draws (each world's `pictures`), by recipe path: present only when one is. A render of the package makes them; `makePictures` (footprint-storyreel/render) does for a job of your own. */
+  worldPictures?: {readonly worlds: readonly {readonly path: string; readonly kit: string; readonly from: string}[]};
   /** The worlds whose map can be built again as a footprintjs run, for its record (each world's `mapRun`), named by recipe path ('story', 'stages[1]'): present only when a world has one. `storyreel check` runs them. */
   mapRuns?: readonly {readonly name: string; readonly kit: string; run(options?: {sink?: unknown; recorders?: readonly unknown[]}): Promise<{snapshot: unknown; differs: string | null}>}[];
   /** The worlds whose pieces move by intent (each world's `motionRun` and `motionFindings`), named by recipe path, each finding's path the recipe's ('story.motion[1]'): present only when a world moves. `storyreel check` runs them; the review's `motion` check reads the findings. */
@@ -613,6 +615,10 @@ export interface StoryWorld {
   cameraMoves?: readonly {from: number; to: number}[];
   /** What the kit found in the world it built, each naming its entry (relative to the world) and the fix (`fix`: the words after " — " in the message, when it names one): the film carries them as film.kitNotes, its record beside the world, and `storyreel check` says each (a warn is a fix, an info advice). */
   notes?: readonly {level: 'warn' | 'info'; path: string; message: string; fix?: string}[];
+  /** Pictures it needs made before a render draws (its story kit says `pictures: true`). Where no render runs — a check, the studio — `draw` draws without them. */
+  pictures?: WorldPictures;
+  /** It is a picture itself, not lines and words: drawn as fine as the frame it is drawn into, in place of on a 1600×900 sheet. `draw` still draws in 1600×900. */
+  sharp?: boolean;
   /** A few plain counts the film's record keeps beside the world's entry (film/summaries.mjs · buildSummary). */
   summary?: Readonly<Record<string, string | number | boolean | null | Readonly<Record<string, unknown>> | readonly Readonly<Record<string, unknown>>[]>>;
   /** The world's map built again as a footprintjs run, for its record (the isometric kit's: footprint-story's map flow); `differs`: null, or where its map parts from the one drawn. The film hands it out as film.mapRuns. */
@@ -622,6 +628,27 @@ export interface StoryWorld {
   /** What the critics found in the world's moves, each naming its entry (relative to the world) and the fix. */
   motionFindings?: readonly {readonly path: string; readonly from: number; readonly to: number; readonly critic: string; readonly level: string; readonly what: string; readonly fix: string}[];
   /** What its drawing cannot say, for the choreography check (a kit that says `marks: true`): see sub/drawn.d.ts. */ choreography?: import('./sub/drawn.js').WorldChoreography;
+}
+
+/** What a render asks of a world's pictures: each moment it shows the world at (film seconds), as wide as it shows it, kept in the folder of its video. */
+export interface PicturesJob {
+  readonly dir: string; readonly width: number; readonly fps: number; readonly times: readonly number[];
+  /** Files the film's other worlds show: never dropped to make room. */
+  readonly keep: readonly string[];
+  /** Only say what is there and what is missing: draw nothing. */
+  readonly dryRun: boolean;
+  readonly signal?: AbortSignal;
+  onProgress?(progress: {done: number; of: number}): void;
+}
+/** What making them gives: every file it shows (`files`), and what the film's record says of it. */
+export interface PicturesMade { files: readonly string[]; pictures: number; drawn: number; kept: number; missing?: number; [said: string]: unknown }
+/** A world that is pictures made before a render draws, a frame being one paint at once (src/film/pictures.mjs). */
+export interface WorldPictures {
+  /** A hash of what they are made from, whatever draws them and at any size: an approval locks it. */
+  readonly from: string;
+  make(job: PicturesJob): Promise<PicturesMade>;
+  /** Plain data naming what it shows in each [from, to] (film seconds): a kept piece's key holds it. */
+  key(spans: readonly (readonly [number, number])[]): unknown;
 }
 
 /**
@@ -637,6 +664,10 @@ export function castText(text: string, cast: Cast | null, where?: string): strin
 export function withCast<T>(value: T, cast: Cast | null, where?: string): T;
 export interface KitContext {
   readonly clock: Clock;
+  /** The recipe entry the world is for, as a refusal names it: 'the story', or 'stage <scene>'. */
+  readonly where: string;
+  /** When it is on screen, in the film's seconds: from the start of its scene until the next stage's starts, or the film ends (an entrance shows it a little before and after that). */
+  readonly shown: {readonly from: number; readonly to: number};
   readonly motion: {readonly cameraSpeed: number};
   readonly theme: Record<string, unknown>;
   /** The film's root folder, as compileFilm got it. */
@@ -678,6 +709,7 @@ export interface Kit {
     /** Today's contract: compile(spec, clock, motion). `context: true` is the other contract (ContextKit). */
     context?: false;
     /** Its pieces are drawn inside footprint-storyreel/drawn · owned: the review's choreography check reads them (src/drawn/README.md). */ marks?: boolean;
+    /** Its worlds may return `pictures`, made before a render draws a frame. */ pictures?: boolean;
     /** What it takes from the director (footprint-storyreel/director): the spec keys for framing and mood keys, for every world or per spec (null: none). */
     direction?: import('./sub/director.js').KitDirection | ((spec: any) => import('./sub/director.js').KitDirection | null);
     compile(spec: any, clock: Clock, motion: {cameraSpeed: number}): StoryWorld;
@@ -703,6 +735,7 @@ export interface ContextKit extends Omit<Kit, 'story'> {
     motion?: string[];
     context: true;
     /** Its pieces are drawn inside footprint-storyreel/drawn · owned: the review's choreography check reads them (src/drawn/README.md). */ marks?: boolean;
+    /** Its worlds may return `pictures`, made before a render draws a frame. */ pictures?: boolean;
     /** What it takes from the director (footprint-storyreel/director): the spec keys for framing and mood keys, for every world or per spec (null: none). */
     direction?: import('./sub/director.js').KitDirection | ((spec: any) => import('./sub/director.js').KitDirection | null);
     compile(spec: any, context: KitContext): StoryWorld;
@@ -1013,7 +1046,9 @@ export interface FilmInputs { storyboard: string; timings: string; recipe: strin
   /** The language the film's numbers are read by, when it has one: an approval of the film in one language is not of it in another. */
   lang?: string;
   /** The keys the director placed, hashed (present only when it placed some): an approval of a directed film covers what it chose. */
-  director?: string }
+  director?: string;
+  /** What each world made of pictures is made from, by its recipe path (present only when a world is): the program that draws them is not locked. */
+  pictures?: Readonly<Record<string, string>> }
 /** What a person approved: who, when, the render they watched, and what it was made from. */
 export interface Approval { schemaVersion: 2; approved: string; by: string; note?: string; render?: string; inputs: FilmInputs }
 /** Approve a render as it was watched, from its making-of record (the path of its making-of.json, or the object). A failed render's record refuses. */
@@ -1073,6 +1108,8 @@ export interface ChangesPreview {
   text: string; cache: string | null; total: number; seconds: number;
   pieces: {index: number; f0: number; f1: number; from: number; to: number; frames: number; scenes: string[]; key: string; label?: string; why: string | null}[];
   ranges: {first: number; last: number; f0: number; f1: number; from: number; to: number; scenes: string[]; why: string[]}[];
+  /** The worlds that are pictures, each with how many it shows and how many are still to draw (present only when a world is). */
+  pictures?: {path: string; kit: string; pictures: number; drawn: number; kept: number; missing?: number; [said: string]: unknown}[];
   /** With render: the pieces drawn (the changed ones; a neighbour only when its kept copy failed its check), whether all are kept, and the review clip (none when every piece changed). */
   drawn?: {index: number; frames: number; why?: string; kept: boolean}[]; kept?: boolean; clip?: {file: string; seconds: number};
 }

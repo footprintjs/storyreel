@@ -1,0 +1,30 @@
+{
+  "story": {"kit": "kinetic", "scene": "dark", "words": ["dark", "workshop"]},
+  "stages": [
+    {"type": "world", "scene": "room", "enter": {"type": "iris", "seconds": 1.1}, "intent": "The lamp comes on, and Bolt is glad.", "world": {
+      "kit": "scene3d",
+      "look": {"light": "evening"},
+      "cast": [{"name": "bolt", "model": "robot", "at": [-1.7, 0, 0.2], "turn": 25}],
+      "props": [
+        {"name": "floor", "at": [0, -0.1, 0], "size": [16, 0.1, 10], "colours": {"body": "#3f4d5e"}},
+        {"name": "wall", "at": [0, 0, -2.6], "size": [16, 6, 0.1], "colours": {"body": "#5b6b80"}},
+        {"name": "lamp", "model": "lamp", "at": [1.3, 0, 0]}
+      ],
+      "acts": [
+        {"who": "bolt", "at": ["room", "looked around"], "look": "lamp"},
+        {"who": "bolt", "at": ["room", "hopped over"], "until": ["room", "One push"], "to": [0, 0, 0.1], "by": "hop"},
+        {"who": "lamp", "at": ["room", "light came on"], "set": {"on": 1}, "seconds": 0.4},
+        {"who": "bolt", "at": ["room", "came on"], "mood": "surprised"},
+        {"who": "bolt", "at": ["found", "There you are"], "mood": "happy"},
+        {"who": "bolt", "at": ["found", "That is"], "look": "camera"},
+        {"who": "bolt", "at": ["found", "much better"], "gesture": "wave", "hand": "right", "seconds": 1.2}
+      ],
+      "shots": [
+        {"on": ["bolt", "lamp"], "from": {"azimuth": 8, "elevation": 10}, "size": 0.7, "drift": "in", "blur": 0.5},
+        {"at": ["room", "One push"], "on": ["lamp", "bolt"], "do": "fly", "seconds": 1.2, "from": {"azimuth": 14, "elevation": 12}, "size": 0.8},
+        {"at": ["found", "There you are"], "on": "bolt", "from": {"azimuth": 4, "elevation": 6}, "size": 0.85}
+      ]
+    }},
+    {"type": "world", "scene": "end", "enter": "fade", "world": {"kit": "kinetic", "scene": "end", "words": ["small", "light", "whole", "room"]}}
+  ]
+}
