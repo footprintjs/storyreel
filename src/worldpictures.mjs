@@ -39,7 +39,12 @@ export function momentsShown({film, fps, frames, start, poster = null, withIntro
   if (poster !== null) seen.add(poster);
   if (withIntro) seen.add(0);
   const shown = [...seen];
-  for (const r of film.replays ?? []) if (shown.some(t => t + beside >= r.at && t - beside <= r.until)) for (let f = Math.floor(r.from * fps); f <= Math.ceil(r.to * fps); f++) seen.add(Math.max(0, Math.min(film.total, f / fps)));
+  for (const r of film.replays ?? []) {
+    if (!shown.some(t => t + beside >= r.at && t - beside <= r.until)) continue;
+    // a blurred frame that only reaches into it, from before or after, shows no more of it than is played in that time at its ends
+    const reach = shown.some(t => t >= r.at && t <= r.until) ? Infinity : 1 / fps + 2 * beside * (r.to - r.from) / (r.until - r.at);
+    for (let f = Math.floor(r.from * fps); f <= Math.ceil(r.to * fps); f++) if (Math.min(f / fps - r.from, r.to - f / fps) <= reach) seen.add(Math.max(0, Math.min(film.total, f / fps)));
+  }
   return [...seen].sort((a, b) => a - b);
 }
 

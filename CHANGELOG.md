@@ -8,7 +8,10 @@
   - Told to stop, a script round Blender that does not hand over to it (`exec`) kept the run waiting until Blender had drawn
     everything. The run stops within three seconds, and that Blender at its next frame.
   - A Blender that was stopped left an empty folder in the system's temp folder. It uses the run's own, which goes with it.
-  - In a sketch, words behind a pane of glass that leans were drawn over it, or not at all.
+  - In a sketch, words behind a pane of glass that leans were drawn over it, or not at all. (Words that are themselves
+    seen through still can be.) A sketched frame is drawn once more after this update.
+- **Fixed**: with no FFmpeg installed, a film whose first frame could not be painted ended the whole terminal job, StoryReel and
+  all that was started with it, with no word of why. So could a Blender that was not there and was told to stop at once.
 - **Plainer refusals**: word timings that are not complete say what is wrong with them (no `alignment: {status: 'available'}`,
   no words, a word timed out of order, other words than the narration's), and `kits` that is not a list says so.
 

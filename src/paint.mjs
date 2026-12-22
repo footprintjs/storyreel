@@ -9,6 +9,7 @@ import {spawn, spawnSync} from 'node:child_process';
 import {once} from 'node:events';
 import {createHash} from 'node:crypto';
 import {createCanvas} from '@napi-rs/canvas';
+import {stopProgram} from './spawned.mjs';
 
 /**
  * How the frames are encoded. 'standard': quick, fine to watch. 'high', for posting: a slower, finer encode, and the
@@ -145,7 +146,7 @@ export function frameEncoder({film, framed, blur, width, height, fps, start, fra
       for (let f = f0; f < f1; f++) await frameOrPoster(editPaint ? () => editPaint(f) : () => paint(start + f / fps));
     } catch (e) {
       // A frame that could not be painted: FFmpeg would wait for the next one for ever, and hold the process open.
-      ff.kill('SIGKILL'); await closed;
+      stopProgram(ff); await closed;
       throw e;
     }
     ff.stdin.end();

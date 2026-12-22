@@ -164,7 +164,7 @@ function readSpeech(scene, timing) {
   let content = '', previous = 0; const words = [];
   for (const word of timing.words) {
     const text = normSpeech(word.text); if (!text) continue;
-    if (!Number.isFinite(word.start) || !Number.isFinite(word.end) || word.start < previous - .025 || word.end < word.start || word.end > timing.duration + .025) return not(`the word ${JSON.stringify(word.text)} is timed ${word.start} to ${word.end}, and a word starts after the one before it, ends after it starts, and ends within the scene's ${timing.duration} seconds`);
+    if (!Number.isFinite(word.start) || !Number.isFinite(word.end) || word.start < previous - .025 || word.end < word.start || word.end > timing.duration + .025) return not(`the word ${JSON.stringify(word.text)} is timed ${word.start} to ${word.end}, and a word starts after the one before it ends, ends after it starts, and ends within the scene's ${timing.duration} seconds`);
     words.push({...word, from: content.length, to: content.length + text.length}); content += text; previous = word.end;
   }
   if (content !== normSpeech(sceneText(scene))) return not('the timed words are not the words of its text, all of them and in order');

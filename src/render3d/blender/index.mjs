@@ -17,7 +17,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {writeOutput} from '../../files.mjs';
 import {hashOf, hashBytes} from '../../hash.mjs';
-import {spawned, startError} from '../../spawned.mjs';
+import {spawned, startError, stopProgram} from '../../spawned.mjs';
 
 const SCENE = new URL('scene.py', import.meta.url), CODE = [SCENE, new URL('shapes.py', import.meta.url), new URL('look.py', import.meta.url)];
 /** The oldest Blender whose drawing engine and mesh calls the Python uses. */
@@ -34,7 +34,7 @@ const LEAVING = /^Error: script failed\b/;
 
 /** Kill a program, and stop listening to it. WHY both: a script round Blender that does not `exec` it leaves a Blender we cannot
  *  reach, holding what we listen to, and a run would wait until that had drawn everything. Unheard, it ends at its next frame. */
-const cutOff = child => { child.kill('SIGKILL'); child.stdout?.destroy(); child.stderr?.destroy(); };
+const cutOff = child => { stopProgram(child); child.stdout?.destroy(); child.stderr?.destroy(); };
 
 /** What a program printed, as {text}, or {why} it did not: not there, failed, silent too long, or told to stop. */
 export async function saidBy(command, args, {signal, most = ANSWER} = {}) {
@@ -52,7 +52,7 @@ async function drawWith(command, jobFile, {dir, signal, wanted, landed}) {
   const {child, finished} = spawned(command, ['-b', '--factory-startup', '-noaudio', '--python-exit-code', '1', '-P', fileURLToPath(SCENE), '--', jobFile], {stdio: ['ignore', 'pipe', 'pipe'], env: {...process.env, TMPDIR: dir, TMP: dir, TEMP: dir}});
   const last = [], keep = line => { if (line.trim()) { last.push(line.slice(0, LINE)); if (last.length > SAID) last.shift(); } };
   let killer = null;
-  const stop = () => { child.kill('SIGTERM'); killer = setTimeout(() => cutOff(child), GRACE); };
+  const stop = () => { stopProgram(child, 'SIGTERM'); killer = setTimeout(() => cutOff(child), GRACE); };
   if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, {once: true});
   const lines = child.stdout ? createInterface({input: child.stdout, crlfDelay: Infinity}) : null;
   child.stdout?.once('close', () => lines.close());   // it goes on waiting for a line when what it reads is cut off

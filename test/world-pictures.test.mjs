@@ -156,6 +156,7 @@ test('the moments and the width a render shows', async t => {
   assert.deepEqual(momentsShown({film: {total: 9}, fps: 2, frames: 2, start: 4, poster: 0.7, withIntro: true}), [0, 0.7, 4, 4.5]);
   assert.deepEqual(momentsShown({film: {total: 9, replays: [{at: 4, until: 5, from: 1, to: 2}]}, fps: 2, frames: 1, start: 4}), [1, 1.5, 2, 4], 'a rewind\'s own moments');
   assert.deepEqual(momentsShown({film: {total: 9, replays: [{at: 3, until: 3.9, from: 1, to: 2}]}, fps: 2, frames: 1, start: 4, blur: {shutter: 1}}), [1, 1.5, 2, 4], 'a rewind that only a blurred frame reaches');
+  assert.deepEqual(momentsShown({film: {total: 90, replays: [{at: 60, until: 65, from: 10, to: 20}]}, fps: 2, frames: 1, start: 59.8, blur: {shutter: 1}}), [10, 10.5, 11, 11.5, 18.5, 19, 19.5, 20, 59.8], 'what is played there in that time, at its ends: not all of it');
   assert.deepEqual(momentsShown({film: {total: 9, replays: [{at: 7, until: 8, from: 1, to: 2}]}, fps: 2, frames: 1, start: 4}), [4], 'not one the part does not reach');
   assert.equal(widthShown({width: 1920}), 1920); assert.equal(widthShown({width: 321}), 322, 'even, and never coarser');
   const tall = job(t, film, {layout: {format: 'vertical'}});
@@ -204,6 +205,13 @@ test('a teaser\'s rewind asks for what it plays again', async t => {
   const [r] = film.replays, j = job(t, film, {storyboard: board, from: r.at - .5, to: r.until + .2});
   await makePictures(j); assert.doesNotThrow(() => drawAll(j));
   assert.ok(log.jobs.at(-1).times[0] < r.at - 1, 'moments from before the part');
+  // a blurred part that ends just before it, or starts just after it, shows a moment of it at most: not the whole of it is made
+  const whole = log.jobs.at(-1).times.length, first = Math.ceil(r.at * FPS - 1e-6), last = Math.floor(r.until * FPS + 1e-6), near = {before: {from: (first - 5) / FPS, to: first / FPS}, after: {from: (last + 1) / FPS, to: (last + 6) / FPS}};
+  for (const [side, part] of Object.entries(near)) for (const shutter of [.5, 1]) {
+    const edge = job(t, film, {storyboard: board, motionBlur: {subframes: 2, shutter}, ...part}), made = log.jobs.length; await makePictures(edge);
+    assert.doesNotThrow(() => drawAll(edge), `${side} ${shutter}`); const asked = log.jobs.slice(made).filter(j => !j.dryRun).reduce((n, j) => n + j.times.length, 0);
+    assert.ok(asked < whole / 2, `${side} ${shutter}: ${asked} asked for, of ${whole} for the whole rewind`);
+  }
 });
 
 test('two jobs of one film each show their own pictures, whichever was made last and however their frames take turns', async t => {

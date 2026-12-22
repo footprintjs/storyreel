@@ -11,7 +11,7 @@ import {facesOf, lensOf} from './faces.mjs';
 import {fontOf, rasterOf, sketchbook} from './raster.mjs';
 
 const require = createRequire(import.meta.url), {createCanvas} = require('@napi-rs/canvas'), {version: CANVAS} = require('@napi-rs/canvas/package.json');
-const VERSION = 2, EM = 100;
+const VERSION = 3, EM = 100;
 
 export {sketchbook};
 
