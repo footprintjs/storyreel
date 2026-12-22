@@ -16,6 +16,7 @@ import {prepareRender, closeRender} from './render.mjs';
 import {checkVideoStrategy} from './whole.mjs';
 import {pictureStrategy, checkPictureOptions} from './picture.mjs';
 import {makeScratch, sweepScratch} from './scratch.mjs';
+import {makePictures} from './worldpictures.mjs';
 
 /** The cast's names put into the text before anything reads it (cast.mjs): the storyboard, the recipe and the strings a render reads. */
 export function castFilm({storyboard, recipe, strings = null, cast = null}) {
@@ -82,10 +83,11 @@ export function planPicture({film, storyboard, timings, narrationDir, out, rende
 /**
  * The full render made ready as makeFilm makes it, up to its plan, for a preview: makeFilm's options in (out, render
  * and code too), every step above in makeFilm's order. A film fitted to a song is refused: the fit moves its scenes,
- * and a preview does not run it. Returns {job, video, close}: close() removes the render's working files and the
- * voice's copy.
+ * and a preview does not run it. The worlds that are pictures (worldpictures.mjs) are made with `makes`, else only seen:
+ * which are there and which are missing. Returns {job, video, pictures, close}: close() removes the render's working files
+ * and the voice's copy.
  */
-export async function prepareFull({out, render = {}, code = null, music = null, narrationDir = null, timings = null, pacing = null, ...inputs}) {
+export async function prepareFull({out, render = {}, code = null, music = null, narrationDir = null, timings = null, pacing = null, ...inputs}, {makes = false} = {}) {
   if (music) throw new Error('previewChanges: this film is fitted to a song (music), whose fit moves its scenes, and a preview does not run it: render it with makeFilm');
   if (typeof out !== 'string' || !out.trim()) throw new Error('previewChanges: give the full render\'s out (the video makeFilm writes): the cache beside it is what the preview compares with');
   if (!render || typeof render !== 'object' || Array.isArray(render)) throw new Error(`previewChanges: render is the full render's options (makeFilm's render), not ${JSON.stringify(render)}`);
@@ -103,6 +105,6 @@ export async function prepareFull({out, render = {}, code = null, music = null, 
     const paced = await pacedTimings({storyboard, narrationDir, timings, pacing, copy});
     const film = await compileForRender({...inputs, storyboard, recipe, strings}, paced);
     const {video} = planPicture({film, storyboard, timings: paced, narrationDir: copy, out: file, render, code}, made => { job = made; });
-    return {job, video, close};
+    return {job, video, pictures: await makePictures(job, {dryRun: !makes}), close};
   } catch (e) { close(); throw e; }
 }

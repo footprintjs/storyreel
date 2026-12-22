@@ -25,6 +25,7 @@ import {writeOutput, refuseFolders, securePath, makeFolder} from './files.mjs';
 import {checkEdit, placeEdit, chaptersThrough, chunksThrough, editRecord} from './edit.mjs';
 import {makeEditPainter} from './editpaint.mjs';
 import {uiReport} from './zones.mjs';
+import {makePictures, requirePictures} from './worldpictures.mjs';
 
 /**
  * Loudness in two passes (FFmpeg's loudnorm): measure the whole mixed film, then set it with ONE fixed
@@ -190,6 +191,7 @@ export function voiceTrack(job) {
 // draws, so it is the root of every cached piece's drawing fingerprint; these names stay here, as they always were.
 export {readMotionBlur, blurMoments, makePainter, QUALITIES} from './paint.mjs';
 export {wholeVideo, checkVideoStrategy} from './whole.mjs';
+export {makePictures} from './worldpictures.mjs';
 
 /**
  * @param film       from compileFilm
@@ -248,8 +250,9 @@ export {wholeVideo, checkVideoStrategy} from './whole.mjs';
 export async function renderFilm(options) {
   const job = prepareRender(options);
   try {
-    const video = await checkVideoStrategy(pictureStrategy(options, job)).render(job);
-    return await finishRender(job, video);
+    const strategy = checkVideoStrategy(pictureStrategy(options, job));
+    await makePictures(job);   // the worlds that are pictures (a 3D scene): made before a frame is drawn
+    return await finishRender(job, await strategy.render(job));
   } finally { closeRender(job); }   // the working files go, finished or failed (kept only in a `work` folder the caller named)
 }
 
@@ -455,7 +458,8 @@ function prepareJob({film, storyboard, timings, narrationDir = null, out, width:
    * Encode film frames [f0, f1) into `file` (paint.mjs · frameEncoder: frame f shows film second start + f / fps;
    * withIntro, posterFirst, stamp: false for a piece burned at the join). Each call has its own canvas and painter.
    */
-  job.encodeFrames = frameEncoder(job);
+  const encode = frameEncoder(job);
+  job.encodeFrames = async options => { requirePictures(job); return encode(options); };
   /** A frame hasher with its own canvas (paint.mjs · frameHasher): frame f exactly as encodeFrames paints it. */
   job.frameHasher = options => frameHasher(job, options);
   return job;

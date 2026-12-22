@@ -22,6 +22,7 @@ import {makeFolder, outputFolder, writeOutput, refuseFolders} from './files.mjs'
 import {changedRanges, changesText, CHANGES_DEFAULTS} from './segments/changed.mjs';
 import {reviewWindows, writeClip} from './segments/clip.mjs';
 import {clockOf} from './clocktext.mjs';
+import {oneLine} from './oneline.mjs';
 
 /**
  * What an edit changed, and — with `render` — those pieces drawn into the cache and a clip of them (see the header).
@@ -31,21 +32,22 @@ import {clockOf} from './clocktext.mjs';
  *                changed (the clip would be the film: the full render shows it, drawing nothing again)
  * @param handles seconds of the pieces either side of a change in the clip, 0–5 (1)
  * @param clip    where the clip is written (an .mp4; default <out folder>/changes/review.mp4)
- * @returns {text, pieces, ranges, cache, total, seconds} — and with render: drawn [{index, frames, why, kept}], kept
+ * @returns {text, pieces, ranges, cache, total, seconds, pictures?} (pictures: the worlds that are pictures, with how
+ *          many each shows and how many are missing: worldpictures.mjs) — and with render: drawn [{index, frames, why, kept}], kept
  *          (whether every piece drawn is in the cache), clip {file, seconds} (when there is one)
  */
 export async function previewChanges(film, {render: draw = false, handles = CHANGES_DEFAULTS.handles, clip = null} = {}) {
   if (typeof draw !== 'boolean') throw new Error(`previewChanges: render is true (draw the changed pieces and a clip of them) or false, not ${JSON.stringify(draw)}`);
   if (!(typeof handles === 'number' && handles >= 0 && handles <= 5)) throw new Error(`previewChanges: handles is the seconds of the pieces shown either side of a change, 0–5 (${CHANGES_DEFAULTS.handles} by default), not ${JSON.stringify(handles)}`);
   if (clip !== null && !(typeof clip === 'string' && clip.toLowerCase().endsWith('.mp4'))) throw new Error(`previewChanges: clip is the .mp4 the review clip is written to, not ${JSON.stringify(clip)}`);
-  const started = performance.now(), elapsed = () => (performance.now() - started) / 1000, full = await prepareFull(film);
+  const started = performance.now(), elapsed = () => (performance.now() - started) / 1000, full = await prepareFull(film, {makes: draw});
   try {
-    const {job, video} = full;
+    const {job, video, pictures} = full;
     if (typeof video.why !== 'function') throw new Error(`previewChanges: this render draws its picture whole (${video.name === 'whole' ? 'whole: true, a part, from/to or an intro' : `the strategy ${video.name}`}), so nothing is kept to compare with: preview the full render of the whole film, drawn in pieces (the default)`);
     const plan = video.plan(job), notes = video.notes?.(job) ?? [];
     const pieces = plan.map(seg => ({index: seg.index, f0: seg.f0, f1: seg.f1, from: seg.from, to: seg.to, frames: seg.f1 - seg.f0, scenes: [...seg.scenes], key: seg.key, label: seg.label, why: video.why(job, seg)}));
-    const ranges = changedRanges(pieces), text = changesText({pieces, ranges, total: job.film.total, cache: video.cache, notes});
-    const said = {text, pieces, ranges, cache: video.cache, total: job.film.total};
+    const ranges = changedRanges(pieces), text = [...picturesLines(pictures ?? []), changesText({pieces, ranges, total: job.film.total, cache: video.cache, notes})].join('\n');
+    const said = {text, pieces, ranges, cache: video.cache, total: job.film.total, ...(pictures ? {pictures} : {})};
     if (!draw) return {...said, seconds: elapsed()};
     // Nothing changed by the keys: the full render reuses every piece — after its spot check, which the note (when there is one) says what it alone can catch.
     if (!ranges.length) return {...said, text: `${text}\nnothing to draw${notes.length ? '' : ': the full render reuses every piece'}`, seconds: elapsed()};
@@ -56,6 +58,9 @@ export async function previewChanges(film, {render: draw = false, handles = CHAN
     return {...said, text: `${text}\n${drawnLine({made, drawn, pieces, kept, lost, seconds: elapsed()})}`, drawn, kept, ...(made ? {clip: made} : {}), seconds: elapsed()};
   } finally { full.close(); }
 }
+
+/** What the worlds that are pictures still need (worldpictures.mjs), a line each: "stages[0]: 24 of 336 pictures to draw first"; none when all are there. */
+const picturesLines = worlds => worlds.filter(w => w.missing > 0).map(w => oneLine(`${w.path}: ${w.missing} of ${w.pictures} pictures to draw first`));
 
 /**
  * Draw each changed piece (one: into the cache, the 0.18 laws unchanged), then take each range's neighbours (one:

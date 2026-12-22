@@ -5,7 +5,7 @@
  * world was made ready, and every camera placed, before a recall is drawn.
  *
  * Reads: recipe, clock, frame, recalls.
- * Writes: posterAt, recalls (filled).
+ * Writes: posterAt, recalls (filled), recallTimes, drawRecalls().
  */
 import {createCanvas} from '@napi-rs/canvas';
 
@@ -16,8 +16,12 @@ export function stillsStage(state) {
 
   // Recall images: the film's own frames, reused in the recap so the viewer sees what they saw. Every
   // world was made ready before the pushes were placed (its images decoded), so a recall keeps the loaded picture.
-  for (const [name, ref] of Object.entries(recipe.recalls ?? {})) {
-    const c = createCanvas(1600, 900); frame(c.getContext('2d'), clock.at(ref)); recalls[name] = c;
-  }
-  state.posterAt = posterAt;
+  const moments = Object.entries(recipe.recalls ?? {}).map(([name, ref]) => [name, clock.at(ref)]);
+  // Drawn again, from nothing, once a world's pictures are made (pictures.mjs · make): `recalls` is asked for its images as a frame is drawn.
+  const drawRecalls = () => {
+    for (const [name] of moments) delete recalls[name];
+    for (const [name, t] of moments) { const c = createCanvas(1600, 900); frame(c.getContext('2d'), t); recalls[name] = c; }
+  };
+  drawRecalls();
+  Object.assign(state, {posterAt, recallTimes: moments.map(([, t]) => t), drawRecalls});
 }

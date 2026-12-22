@@ -15,7 +15,8 @@
  * entries, whole), lines (when each of their beats lands), words (the scenes around it: their words, number slots,
  * speakers, example flags), captions (the burned-in caption chunks shown in and around it), notes, camera, attention
  * (focus and emphasis), labels (an example scene's label), strings, data, theme, files, cast (what reaches every
- * frame), poster and recalls (pixel hashes of the moments the picture copies).
+ * frame), pictures (what its worlds made of pictures show in it: film/pictures.mjs), poster and recalls (pixel hashes of
+ * the moments the picture copies).
  */
 import {createHash} from 'node:crypto';
 import {stableJson} from '../hash.mjs';
@@ -118,6 +119,8 @@ export function segmentMaterial(film, seg, {recipe, storyboard = null, pixels, c
     labels: (film.claims?.labels ?? []).filter(l => over(l.from, l.to)).map(l => [l.words ?? null, when(l.from), when(l.to)]),
     // A scene's labels on how it differs from the real thing (differs.mjs), only where one is up: every other piece is keyed as it was.
     ...((film.differs ?? []).some(d => d.shown.length && over(d.from, d.to)) ? {differs: film.differs.filter(d => d.shown.length && over(d.from, d.to)).map(d => [d.shown, when(d.from), when(d.to)])} : {}),
+    // What a world that is pictures shows in it, by their names (no such world: no part).
+    pictures: film.worldPictures?.key(paths, drawn),
     strings: words, data, theme, files, cast,
     poster: seg.index === 0 ? extra.poster ?? null : null,
     recalls: drawsRecalls(entries) ? extra.recalls ?? null : null,
@@ -160,7 +163,7 @@ export const PART_WHY = Object.freeze({
   engine: "StoryReel's drawing code changed", code: 'shot code changed', frames: 'its length changed', pixels: 'frame settings changed', crop: 'the crop moved',
   entries: 'its recipe entries changed', lines: 'beats moved', words: 'words changed', captions: 'captions changed', notes: 'notes changed',
   camera: 'camera moves changed', attention: 'focus or emphasis changed', labels: 'example label changed', differs: 'what a scene says on how it differs changed', strings: 'on-screen words changed',
-  data: 'data changed', theme: 'theme changed', files: 'a file it shows changed', cast: 'the cast changed', poster: 'the poster changed', recalls: 'the recalls changed',
+  pictures: 'the pictures of a world changed', data: 'data changed', theme: 'theme changed', files: 'a file it shows changed', cast: 'the cast changed', poster: 'the poster changed', recalls: 'the recalls changed',
 });
 
 /**
