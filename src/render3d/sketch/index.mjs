@@ -4,9 +4,9 @@
  * draws a frame of it, and a build machine can draw one at all.
  */
 import {createRequire} from 'node:module';
-import {writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {setImmediate as breath} from 'node:timers/promises';
+import {writeOutput} from '../../files.mjs';
 import {facesOf} from './faces.mjs';
 
 const {createCanvas} = createRequire(import.meta.url)('@napi-rs/canvas');
@@ -46,7 +46,7 @@ export function sketchRenderer() {
         if (signal?.aborted) return {trouble: 'the sketch was stopped'};
         const file = path.join(dir, `${frame.key}.png`);
         paintSketch(ctx, scene, frame, size, sides);
-        writeFileSync(file, canvas.toBuffer('image/png'), {flag: 'wx'});
+        writeOutput(file, canvas.toBuffer('image/png'));
         landed(frame.key, file);
         await breath();   // whoever waits (a signal, a progress line) has its turn between frames
       }

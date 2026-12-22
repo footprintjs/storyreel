@@ -473,6 +473,7 @@ const IMPORTS = {
   'files.mjs': ['writeFileSync', 'renameSync', 'chmodSync', 'copyFileSync', 'linkSync', 'openSync', 'writeSync'],   // the owner: writeOutput, makeFolder, copyVoice, placeVoice, writeNewFile, appendToFile, rewriteFile, withFileLock; readPlainFile opens read-only
   'pipeline.mjs': ['writeFileSync'], 'render.mjs': ['writeFileSync'], 'segments/join.mjs': ['writeFileSync'], 'stills.mjs': ['writeFileSync'],
   'segments/store.mjs': ['utimesSync'],   // a kept piece's manifest touched when it is reused: its age orders eviction
+  'render3d/store.mjs': ['openSync'],   // pngSize: a picture's first and last bytes read
   'mcp.mjs': ['writeSync'],   // sendPicture: one line on the pipe the MCP server opened for the call (fd 3), never a file
 };
 const OWN = [
@@ -509,6 +510,7 @@ const OWN = [
   ['segments/clip.mjs', "spawnSync(ffmpeg, ['-y', '-loglevel', 'error', ...inputs", 'writeClip: the review clip, into the render\'s work folder (changes.mjs moves it onto its output with writeOutput)'],
   ['stills.mjs', 'writeFileSync(script, filter)', 'the stills pass\'s tempScratch folder'],
   ['share.mjs', "spawnSync(ffmpeg, ['-y', '-hide_banner', '-nostdin', '-loglevel', 'error', ...args]", 'shareCopy: the copy and its poster, into its own tempScratch folder (moved onto their outputs with writeOutput)'],
+  ['render3d/store.mjs', "const fd = openSync(file, 'r')", 'pngSize: a plain file opened to read, never created or written'],
   ['mcp.mjs', 'writeSync(pictureFd, ', 'sendPicture: the picture\'s path, one line on fd 3 — a pipe the MCP server opened for this call (callTool), not a file'],
 ];
 const RUNS = [
@@ -536,6 +538,8 @@ const RUNS = [
   ['render.mjs', "spawnSync(ffmpeg, ['-hide_banner', '-nostdin', ...AUDIO_ONLY", 'FFmpeg measuring a found sound\'s peak (volumedetect), to null'],
   ['sounds/index.mjs', "spawnSync(ffprobe, ['-v', 'error', ...AUDIO_ONLY", 'ffprobe reading a fetched sound (probeAudio), to stdout'],
   ['share.mjs', "spawnSync(ffmpeg, ['-y', '-hide_banner', '-nostdin', '-loglevel', 'error', ...args]", 'FFmpeg making the share copy and its poster in its own scratch folder'],
+  ['render3d/blender/index.mjs', "spawned(command, args, {stdio: ['ignore', 'pipe', 'ignore']})", 'Blender naming its version (saidBy), to stdout'],
+  ['render3d/blender/index.mjs', "spawned(command, ['-b', '--factory-startup'", 'Blender drawing a scene\'s frames (scene.py) into the frame store\'s working folder; each is moved to its name with writeOutput'],
   ['doctor.mjs', "spawnSync(command, args, {encoding: 'utf8', timeout: 30000", 'FFmpeg and ffprobe naming their version and their lists (storyreel doctor), to stdout: they write nothing'],
 ];
 const MODULE = String.raw`(?:node:)?(?:fs(?:/promises)?|child_process)`, QUOTED = String.raw`[\x60'"]${MODULE}[\x60'"]`;
@@ -576,7 +580,7 @@ function rawWrites(files = srcFiles()) {
     for (const name of allowed.filter(n => !writers.some(w => w.name === n))) problems.push(`${file}: listed as importing ${name}, and it does not — remove it from IMPORTS`);
     // The programs: child_process's runners and spawned.mjs's wrapper, by the names this file gives them.
     const runners = [...named.filter(n => n.module === 'cp' && RUNNERS.includes(n.name)).map(n => n.local),
-      ...[...code.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]\.\/spawned\.mjs['"]/g)].flatMap(m => m[1].split(',').map(p => p.trim().split(/\s+as\s+/)).filter(([n]) => n === 'spawned').map(([n, l = n]) => l))];
+      ...[...code.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"](?:\.\.?\/)+spawned\.mjs['"]/g)].flatMap(m => m[1].split(',').map(p => p.trim().split(/\s+as\s+/)).filter(([n]) => n === 'spawned').map(([n, l = n]) => l))];
     const writes = callsOf(writers.map(n => n.local)), runs = callsOf(runners);
     code.split('\n').forEach((line, i) => {
       const text = line.trim(), at = `${file}:${i + 1} ${text.slice(0, 120)}`;
@@ -618,6 +622,8 @@ test('the guard catches each way around it, planted in src/: openSync + writeSyn
   // A program not listed (curl writing a file), under its own name and under another.
   caught(plant('tools.mjs', c => `import {spawnSync} from 'node:child_process';\n${c}\nspawnSync('curl', ['-o', 'film.mp4', 'https://example.com']);\n`), /^tools\.mjs:\d+ spawnSync\('curl'.* — a program StoryReel runs: list it in RUNS/);
   caught(plant('tools.mjs', c => `import {execFileSync as run} from 'node:child_process';\n${c}\nrun('cp', ['a', 'b']);\n`), /^tools\.mjs:\d+ run\('cp', \['a', 'b'\]\);/);
+  // The wrapper too, from a folder below src/ (its import climbs out).
+  caught(plant('render3d/blender/index.mjs', c => `${c}\nspawned('cp', ['a', 'b']);\n`), /^render3d\/blender\/index\.mjs:\d+ spawned\('cp', \['a', 'b'\]\); — a program StoryReel runs/);
   // A flag that makes FFmpeg or ffprobe write a file, wherever it is written.
   for (const flag of ['-progress', '-report', '-vstats_file', '-y']) caught(plant('beats.mjs', c => `${c}\nconst extra = ['${flag}', 'out.txt'];\n`), new RegExp(`^beats\\.mjs:\\d+ const extra = \\['${escape(flag)}'`));
   caught(plant('beats.mjs', c => `${c}\nconst env = {FFREPORT: 'file=report.log'};\n`), /^beats\.mjs:\d+ const env = \{FFREPORT/);

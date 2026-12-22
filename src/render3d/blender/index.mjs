@@ -11,14 +11,15 @@
  *
  * Blender runs with its factory settings: a person's own preferences and add-ons never change a frame.
  */
-import {readFileSync, writeFileSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import {createInterface} from 'node:readline';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {writeOutput} from '../../files.mjs';
 import {hashOf, hashBytes} from '../../hash.mjs';
 import {spawned, startError} from '../../spawned.mjs';
 
-const CODE = ['scene.py', 'shapes.py', 'look.py'], SCRIPT = fileURLToPath(new URL('scene.py', import.meta.url));
+const SCENE = new URL('scene.py', import.meta.url), CODE = [SCENE, new URL('shapes.py', import.meta.url), new URL('look.py', import.meta.url)];
 /** The oldest Blender whose drawing engine and mesh calls the Python uses. */
 export const OLDEST = Object.freeze([4, 2]);
 /** Where Blender is when it is not on the PATH. */
@@ -37,7 +38,7 @@ async function saidBy(command, args) {
 
 /** One Blender drawing one list of frames. Settles with null, or why it stopped before the end. */
 async function drawWith(command, jobFile, {signal, wanted, landed}) {
-  const {child, finished} = spawned(command, ['-b', '--factory-startup', '-noaudio', '--python-exit-code', '1', '-P', SCRIPT, '--', jobFile], {stdio: ['ignore', 'pipe', 'pipe']});
+  const {child, finished} = spawned(command, ['-b', '--factory-startup', '-noaudio', '--python-exit-code', '1', '-P', fileURLToPath(SCENE), '--', jobFile], {stdio: ['ignore', 'pipe', 'pipe']});
   const last = [], keep = line => { if (line.trim()) { last.push(line.slice(0, LINE)); if (last.length > SAID) last.shift(); } };
   let killer = null;
   const stop = () => { child.kill('SIGTERM'); killer = setTimeout(() => child.kill('SIGKILL'), GRACE); };
@@ -81,7 +82,7 @@ export function blenderRenderer({blender, processes = 1, fonts = {}, bloom = 0.1
         const letters = {};
         for (const [k, file] of Object.entries(faces)) try { letters[k] = hashBytes(readFileSync(file)); } catch (e) { return {found: false, why: `the font for ${k} letters cannot be read (${e.code ?? e.message}): ${file}`, fix: 'name a font file that is there, or leave it out'}; }
         command = place;
-        return {found: true, version: name, fingerprint: hashOf({name, bloom, letters, quality: QUALITY, code: CODE.map(f => hashBytes(readFileSync(new URL(f, import.meta.url))))})};
+        return {found: true, version: name, fingerprint: hashOf({name, bloom, letters, quality: QUALITY, code: CODE.map(f => hashBytes(readFileSync(f)))})};
       }
       return {found: false, why: `Blender is not here: ${why}`, fix: `install Blender ${OLDEST.join('.')} or newer (blender.org), or say where it is: blenderRenderer({blender: '…'}) or STORYREEL_BLENDER`};
     },
@@ -90,7 +91,7 @@ export function blenderRenderer({blender, processes = 1, fonts = {}, bloom = 0.1
       const same = {dir, size, scale: scene.metres, quality: QUALITY[quality], bright: scene.bright, sky: scene.sky, lights: scene.lights, bloom, fonts: faces, paints: scene.paints, objects: scene.objects};
       const stopped = await Promise.all(split(frames, processes).map((own, k) => {
         const jobFile = path.join(dir, `job-${k}.json`);
-        writeFileSync(jobFile, JSON.stringify({...same, frames: own}), {flag: 'wx'});
+        writeOutput(jobFile, JSON.stringify({...same, frames: own}));
         return drawWith(command, jobFile, {signal, wanted: new Set(own.map(f => f.key)), landed: key => landed(key, path.join(dir, `${key}.png`))});
       }));
       return {trouble: stopped.find(Boolean) ?? null};
