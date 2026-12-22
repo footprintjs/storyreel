@@ -32,14 +32,14 @@ export function jobFilm(film) {
 }
 
 /** Every moment of the film a render shows, in film seconds: each frame's, the poster's, the one an intro hands over to, and those a rewind plays again. */
-export function momentsShown({film, fps, frames, start, poster = null, withIntro = false, edit = null}) {
-  const seen = new Set();
+export function momentsShown({film, fps, frames, start, poster = null, withIntro = false, edit = null, blur = null}) {
+  const seen = new Set(), beside = besideShown({blur, fps});
   if (edit) for (let f = 0; f < edit.frames; f++) { const s = editFrame(edit, f); for (const side of [s, s.under, s.over]) if (side?.t !== undefined) seen.add(side.t); }
   else for (let f = 0; f < frames; f++) seen.add(start + f / fps);
   if (poster !== null) seen.add(poster);
   if (withIntro) seen.add(0);
   const shown = [...seen];
-  for (const r of film.replays ?? []) if (shown.some(t => t >= r.at && t <= r.until)) for (let f = Math.floor(r.from * fps); f <= Math.ceil(r.to * fps); f++) seen.add(Math.max(0, Math.min(film.total, f / fps)));
+  for (const r of film.replays ?? []) if (shown.some(t => t + beside >= r.at && t - beside <= r.until)) for (let f = Math.floor(r.from * fps); f <= Math.ceil(r.to * fps); f++) seen.add(Math.max(0, Math.min(film.total, f / fps)));
   return [...seen].sort((a, b) => a - b);
 }
 

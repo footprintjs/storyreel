@@ -98,6 +98,21 @@ test('a blurred frame that reaches a world over a hard cut is given the world\'s
   }
 });
 
+test('a blurred frame that reaches over the end of a freeze is given what it shows on both sides of the jump', async t => {
+  const freeze = {move: 'freeze', at: ['b', 'second']};
+  let jumps = 0;
+  for (const off of [.004, .026, .046, .054, .076, .096]) {
+    const {film} = await make({story: {kit: 'still'}, stages: [world('b', 'cut', 1), world('c', 'cut', 2)], camera: [{...freeze, seconds: 1.5 + off}]});
+    // where the picture's clock jumps, and the frames beside it
+    const at = f => film.pictureAt(f / 1000), end = Array.from({length: Math.floor(film.total * 1000)}, (_, f) => f).find(f => at(f + 1) - at(f) > .5) / 1000, last = Math.floor(end * FPS + 1e-6) + 1;
+    for (const render of [{}, {from: (last - 4) / FPS, to: last / FPS}, {from: last / FPS, to: (last + 4) / FPS}, {from: (last + 1) / FPS, to: (last + 4) / FPS}, {from: (last - 4) / FPS, to: (last - 1) / FPS}]) for (const shutter of [.5, 1]) {
+      const j = job(t, film, {motionBlur: {subframes: 2, shutter}, ...render}); await makePictures(j);
+      assert.doesNotThrow(() => drawAll(j), `${off} ${shutter} ${JSON.stringify(render)}`); jumps++;
+    }
+  }
+  assert.equal(jumps, 60);
+});
+
 test('the pieces on both sides of such a cut are keyed by the pictures their blurred frames show', async t => {
   for (const late of [.004, .046, .08]) {
     const [one, two] = await Promise.all([1, 2].map(async tone => {
@@ -140,6 +155,7 @@ test('the moments and the width a render shows', async t => {
   assert.deepEqual(momentsShown({film: {total: 9}, fps: 2, frames: 3, start: 1}), [1, 1.5, 2]);
   assert.deepEqual(momentsShown({film: {total: 9}, fps: 2, frames: 2, start: 4, poster: 0.7, withIntro: true}), [0, 0.7, 4, 4.5]);
   assert.deepEqual(momentsShown({film: {total: 9, replays: [{at: 4, until: 5, from: 1, to: 2}]}, fps: 2, frames: 1, start: 4}), [1, 1.5, 2, 4], 'a rewind\'s own moments');
+  assert.deepEqual(momentsShown({film: {total: 9, replays: [{at: 3, until: 3.9, from: 1, to: 2}]}, fps: 2, frames: 1, start: 4, blur: {shutter: 1}}), [1, 1.5, 2, 4], 'a rewind that only a blurred frame reaches');
   assert.deepEqual(momentsShown({film: {total: 9, replays: [{at: 7, until: 8, from: 1, to: 2}]}, fps: 2, frames: 1, start: 4}), [4], 'not one the part does not reach');
   assert.equal(widthShown({width: 1920}), 1920); assert.equal(widthShown({width: 321}), 322, 'even, and never coarser');
   const tall = job(t, film, {layout: {format: 'vertical'}});

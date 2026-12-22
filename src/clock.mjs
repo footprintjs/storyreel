@@ -154,17 +154,22 @@ export function withDirections(board, timings) {
  * together spelling the text exactly). `moments`: where the narration's moments fall among the words
  * (momentsIn).
  */
-export function speechIndex(scene, timing) {
-  if (timing?.alignment?.status !== 'available' || !Array.isArray(timing.words) || !timing.words.length) return null;
+export const speechIndex = (scene, timing) => readSpeech(scene, timing).index;
+
+/** The index of a scene's words, {index}, or {index: null, why} its timings are not complete. */
+function readSpeech(scene, timing) {
+  const not = why => ({index: null, why});
+  if (timing?.alignment?.status !== 'available') return not("its timing does not say alignment: {status: 'available'}");
+  if (!Array.isArray(timing.words) || !timing.words.length) return not('its timing has no words');
   let content = '', previous = 0; const words = [];
   for (const word of timing.words) {
     const text = normSpeech(word.text); if (!text) continue;
-    if (!Number.isFinite(word.start) || !Number.isFinite(word.end) || word.start < previous - .025 || word.end < word.start || word.end > timing.duration + .025) return null;
+    if (!Number.isFinite(word.start) || !Number.isFinite(word.end) || word.start < previous - .025 || word.end < word.start || word.end > timing.duration + .025) return not(`the word ${JSON.stringify(word.text)} is timed ${word.start} to ${word.end}, and a word starts after the one before it, ends after it starts, and ends within the scene's ${timing.duration} seconds`);
     words.push({...word, from: content.length, to: content.length + text.length}); content += text; previous = word.end;
   }
-  if (content !== normSpeech(sceneText(scene))) return null;
+  if (content !== normSpeech(sceneText(scene))) return not('the timed words are not the words of its text, all of them and in order');
   const slots = scene.silent === undefined ? slotsOf(scene) : null;
-  return {content, words, slots, moments: momentsIn(scene, words, slots, timing.duration)};
+  return {index: {content, words, slots, moments: momentsIn(scene, words, slots, timing.duration)}};
 }
 
 /**
@@ -232,8 +237,9 @@ export function makeClock(board, timings) {
     const timing = timings.scenes[i];
     if (timing.id !== scene.id) throw new Error(`Timing ${i} is ${timing.id}, expected ${scene.id}: give the timings in the storyboard's scene order`);
     offsets.push(at); byId[scene.id] = i;
-    speech[scene.id] = speechIndex(scene, timing);
-    if (!speech[scene.id]) throw new Error(`Complete word timings are required for ${scene.id}: give every word of its narration a timing ({text, start, end}), or time it with evenTimings`);
+    const {index, why} = readSpeech(scene, timing);
+    speech[scene.id] = index;
+    if (!index) throw new Error(`Complete word timings are required for ${scene.id}: ${why}. Give every word of its narration a timing ({text, start, end}), or time it with evenTimings`);
     maps[i] = speech[scene.id].slots;
     const words = timing.words.filter(w => w.text.replace(/[^\p{L}\p{N}]/gu, ''));
     spoken[scene.id] = {first: words[0].start, last: words.at(-1).end};
