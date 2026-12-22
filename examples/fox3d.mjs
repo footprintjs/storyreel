@@ -21,7 +21,7 @@ const scene = {
     {who: 'pip', at: 0.2, look: 'camera'}, {who: 'pip', at: 0.5, gesture: 'wave'}, {who: 'pip', at: 0.5, mood: 'happy'},
     {who: 'pip', at: 2.1, to: [0.55, 0, 0.1], by: 'walk'}, {who: 'pip', at: 4.9, to: [0.4, 0, 0.2], by: 'hop'}, {who: 'pip', at: 5.6, look: 'camera'},
   ],
-  shots: [{at: 0, on: 'pip', from: {azimuth: 14, elevation: 7}, size: 0.7, focus: 'pip.face', blur: 0.35, follow: true}],
+  shots: [{at: 0, on: 'pip', from: {azimuth: -12, elevation: 7}, size: 0.6, focus: 'pip.face', blur: 0.35, follow: true}],
   look: {sky: '#a9cbe0', bright: 0.25, wind: [1.3, 0, 0.4], lights: [
     {kind: 'panel', at: [-2.4, 3, 2.8], to: [0, 0.5, 0], size: 1.6, power: 230, colour: '#fff1e0'}, {kind: 'panel', at: [3, 1.7, 2.4], to: [0, 0.5, 0], size: 2, power: 90, colour: '#dcebff'}, {kind: 'panel', at: [0.8, 2.6, -2.6], to: [0, 0.6, 0], size: 1.4, power: 170, colour: '#fff6ea'}]},
 };

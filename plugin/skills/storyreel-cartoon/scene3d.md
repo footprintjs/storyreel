@@ -63,6 +63,8 @@ assert.deepEqual(modelProblems(cub), []);   // each says where it is and what to
 ```
 
 - **Eyes, a nose, a collar stand beside the skin**, in a part with the same name (`head`), and the fur keeps clear of them.
+- **A loose part swings about its `at`**: put a tail's shapes in a loose group whose `at` is where it joins the body, as above.
+- **A big head hides short arms.** Look at one picture of each gesture: arms about half as long as the body and head clear the cheek in a wave.
 - **The sketch shows no fur.** Judge the shape and the acting there, and the coat in one picture from Blender:
   `renderScene3d(scene, {out, renderer: blenderRenderer(), quality: 'draft', width: 960, times: [1]})`.
 - `look: {wind: [1, 0, 0.3]}` moves cloths and loose parts. A cloth lies on the body that wears it, and on nothing else.
