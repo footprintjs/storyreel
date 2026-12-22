@@ -2,7 +2,7 @@
 // the size asked for, and on request it stops, sticks or lies — so these hold on a machine with no Blender.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {existsSync, readFileSync, readdirSync, statSync, truncateSync, utimesSync, writeFileSync} from 'node:fs';
+import {chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {describeChart} from 'footprintjs';
@@ -24,9 +24,9 @@ const scene = (to = 2) => ({seconds: 1, fps: 10, frame: SIZE, cast: [{name: 'ana
   acts: [{at: 0.5, who: 'ball', to: [to, 0, 0], seconds: 0.4}], shots: [{at: 0, on: 'ana', size: 0.6}]});
 
 /** What stands in for a renderer: draws each frame it is given as an empty picture, unless `does` says otherwise. */
-function standIn(does = async ({frames, draw}) => { for (const f of frames) draw(f); return {trouble: null}; }, {fingerprint = 'one', find} = {}) {
+function standIn(does = async ({frames, draw}) => { for (const f of frames) draw(f); return {trouble: null}; }, {fingerprint = 'one', find, name = 'stand-in'} = {}) {
   const jobs = [];
-  return {jobs, name: 'stand-in', find: find ?? (async () => ({found: true, version: '1', fingerprint})),
+  return {jobs, name, find: find ?? (async () => ({found: true, version: '1', fingerprint})),
     async draw(job) {
       jobs.push(job.frames.length);
       const draw = (f, size = job.size) => { const file = path.join(job.dir, `${f.key}.png`); writeFileSync(file, png(...size)); job.landed(f.key, file); };
@@ -63,10 +63,15 @@ test('moments that look the same are one picture', async t => {
 test('the size, the frames a second and the quality asked for are what is drawn, and part of a frame\'s name', async t => {
   const out = tempDir('r3d', t), a = await renderScene3d(scene(), {out, renderer: standIn(), width: 32, fps: 5});
   assert.deepEqual([a.frames.length, a.size, pngSize(a.frames[0])], [5, [32, 18], [32, 18]]);
-  for (const other of [{quality: 'best'}, {renderer: standIn(undefined, {fingerprint: 'two'})}, {width: 64}]) {
+  for (const other of [{quality: 'best'}, {renderer: standIn(undefined, {fingerprint: 'two'})}, {renderer: standIn(undefined, {name: 'another'})}, {width: 64}]) {
     const b = await renderScene3d(scene(), {out, renderer: standIn(), width: 32, fps: 5, ...other});
     assert.equal(b.kept, 0, `not taken for the other one: ${Object.keys(other)}`);
   }
+});
+
+test('a frame written with an odd size is drawn at the even one beside it: a film takes no other', async t => {
+  const {size, frames} = await renderScene3d({...scene(), frame: [65, 37]}, {out: tempDir('r3d', t), renderer: standIn()});
+  assert.deepEqual([size, pngSize(frames[0])], [[66, 38], [66, 38]]);
 });
 
 test('a renderer that stops half way loses only what it had not finished: the rest is drawn in another pass', async t => {
@@ -91,6 +96,44 @@ test('one that draws nothing is not asked for ever: it is refused with its own w
   assert.equal(kept, 3, 'the next run goes on from there');
 });
 
+test('a frame that cannot be kept ends the drawing with why, and never throws into the renderer', async t => {
+  const out = tempDir('r3d', t), {frames} = await renderScene3d(scene(), {out, renderer: standIn()}), taken = frames[0];
+  rmSync(taken); mkdirSync(taken);
+  const seen = [], renderer = standIn(async ({frames: asked, draw, signal}) => { asked.forEach(f => draw(f)); seen.push(signal.aborted); return {trouble: 'told to stop'}; });
+  await assert.rejects(renderScene3d(scene(), {out, renderer}), e => { assert.match(e.message, /stand-in could not draw the rest \(a frame cannot be kept: .*folder.*\) — \d+ of \d+ pictures/s); return true; });
+  assert.deepEqual(seen, [true], 'it is told to stop: another frame would do the same');
+  assert.ok(statSync(taken).isDirectory(), 'what was in the way is left alone');
+});
+
+test('a folder that may not be written is said, not thrown raw', {skip: process.platform === 'win32' || process.getuid?.() === 0 ? 'this account may write anywhere' : false}, async t => {
+  const out = tempDir('r3d', t), {frames} = await renderScene3d(scene(), {out, renderer: standIn()});
+  rmSync(frames[0]); chmodSync(folder(out), 0o555);
+  try { await assert.rejects(renderScene3d(scene(), {out, renderer: standIn()}), /stand-in could not draw the rest \(there is no folder to draw in: EACCES.*\) — \d+ of \d+ pictures/); } finally { chmodSync(folder(out), 0o755); }
+});
+
+test('only a file in the renderer\'s own folder is taken: a store moves what it takes', async t => {
+  const out = tempDir('r3d', t), mine = path.join(tempDir('mine', t), 'holiday.png'), renderer = standIn(async ({frames, landed}) => { landed(frames[0].key, mine); return {trouble: null}; });
+  writeFileSync(mine, png(...SIZE));
+  await assert.rejects(renderScene3d(scene(), {out, renderer}), /stand-in gave a file outside the folder it draws in: .*holiday\.png/);
+  assert.ok(existsSync(mine));
+});
+
+test('a frame that was there and is gone by the end is drawn again: every file it gives is there', async t => {
+  const out = tempDir('r3d', t), first = await renderScene3d(scene(), {out, renderer: standIn()}), told = [];
+  const lost = first.frames[1], renderer = standIn(async ({frames, draw, pass}) => { if (pass === 1) rmSync(lost); frames.forEach(f => draw(f)); return {trouble: null}; });
+  const edited = await renderScene3d(scene(3), {out, renderer, onProgress: p => told.push(p)}), pictures = new Set(edited.frames).size;
+  assert.ok(edited.frames.includes(lost) && edited.frames.every(f => pngSize(f)));
+  assert.equal(renderer.jobs.at(-1), 1, 'only what was lost');
+  assert.equal(edited.drawn + edited.kept, pictures); assert.ok(told.every(p => p.done <= p.of)); assert.deepEqual(told.at(-1), {done: pictures, of: pictures});
+});
+
+test('frames that keep disappearing are not drawn for ever', async t => {
+  const out = tempDir('r3d', t), first = await renderScene3d(scene(), {out, renderer: standIn()});
+  const renderer = standIn(async ({frames, draw, pass}) => { rmSync(first.frames[pass % 2], {force: true}); frames.forEach(f => draw(f)); return {trouble: null}; });
+  await assert.rejects(renderScene3d(scene(3), {out, renderer}), /frames that were drawn keep disappearing from .*render3d — .*a folder of its own/);
+  assert.equal(renderer.jobs.length, 3); assert.match(lastRun(out), /keep disappearing from the folder/);
+});
+
 test('told to stop, it stops: the frames that landed are kept', async t => {
   const out = tempDir('r3d', t), stop = new AbortController();
   const renderer = standIn(async ({frames, draw, signal}) => { for (const f of frames) { if (signal.aborted) return {trouble: 'stopped'}; draw(f); stop.abort(); } });
@@ -99,6 +142,8 @@ test('told to stop, it stops: the frames that landed are kept', async t => {
   const never = standIn();
   await assert.rejects(renderScene3d(scene(), {out, renderer: never, signal: AbortSignal.abort()}), /stopped/);
   assert.equal(never.jobs.length, 0, 'one stopped before it began asks for nothing');
+  const late = new AbortController(), looking = standIn(undefined, {find: async ({signal}) => { late.abort(); return {found: false, why: `aborted: ${signal.aborted}`}; }});
+  await assert.rejects(renderScene3d(scene(), {out, renderer: looking, signal: late.signal}), /stopped before a frame was drawn/, 'not what the stopped search made of it');
 });
 
 test('two drawings into one folder at once each get every frame', async t => {
@@ -142,6 +187,7 @@ test('a long scene is handed over a part at a time', async t => {
 test('a scene that cannot be read is refused in the planner\'s words, and what listens never stops a drawing', async t => {
   const out = tempDir('r3d', t);
   await assert.rejects(renderScene3d({...scene(), shots: [{at: 0, on: 'nobody'}]}, {out, renderer: standIn()}), /nobody/);
+  await assert.rejects(renderScene3d({...scene(), seconds: () => 1}, {out, renderer: standIn()}), /seconds must be a finite number/);
   await renderScene3d(scene(), {out, renderer: standIn(), onProgress: () => { throw new Error('mine'); }});
 });
 
@@ -149,7 +195,7 @@ test('every option is checked before anything is made', async t => {
   const out = path.join(tempDir('r3d', t), 'none'), renderer = standIn();
   for (const [options, says] of [[undefined, /renderScene3d\(scene, \{out, renderer\}\)/], [{renderer}, /out must be the folder/], [{out}, /blenderRenderer\(\), sketchRenderer\(\)/], [{out, renderer: {...renderer, name: 'My One'}}, /short lowercase word/],
     [{out, renderer, width: 33}, /even number/], [{out, renderer, width: 99999}, /even number/], [{out, renderer, fps: 0}, /fps must be a number/], [{out, renderer, quality: 'fine'}, /draft, good, best/],
-    [{out, renderer, onProgress: 1}, /onProgress/], [{out, renderer, signal: {}}, /AbortSignal/], [{out, renderer, folder: 'x'}, /"folder" is not one of its options/]]) await assert.rejects(renderScene3d(scene(), options), says);
+    [{out, renderer, onProgress: 1}, /onProgress/], [{out, renderer, signal: {}}, /AbortSignal/], [{out, renderer, signal: {addEventListener() {}}}, /AbortSignal/], [{out, renderer, folder: 'x'}, /"folder" is not one of its options/]]) await assert.rejects(renderScene3d(scene(), options), says);
   assert.equal(existsSync(out), false);
   assert.deepEqual(QUALITIES, ['draft', 'good', 'best']);
 });
@@ -161,11 +207,12 @@ test('what a renderer says of itself is read strictly', () => {
 });
 
 test('a frame is named by all it shows and by nothing else', () => {
-  const plan = planScene3d(scene()), built = buildScene3d(plan), given = {...built, metres: 1, ...lightsOf(plan), bright: 1}, same = {size: SIZE, quality: 'good', fingerprint: 'one'};
+  const plan = planScene3d(scene()), built = buildScene3d(plan), given = {...built, metres: 1, ...lightsOf(plan), bright: 1}, same = {size: SIZE, quality: 'good', renderer: 'stand-in', fingerprint: 'one'};
   const set = setKey(given, same), at = t => drawScene3d(built, t);
   assert.equal(frameKey(set, at(0.2)), frameKey(set, {...at(0.2), t: 9}), 'the time is not part of the picture');
   assert.notEqual(frameKey(set, at(0.2)), frameKey(set, at(0.7)));
   for (const other of [{sky: '#ffffff'}, {metres: 10}, {bright: 2}, {lights: []}]) assert.notEqual(setKey({...given, ...other}, same), set, Object.keys(other)[0]);
+  for (const other of [{size: [32, 18]}, {quality: 'best'}, {renderer: 'another'}, {fingerprint: 'two'}]) assert.notEqual(setKey(given, {...same, ...other}), set, Object.keys(other)[0]);
   const seen = at(0.2);
   for (const part of ['camera', 'eye', 'at', 'lit', 'shown']) assert.notEqual(frameKey(set, {...seen, [part]: {other: 1}}), frameKey(set, seen), part);
 });
@@ -193,6 +240,9 @@ test('the store gives up its oldest frames past its limit, never one in use', t 
   assert.equal(store.prune([keys[0]], each * 2), 2);
   assert.deepEqual(keys.map(store.has), [true, false, false, true]);
   assert.throws(() => store.file('../out'), /not a frame's name/);
+  const now = Date.now(); utimesSync(store.file(keys[3]), now / 1000 - 60, now / 1000 - 60);
+  assert.equal(store.prune([keys[0]], each, now), 0, 'a minute old: another drawing may be waiting for it');
+  assert.equal(store.prune([keys[0]], each, now + 2 * 60 * 60 * 1000), 1);
 });
 
 test('the README\'s drawing and stages are the chart\'s own', () => {

@@ -123,7 +123,9 @@ for frame in job['frames']:
     began = time.time()
     pose(frame, things, camera, painted, last)
     done = os.path.join(job['dir'], frame['key'] + '.png')
-    scene.render.filepath = done[:-4] + '.part.png'
-    bpy.ops.render.render(write_still=True)
-    os.replace(scene.render.filepath, done)
+    # saved by us, not by the render: Blender reads {…} in an output path as something to fill in, and a folder may be called that
+    part = done[:-4] + '.part.png'
+    bpy.ops.render.render()
+    bpy.data.images['Render Result'].save_render(part, scene=scene)
+    os.replace(part, done)
     print(f'FRAME {frame["key"]} {time.time() - began:.2f}', flush=True)

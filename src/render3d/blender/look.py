@@ -12,17 +12,25 @@ def linear(colour):
     return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in parts)
 
 
+def _where(nodes, links, paint):
+    """Where a point is on its object, seen with the pattern's own turn: degrees, to the left as the front is looked at."""
+    where, turned = nodes.new('ShaderNodeTexCoord'), nodes.new('ShaderNodeMapping')
+    turned.inputs['Rotation'].default_value = (0, math.radians(paint['pattern'].get('turn') or 0), 0)
+    links.new(where.outputs['Object'], turned.inputs['Vector'])
+    return turned.outputs['Vector']
+
+
 def _wood(nodes, links, paint, scale):
     """Grain along x: a stretched noise bent by another, with fine lines in it."""
     look = paint['pattern']
     size = (look.get('size') or 1) * scale
-    where, spread = nodes.new('ShaderNodeTexCoord'), nodes.new('ShaderNodeMapping')
+    where, spread = _where(nodes, links, paint), nodes.new('ShaderNodeMapping')
     spread.inputs['Scale'].default_value = (0.35 / size, 4.2 / size, 4.2 / size)
-    links.new(where.outputs['Object'], spread.inputs['Vector'])
+    links.new(where, spread.inputs['Vector'])
     grain, lines, mixed, ramp = nodes.new('ShaderNodeTexNoise'), nodes.new('ShaderNodeTexNoise'), nodes.new('ShaderNodeMix'), nodes.new('ShaderNodeValToRGB')
     grain.inputs['Scale'].default_value, grain.inputs['Detail'].default_value, grain.inputs['Distortion'].default_value = 1.4, 6, 1.1
     fine = nodes.new('ShaderNodeMapping'); fine.inputs['Scale'].default_value = (1.2 / size, 70 / size, 70 / size)
-    links.new(where.outputs['Object'], fine.inputs['Vector']); links.new(fine.outputs['Vector'], lines.inputs['Vector']); lines.inputs['Scale'].default_value, lines.inputs['Detail'].default_value = 1, 3
+    links.new(where, fine.inputs['Vector']); links.new(fine.outputs['Vector'], lines.inputs['Vector']); lines.inputs['Scale'].default_value, lines.inputs['Detail'].default_value = 1, 3
     links.new(spread.outputs['Vector'], grain.inputs['Vector'])
     mixed.inputs['Factor'].default_value = 0.32
     links.new(grain.outputs[0], mixed.inputs['A']); links.new(lines.outputs[0], mixed.inputs['B'])
@@ -33,9 +41,9 @@ def _wood(nodes, links, paint, scale):
 
 
 def _speckle(nodes, links, paint, scale):
-    where, noise, ramp = nodes.new('ShaderNodeTexCoord'), nodes.new('ShaderNodeTexNoise'), nodes.new('ShaderNodeValToRGB')
+    where, noise, ramp = _where(nodes, links, paint), nodes.new('ShaderNodeTexNoise'), nodes.new('ShaderNodeValToRGB')
     noise.inputs['Scale'].default_value = 6 / ((paint['pattern'].get('size') or 1) * scale)
-    links.new(where.outputs['Object'], noise.inputs['Vector']); links.new(noise.outputs[0], ramp.inputs['Fac'])
+    links.new(where, noise.inputs['Vector']); links.new(noise.outputs[0], ramp.inputs['Fac'])
     ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = 0.45, 0.6
     ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (*linear(paint['colour']), 1), (*linear(paint['pattern'].get('colour') or paint['colour']), 1)
     return ramp.outputs['Color'], None
@@ -63,7 +71,7 @@ def material(name, paint, scale):
                 rough.inputs['To Min'].default_value, rough.inputs['To Max'].default_value = max(0.05, paint['rough'] - 0.12), min(1, paint['rough'] + 0.12)
                 links.new(rough_out, rough.inputs['Value']); links.new(rough.outputs['Result'], face.inputs['Roughness'])
         elif paint['pattern']['kind'] == 'brushed':
-            face.inputs['Anisotropic'].default_value = 0.7
+            face.inputs['Anisotropic'].default_value, face.inputs['Anisotropic Rotation'].default_value = 0.7, (paint['pattern'].get('turn') or 0) / 360 % 1
     return made
 
 

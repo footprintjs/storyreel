@@ -19,14 +19,15 @@ export interface RenderJob {
   readonly dir: string;
   readonly size: readonly [number, number];
   readonly quality: Quality3d;
-  readonly signal?: AbortSignal;
-  /** Say a frame is there, as a whole PNG of `size` somewhere in `dir`: from then on the file is not the renderer's. */
+  /** Stop when this does: the caller asked, or a frame could not be kept. */
+  readonly signal: AbortSignal;
+  /** Say a frame is there, as a whole PNG of `size` somewhere in `dir`: from then on the file is not the renderer's. Never throws. */
   landed(key: string, file: string): void;
 }
 /** `fingerprint` changes whenever the same job could give other pixels: another version, other code, other fonts. */
 export type FoundRenderer = {found: true; version: string; fingerprint: string} | {found: false; why: string; fix: string};
 /** What draws. `name` is a short lowercase word; `trouble` is why some frames are missing, or null. */
-export interface Renderer3d { readonly name: string; find(): Promise<FoundRenderer> | FoundRenderer; draw(job: RenderJob): Promise<{trouble: string | null}> }
+export interface Renderer3d { readonly name: string; find(how?: {readonly signal?: AbortSignal}): Promise<FoundRenderer> | FoundRenderer; draw(job: RenderJob): Promise<{trouble: string | null}> }
 
 export interface RenderScene3dOptions {
   /** The folder its frames are kept in, and its run for `storyreel log`. */

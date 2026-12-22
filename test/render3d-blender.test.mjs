@@ -2,9 +2,10 @@
 // here, so these hold with no Blender; the last test draws with a real one when STORYREEL_TEST_BLENDER names it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {chmodSync, existsSync, readFileSync, writeFileSync} from 'node:fs';
+import {chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
+import {saidBy} from '../src/render3d/blender/index.mjs';
 import {blenderRenderer, renderScene3d} from '../src/render3d/index.mjs';
 import {tempDir} from './tmp.mjs';
 
@@ -64,6 +65,30 @@ test('when it fails, its own reason is said: the error, not what Blender prints 
   await assert.rejects(renderScene3d(scene, {out: tempDir('r3d', t), renderer: blenderRenderer({blender: file})}), /blender could not draw the rest \(Blender ended with 1: ValueError: no such paint\) — 0 of 6/);
 });
 
+test('nor what it prints last of all: that a script failed', {skip}, async t => {
+  const run = async body => renderScene3d(scene, {out: tempDir('r3d', t), renderer: blenderRenderer({blender: program(t, `${body}; console.error("Error: script failed, file: '/x/scene.py', exiting."); process.exit(1);`).file})});
+  await assert.rejects(run(`console.error('Traceback:'); console.error('numpy.linalg.LinAlgError: singular')`), /ended with 1: numpy\.linalg\.LinAlgError: singular\)/);
+  await assert.rejects(run(`console.log('no room left')`), /ended with 1: no room left\)/);
+  await assert.rejects(run(''), /ended with 1: Error: script failed/, 'when it is all there is, it is said');
+});
+
+test('a frame that cannot be kept stops Blender and is said: it never takes this process with it', {skip}, async t => {
+  const out = tempDir('r3d', t), {file, jobs} = program(t, `fs.writeFileSync(__filename + '.pid', String(process.pid)); job.frames.forEach(draw); if (job.frames.length === 1) setInterval(() => {}, 1000);`), renderer = blenderRenderer({blender: file});
+  const {frames} = await renderScene3d(scene, {out, renderer});
+  rmSync(frames[2]); mkdirSync(frames[2]);
+  await assert.rejects(renderScene3d(scene, {out, renderer}), /blender could not draw the rest \(a frame cannot be kept: .*\) — 5 of 6/s);
+  assert.deepEqual(jobs().map(j => j.frames), [6, 1]);
+  assert.throws(() => process.kill(Number(readFileSync(`${file}.pid`, 'utf8')), 0), {code: 'ESRCH'}, 'it is not left running');
+});
+
+test('one that gives no answer is not waited for: past its time, or once told to stop', {skip}, async t => {
+  const file = path.join(tempDir('blender', t), 'blender'), stop = new AbortController();
+  writeFileSync(file, `#!${process.execPath}\nsetInterval(() => {}, 1000);\n`); chmodSync(file, 0o755);
+  assert.deepEqual(await saidBy(file, ['--version'], {most: 300}), {why: 'blender --version gave no answer in 0.3 seconds'});
+  setTimeout(() => stop.abort(), 100);
+  await assert.rejects(renderScene3d(scene, {out: tempDir('r3d', t), renderer: blenderRenderer({blender: file}), signal: stop.signal}), /stopped before a frame was drawn/);
+});
+
 test('one that dies half way is started again for the rest', {skip}, async t => {
   const {file, jobs} = program(t, `job.frames.slice(0, 4).forEach(draw); if (job.frames.length > 2) process.exit(11);`);
   const {drawn} = await renderScene3d(scene, {out: tempDir('r3d', t), renderer: blenderRenderer({blender: file})});
@@ -83,7 +108,8 @@ test('its options are checked', () => {
 const real = process.env.STORYREEL_TEST_BLENDER;
 test('a real Blender draws what the scene says: a red box where it stands, the sky where nothing is', {skip: real ? false : 'name one in STORYREEL_TEST_BLENDER'}, async t => {
   const red = {seconds: 0.1, fps: 10, frame: [96, 54], props: [{name: 'box', at: [0, 0, 0], size: [1, 1, 1], colours: {body: '#e01010'}}], look: {light: 'studio', sky: '#1030c0'}, shots: [{at: 0, on: 'box', size: 0.5}]};
-  const {frames, size} = await renderScene3d(red, {out: tempDir('r3d', t), renderer: blenderRenderer({blender: real}), quality: 'draft'});
+  // a folder may be called anything: Blender fills in {…} in the path of a render, and must not in ours
+  const out = path.join(tempDir('r3d', t), 'a {blend_name} b'), {frames, size} = await renderScene3d(red, {out, renderer: blenderRenderer({blender: real}), quality: 'draft'});
   const ctx = createCanvas(...size).getContext('2d'); ctx.drawImage(await loadImage(frames[0]), 0, 0);
   const at = (x, y) => [...ctx.getImageData(x, y, 1, 1).data], [r, g, b] = at(48, 27), sky = at(4, 4);
   assert.ok(r > 60 && r > 2 * g && r > 2 * b, `the box is red: ${[r, g, b]}`); assert.ok(sky[2] > 2 * sky[0], `the sky is blue: ${sky}`);

@@ -27,13 +27,19 @@ const USUAL = {darwin: ['/Applications/Blender.app/Contents/MacOS/Blender'], lin
 /** What each quality means here: `quick` is Blender's real-time engine, `traced` its path tracer. */
 const QUALITY = Object.freeze({draft: {engine: 'quick', samples: 24}, good: {engine: 'quick', samples: 64}, best: {engine: 'traced', samples: 96}});
 const SAID = 12, LINE = 300, GRACE = 3000;
+/** The longest Blender may take to say its version (ms). A first start is slow: macOS reads the whole program over. */
+const ANSWER = 60_000;
+/** What Blender prints last when a script of ours fails: that it did, not why. */
+const LEAVING = /^Error: script failed\b/;
 
-/** What a program printed, or null when it could not be started or failed. */
-async function saidBy(command, args) {
-  const {child, finished} = spawned(command, args, {stdio: ['ignore', 'pipe', 'ignore']});
-  let text = '';
+/** What a program printed, as {text}, or {why} it did not: not there, failed, silent too long, or told to stop. */
+export async function saidBy(command, args, {signal, most = ANSWER} = {}) {
+  const {child, finished} = spawned(command, args, {stdio: ['ignore', 'pipe', 'ignore']}), stop = () => child.kill('SIGKILL');
+  let text = '', late = false;
+  const timer = setTimeout(() => { late = true; stop(); }, most);
+  if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, {once: true});
   child.stdout?.on('data', bytes => { if (text.length < 4000) text += bytes; });
-  try { return (await finished) === 0 ? {text} : {why: `${path.basename(command)} --version failed`}; } catch (e) { return {why: startError(command, e)}; }
+  try { return (await finished) === 0 ? {text} : {why: `${path.basename(command)} ${args.join(' ')} ${late ? `gave no answer in ${most / 1000} seconds` : 'failed'}`}; } catch (e) { return {why: startError(command, e)}; } finally { clearTimeout(timer); signal?.removeEventListener('abort', stop); }
 }
 
 /** One Blender drawing one list of frames. Settles with null, or why it stopped before the end. */
@@ -49,13 +55,14 @@ async function drawWith(command, jobFile, {signal, wanted, landed}) {
       if (key && wanted.has(key)) landed(key); else keep(line);
     }
   })() : null;
+  reading?.catch(() => {});   // awaited below, once the program has ended
   if (child.stderr) createInterface({input: child.stderr, crlfDelay: Infinity}).on('line', keep);
   try {
     const code = await finished;
     await reading;
     if (code === 0) return null;
     // the reason a Python script gives is its last line that names an error; what follows it is Blender leaving
-    const why = last.findLast(l => /^\w*(Error|Exception)\b/.test(l)) ?? last.at(-1);
+    const why = last.findLast(l => /^[\w.]*(Error|Exception)\b/.test(l) && !LEAVING.test(l)) ?? last.findLast(l => !LEAVING.test(l)) ?? last.at(-1);
     return `Blender ${code === null ? 'was stopped' : `ended with ${code}`}${why ? `: ${why}` : ''}`;
   } catch (e) { return startError(command, e); } finally { clearTimeout(killer); signal?.removeEventListener('abort', stop); }
 }
@@ -72,10 +79,11 @@ export function blenderRenderer({blender, processes = 1, fonts = {}, bloom = 0.1
   let command = null;
   return Object.freeze({
     name: 'blender',
-    async find() {
+    async find({signal} = {}) {
       let why = '';
       for (const place of places) {
-        const said = await saidBy(place, ['--version']), version = /^Blender (\d+)\.(\d+)[^\r\n]*/m.exec(said.text ?? '');
+        if (signal?.aborted) break;
+        const said = await saidBy(place, ['--version'], {signal}), version = /^Blender (\d+)\.(\d+)[^\r\n]*/m.exec(said.text ?? '');
         if (!version) { why = said.why ?? `${place} does not say it is Blender`; continue; }
         const [name, major, minor] = [version[0].trim(), Number(version[1]), Number(version[2])];
         if (major < OLDEST[0] || (major === OLDEST[0] && minor < OLDEST[1])) { why = `${name} is older than ${OLDEST.join('.')}`; continue; }

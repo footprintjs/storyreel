@@ -21,7 +21,10 @@ const {frames, fps, drawn, kept} = await renderScene3d(scene, {out: 'out', rende
   lights, every pose, the camera, the size, the quality and the renderer. Run it again and nothing is drawn; move one
   chair and only the frames that see it move are drawn.
 - **Nothing is lost.** A frame is kept as it lands. When a renderer crashes, the rest is asked for again; when it cannot
-  go on, the run is refused with the renderer's own words, and the next run goes on from there.
+  go on, the run is refused with the renderer's own words, and the next run goes on from there. So it is when a frame
+  cannot be kept: a full disk is said, and the renderer is told to stop.
+- **Every file it gives is there.** Before it is done it looks at every frame again, and draws once more what has gone from
+  the folder since. The folder keeps to 4 GB: the oldest frames go, never one of this drawing or of the last hour.
 - **The renderer decides nothing.** Where a knee is, when an eye blinks and what the camera sees are settled by the plan.
   Two renderers draw the same scene.
 - **It says why.** The run is kept for `storyreel log`: what the planner put right, how many frames were there already,
@@ -64,11 +67,11 @@ find["find what draws"]
 find --> here
 here["is it here"]
 here --> missing
-missing["say what is missing"]
+missing["say why it cannot start"]
 here --> found
 found["name each frame"]
 here --> default
-default["say what is missing"]
+default["say why it cannot start"]
 here --> look
 look["see what is missing"]
 look --> next
@@ -91,9 +94,9 @@ default_2 --> look
 - **build its shapes** (`shapes`, stage) — The scene as a renderer is given it: shapes, paints, lights, and how many frames
 - **find what draws** (`find`, stage) — Whether the renderer is here, and which version
 - **is it here** (`here`, decision) — Go on, or say what to install
-- **say what is missing** (`missing`, stage) — Nothing to draw with: the run ends with what to do
+- **say why it cannot start** (`missing`, stage) — Nothing to draw with, or asked to stop already: the run ends with what to do
 - **name each frame** (`found`, stage) — Each frame named by everything it shows, so the same picture is drawn once
-- **see what is missing** (`look`, stage) — The pictures the store does not have yet
+- **see what is missing** (`look`, stage) — The pictures the store does not have yet; before it is done, every one is looked at again
 - **what next** (`next`, decision) — Draw some more, stop, or finish
 - **draw the next frames** (`draw`, stage) — One pass of the renderer: each frame kept as it lands
 - **say why it stopped** (`stuck`, stage) — It cannot go on: how far it came and why

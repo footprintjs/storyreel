@@ -1,6 +1,7 @@
 /**
  * A frame's name says everything its picture depends on, and nothing else: the shapes, the paints and the lights, where
- * each thing is, the camera, the size, the quality, and what drew it. So two moments that look the same are drawn once, an
+ * each thing is, the camera, the size, the quality, and what drew it (its name and its fingerprint: two
+ * renderers may well give the same one). So two moments that look the same are drawn once, an
  * edit redraws only the frames it changes, and a frame found by its name needs no other check that it is the right one.
  * The time is left out on purpose: the same picture a second later is the same picture.
  */
@@ -20,8 +21,8 @@ export function metresOf(plan) {
 }
 
 /** What every frame of one drawing has in common, as one short name. `scene` is what a renderer is given (stages.mjs · buildShapes). */
-export const setKey = (scene, {size, quality, fingerprint}) =>
-  hashOf({format: FRAME_FORMAT, size, quality, fingerprint, metres: scene.metres, paints: scene.paints, objects: scene.objects, lights: scene.lights, sky: scene.sky, bright: scene.bright});
+export const setKey = (scene, {size, quality, renderer, fingerprint}) =>
+  hashOf({format: FRAME_FORMAT, size, quality, renderer, fingerprint, metres: scene.metres, paints: scene.paints, objects: scene.objects, lights: scene.lights, sky: scene.sky, bright: scene.bright});
 
 /** One frame's name. `drawn` is what drawScene3d gives; its time is not part of the picture. */
 export const frameKey = (set, {camera, eye, at, lit, shown}) => hashOf({set, camera, eye, at, lit, shown});

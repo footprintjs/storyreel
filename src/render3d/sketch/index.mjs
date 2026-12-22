@@ -9,7 +9,7 @@ import {setImmediate as breath} from 'node:timers/promises';
 import {writeOutput} from '../../files.mjs';
 import {facesOf} from './faces.mjs';
 
-const {createCanvas} = createRequire(import.meta.url)('@napi-rs/canvas');
+const require = createRequire(import.meta.url), {createCanvas} = require('@napi-rs/canvas'), {version: CANVAS} = require('@napi-rs/canvas/package.json');
 const VERSION = 1, EM = 100, FONTS = {plain: 'Helvetica, Arial, sans-serif', mono: 'Menlo, Consolas, monospace'};
 const parts = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
@@ -39,7 +39,7 @@ export function paintSketch(ctx, scene, frame, [w, h], sides) {
 export function sketchRenderer() {
   return Object.freeze({
     name: 'sketch',
-    find: async () => ({found: true, version: String(VERSION), fingerprint: `sketch-${VERSION}`}),
+    find: async () => ({found: true, version: String(VERSION), fingerprint: `sketch-${VERSION}-canvas-${CANVAS}-${process.platform}`}),
     async draw({scene, frames, dir, size, signal, landed}) {
       const canvas = createCanvas(...size), ctx = canvas.getContext('2d'), sides = new Map();
       for (const frame of frames) {

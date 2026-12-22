@@ -13,6 +13,7 @@ import {FlowChartExecutor, narrative} from 'footprintjs';
 import {explain} from 'footprintjs/explain';
 import {fileSink} from 'footprintjs/sinks';
 import {controlDepRecorder} from 'footprintjs/trace';
+import {planScene3d} from 'footprint-story/scene3d';
 import {dropPending, keepFailedRun, keepRun, pendingRecord, withRecord} from '../runlog.mjs';
 import {renderChart} from './chart.mjs';
 import {QUALITIES, rendererFrom} from './port.mjs';
@@ -35,8 +36,16 @@ function optionsFrom(options) {
   if (fps !== undefined && !(typeof fps === 'number' && fps >= 1 && fps <= 120)) throw new TypeError('renderScene3d: fps must be a number from 1 to 120');
   if (!QUALITIES.includes(quality)) throw new TypeError(`renderScene3d: quality must be one of ${QUALITIES.join(', ')}`);
   if (typeof onProgress !== 'function') throw new TypeError('renderScene3d: onProgress must be a function, told {done, of} as frames land');
-  if (signal !== undefined && typeof signal?.addEventListener !== 'function') throw new TypeError('renderScene3d: signal must be an AbortSignal (new AbortController().signal)');
+  if (signal !== undefined && (typeof signal?.addEventListener !== 'function' || typeof signal.removeEventListener !== 'function')) throw new TypeError('renderScene3d: signal must be an AbortSignal (new AbortController().signal)');
   return {out, renderer: rendererFrom(renderer), quality, signal, onProgress, asked: {...(width === undefined ? {} : {width}), ...(fps === undefined ? {} : {fps})}};
+}
+
+/** The scene as it is now, a copy: a drawing takes minutes. One that is not plain data is refused in the planner's words, which say where. */
+function sceneFrom(scene) {
+  try { return structuredClone(scene); } catch (e) {
+    planScene3d(scene);
+    throw new TypeError(`renderScene3d: a scene is plain data (numbers, text, lists): ${e.message}`);
+  }
 }
 
 /**
@@ -47,8 +56,8 @@ function optionsFrom(options) {
  */
 export async function renderScene3d(scene, options) {
   const {out, onProgress, ...given} = optionsFrom(options);
-  const run = {intent: scene, ...given, storeFor: size => frameStore(out, size), drawn: new Set(), kept: 0};
-  run.progress = () => { try { onProgress({done: run.kept + run.drawn.size, of: run.first.size}); } catch { /* what listens is not the drawing's to mind */ } };
+  const run = {intent: sceneFrom(scene), ...given, storeFor: size => frameStore(out, size), drawn: new Set(), kept: new Set()};
+  run.progress = () => { try { onProgress({done: run.kept.size + run.drawn.size, of: run.first.size}); } catch { /* what listens is not the drawing's to mind */ } };
   const trace = narrative(), control = controlDepRecorder();
   let pending = null, sink = null;
   try { pending = pendingRecord(out); sink = fileSink(pending); } catch { /* a record that cannot be kept never costs the drawing */ }
@@ -58,9 +67,9 @@ export async function renderScene3d(scene, options) {
   try { await executor.run(); } catch (e) { failed = {error: withRecord(e, trace)}; }
   try { await sink?.close(); } catch { sink = null; }
   if (failed) { if (pending) dropPending(pending); keepFailedRun(out, 'scene', failed.error); throw failed.error; }
-  const record = trace.getEntries().map(({rawValue, ...entry}) => entry), drawn = run.drawn.size;
+  const record = trace.getEntries().map(({rawValue, ...entry}) => entry), drawn = run.drawn.size, kept = run.kept.size;
   const edges = Object.fromEntries(executor.getSnapshot().commitLog.map(b => [b.runtimeStageId, control.lookup(b.runtimeStageId)]).filter(([, edge]) => edge));
-  const unsaved = keepRun(out, {feature: 'scene', summary: `${run.frames.length} frames at ${run.size.join(' × ')}: ${drawn} pictures drawn, ${run.kept} already there`, record, ...(sink ? {kept: {file: pending, control: edges}} : {})});
+  const unsaved = keepRun(out, {feature: 'scene', summary: `${run.frames.length} frames at ${run.size.join(' × ')}: ${drawn} pictures drawn, ${kept} already there`, record, ...(sink ? {kept: {file: pending, control: edges}} : {})});
   if (pending && (unsaved || !sink)) dropPending(pending);
-  return {frames: run.frames, fps: run.fps, size: run.size, drawn, kept: run.kept, plan: run.plan, findings: run.plan.findings, record, unsaved};
+  return {frames: run.frames, fps: run.fps, size: run.size, drawn, kept, plan: run.plan, findings: run.plan.findings, record, unsaved};
 }
