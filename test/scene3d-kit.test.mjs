@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {readFileSync, readdirSync, truncateSync, existsSync} from 'node:fs';
+import {readFileSync, readdirSync, truncateSync, existsSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {createCanvas} from '@napi-rs/canvas';
 import {compileFilm, evenTimings, makeFilm, previewChanges} from '../src/index.mjs';
@@ -121,6 +121,20 @@ test('only what an edit changed is drawn: not a scene moved by a longer one befo
   const edited = await draws(entry({acts: [{who: 'lamp', at: ['light', 'switched'], set: {on: 0.5}, seconds: 0.4}]}));
   assert.ok(edited.drawn > 0 && edited.kept > 0 && edited.drawn < edited.pictures, 'half as bright: before the switch it is the same lamp');
   assert.equal((await draws(entry(), {job: {width: 640, height: 360}})).kept, 0, 'a finer render draws its own');
+});
+
+test('a screen in the scene shows the file it is given: sketched, drawn, and drawn again only when the file changed', async t => {
+  const colour = c => { const canvas = createCanvas(80, 45), x = canvas.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 80, 45); return canvas.toBuffer('image/png'); };
+  const file = path.join(tempDir('art', t), 'desktop.png'), models = {screen: {paints: {show: {picture: 'desktop', colour: '#000000', glow: 1}}, parts: [{sheet: [1.6, 0.9], at: [0, 0.6, 0], paint: 'show'}]}}, out = tempDir('scene3d', t);
+  const given = pictures => ({...films(entry({props: [{name: 'tv', model: 'screen'}], acts: [], shots: [{on: 'tv', from: {azimuth: 0, elevation: 0}, size: 0.6}]})), kits: [plain, scene3dKit({models, pictures})]});
+  const middle = (film, at) => [...pixels(film, at, 160).slice((45 * 160 + 80) * 4, (45 * 160 + 80) * 4 + 3)], draws = async () => { const g = given({desktop: file}), film = await compileFilm(g), job = jobOf(film, g.storyboard, out), [made] = await makePictures(job), at = film.clock.at(['light', 'we all']); return {made, from: film.inputs.pictures['stages[0]'], sketched: middle(film, at), drawn: middle(job.film, Math.round(at * FPS) / FPS)}; };
+  writeFileSync(file, colour('#00c000')); const green = await draws();
+  assert.ok(green.sketched[1] > 150 && green.sketched[0] < 120, `${green.sketched}`); assert.ok(green.drawn[1] > 150 && green.drawn[0] < 120, `${green.drawn}`);
+  assert.equal((await draws()).made.drawn, 0, 'the same file: nothing');
+  writeFileSync(file, colour('#c00000')); const red = await draws();
+  assert.ok(red.made.drawn > 0 && red.drawn[0] > 150, 'drawn anew'); assert.notEqual(red.from, green.from, 'and it is not what was approved');
+  await assert.rejects(compileFilm(given({})), /^Error: stage light: its models show "desktop", and no such picture is given: use pictures: \{"desktop": 'file\.png'\}/);
+  assert.throws(() => scene3dKit({pictures: {desktop: 7}}), /^TypeError: scene3dKit: pictures\.desktop must be a PNG file's path, or its bytes/);
 });
 
 test('a picture that was damaged on the disk is refused when it is shown, with what to do', async t => {

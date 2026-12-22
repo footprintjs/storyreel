@@ -7,7 +7,8 @@ import {buildScene3d, drawScene3d, planScene3d} from 'footprint-story/scene3d';
 import {project} from 'footprint-story/shot';
 import {renderScene3d, sketchRenderer} from '../src/render3d/index.mjs';
 import {facesOf, lensOf, sidesOf} from '../src/render3d/sketch/faces.mjs';
-import {colourOf, paintSketch} from '../src/render3d/sketch/index.mjs';
+import {paintSketch} from '../src/render3d/sketch/index.mjs';
+import {colourOf} from '../src/render3d/sketch/raster.mjs';
 import {tempDir} from './tmp.mjs';
 
 const {createCanvas, loadImage} = createRequire(import.meta.url)('@napi-rs/canvas');
@@ -73,8 +74,8 @@ test('letters stand where the text is, and a glowing thing is brighter than a li
   const canvas = createCanvas(...SIZE), ctx = canvas.getContext('2d'); paintSketch(ctx, {paints: {red: RED}, objects: sign, sky: '#00ff00'}, {...ahead, at: {sign: HERE}, lit: {}, shown: {}}, SIZE);
   const {data} = ctx.getImageData(0, 0, ...SIZE), xs = []; for (let i = 0; i < data.length; i += 4) if (data[i] > 150) xs.push((i / 4) % SIZE[0]);
   assert.ok(xs.length > 50, 'the words are drawn'); assert.ok(Math.abs((Math.min(...xs) + Math.max(...xs)) / 2 - 80) < 6, 'in the middle');
-  assert.equal(colourOf({colour: '#804020'}, 0.5, 0), 'rgb(64, 32, 16)');
-  assert.equal(colourOf({colour: '#804020'}, 0.5, 1), 'rgb(172, 131, 110)');
+  assert.deepEqual(colourOf({colour: '#804020'}, 0.5, 0), [64, 32, 16]);
+  assert.deepEqual(colourOf({colour: '#804020'}, 0.5, 1), [172.45, 130.85, 110.05]);
 });
 
 test('a whole scene is sketched through the door, the same picture each time', async t => {

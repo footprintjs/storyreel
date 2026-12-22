@@ -52,12 +52,12 @@ function pictureOf(file, {held, dry}) {
 /** Tell the kit's own listener and the render's, whichever there are. */
 const toldTo = (...listeners) => { const given = listeners.filter(Boolean); return given.length ? {onProgress: said => { for (const tell of given) tell(said); }} : {}; };
 
-export function filmPictures({scene, shown, renderer, quality, width: own, dir: folder, onProgress, from}) {
+export function filmPictures({scene, pictures: sheets, shown, renderer, quality, width: own, dir: folder, onProgress, from}) {
   return {
     from,
     async make({dir, width, fps, times: asked, keep = [], dryRun = false, signal, onProgress: told}) {
       const grid = {offset: Math.round(shown.from * fps) / fps, step: fps * PARTS, fps}, times = [...new Set(asked.map(t => local(t, grid)))].sort((a, b) => a - b);
-      const across = own ?? Math.min(MOST_WIDTH, width), done = await renderScene3d(scene, {out: folder ?? dir, renderer, width: across, times, quality, keep, dryRun, ...(signal ? {signal} : {}), ...(dryRun ? {} : toldTo(onProgress, told))});
+      const across = own ?? Math.min(MOST_WIDTH, width), done = await renderScene3d(scene, {out: folder ?? dir, pictures: sheets, renderer, width: across, times, quality, keep, dryRun, ...(signal ? {signal} : {}), ...(dryRun ? {} : toldTo(onProgress, told))});
       const files = [...new Set(done.frames)];
       return {files, made: {...grid, times, files: done.frames, dry: dryRun, held: new Map()},
         renderer: done.renderer.name, version: done.renderer.version, quality, size: done.size, pictures: files.length, drawn: done.drawn, kept: done.kept, ...(dryRun ? {missing: done.missing} : {})};

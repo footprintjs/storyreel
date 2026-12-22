@@ -97,9 +97,11 @@ export function blenderRenderer({blender, processes = 1, fonts = {}, bloom = 0.1
     async draw({scene, frames, dir, size, quality, signal, landed}) {
       if (command === null) throw new Error('blenderRenderer: find() comes before draw(): it says which Blender this is');
       const same = {dir, size, scale: scene.metres, quality: QUALITY[quality], bright: scene.bright, sky: scene.sky, lights: scene.lights, bloom, fonts: faces, paints: scene.paints, objects: scene.objects};
+      const shown = new Set(frames.flatMap(f => Object.values(f.pictured))), pictures = {};
+      for (const key of shown) { pictures[key] = path.join(dir, `picture-${key}.png`); writeOutput(pictures[key], scene.pictures[key].bytes); }
       const stopped = await Promise.all(split(frames, processes).map((own, k) => {
         const jobFile = path.join(dir, `job-${k}.json`);
-        writeOutput(jobFile, JSON.stringify({...same, frames: own}));
+        writeOutput(jobFile, JSON.stringify({...same, pictures, frames: own}));
         return drawWith(command, jobFile, {signal, wanted: new Set(own.map(f => f.key)), landed: key => landed(key, path.join(dir, `${key}.png`))});
       }));
       return {trouble: stopped.find(Boolean) ?? null};

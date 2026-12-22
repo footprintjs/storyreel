@@ -2092,6 +2092,8 @@ const {frames, fps, drawn, kept} = await renderScene3d(scene, {out: 'out', rende
 - **A crash costs what was not finished.** Frames are kept as they land. The rest is asked for again, and a run that
   cannot go on is refused with the renderer's own words.
 - **It says why.** The run is a chart, kept for `storyreel log --folder out`.
+- **A screen shows a picture, and a lid can open.** `pictures: {desktop: 'desktop.png'}` puts a file on the sheets whose
+  model says `{picture: 'desktop'}`. A part with a `hole` that a dial opens shows what is behind it, in a glowing rim.
 
 Blender 4.2 or newer is yours to install; it is found on the PATH, in its usual place, or where `blenderRenderer({blender})`
 or `STORYREEL_BLENDER` says. `times: [1.2, 3]` draws those moments and no others; `dryRun: true` draws nothing and says how

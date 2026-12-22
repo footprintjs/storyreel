@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## 0.57.0 — pictures on a surface, and a hole that opens
+
+- **`pictures`** on `renderScene3d` and `scene3dKit`: what a 3D scene's screens, posters and labels show, `{desktop: 'desktop.png'}`
+  by the names its models call them (`footprint-story/model3d`'s `sheet` and `picture`). A frame is named by what its
+  pictures hold, so one drawn anew draws again only the frames that show it. A name with no picture given is refused first.
+- **A hole that opens in a part**, with a glowing rim, and shows what is behind it: drawn by Blender and by the sketch.
+- **The sketch shows the nearest face at every pixel.** It ordered whole faces before, so a long thing beside a small one
+  could be drawn the wrong way round. Words are drawn in perspective.
+- **A renderer of your own** is also given `scene.pictures`, and for each frame `pictured` and `holes`.
+- Every 3D frame is drawn once more after this update: the renderers changed.
+- Needs `footprint-story ^0.50.0`. With it a body walks on its own legs (`by: 'walk'`).
 - **Fixed**: with motion blur, a part, an edit or a tall video that ended or began at a hard cut beside a world of pictures (a 3D
   scene) could be refused after its pictures were drawn: a blurred frame reaches a little over the cut, and no picture had been
   made for that. It is given the world's nearest one, and the pieces on both sides of the cut are drawn again when it changes.

@@ -36,6 +36,7 @@ A phrase said while the scene is not on screen is refused, with the seconds it i
 | option | |
 |---|---|
 | `models` | what things look like, by the name a thing calls its `model` (`footprint-story/model3d`) |
+| `pictures` | what their screens and posters show, by the name a paint calls its `picture`: PNG files or their bytes, `{desktop: 'art/desktop.png'}`. Read as the film is compiled: one drawn anew draws the frames that show it again, and an approval locks it |
 | `renderer` | `sketchRenderer()` when left out: flat faces, for a draft. `blenderRenderer()` for the film |
 | `quality` | `'draft'`, `'good'` (when left out) or `'best'` |
 | `width` | pixels across a picture; left out, as fine as the render shows it |

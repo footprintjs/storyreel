@@ -23,11 +23,11 @@ export function regionsOf(plan, t) {
 }
 
 /** The words on the models while they are large enough, turned enough and wholly on the frame: [{text, path, from, to}] on the scene's clock. Whether something stands before them is not known. */
-export function textsOf(built, scene, seconds, drawnAt) {
+export function textsOf(plan, scene, seconds, drawnAt) {
   const lettered = scene.objects.filter(o => o.solids.some(s => s.kind === 'letters'));
   if (!lettered.length) return [];
   const only = lettered.map(o => ({...scene, objects: [{...o, solids: o.solids.filter(s => s.kind === 'letters')}]}));
-  const paths = new Map([...built.plan.cast.map((c, i) => [c.name, `cast[${i}]`]), ...built.plan.props.map((p, i) => [p.name, `props[${i}]`])]), open = new Map(), out = [];
+  const paths = new Map([...plan.cast.map((c, i) => [c.name, `cast[${i}]`]), ...plan.props.map((p, i) => [p.name, `props[${i}]`])]), open = new Map(), out = [];
   const readable = f => {
     const high = Math.hypot(...f.down), wide = Math.hypot(...f.across), w = f.text.length * WIDE * wide, left = f.align === 'middle' ? w / 2 : f.align === 'right' ? w : 0;
     const ends = [-left, w - left].map(k => [f.at[0] + f.across[0] / wide * k, f.at[1] + f.across[1] / wide * k]);

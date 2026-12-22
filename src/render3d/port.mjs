@@ -5,9 +5,10 @@
  *    find({signal}?) → {found: true, version, fingerprint} | {found: false, why, fix}      is it here, and which one is it
  *    draw(job)       → {trouble: null | 'why some frames are missing'}}                    the frames asked for, as files
  *
- *   job = {scene, frames: [{key, camera, eye, at, lit, shown}], dir, size: [w, h], quality, signal, landed(key, file)}
+ *   job = {scene, frames: [{key, camera, eye, at, lit, shown, holes, pictured}], dir, size: [w, h], quality, signal, landed(key, file)}
  *
- * `scene` is footprint-story/scene3d's built scene and each frame what `drawScene3d` gives for its moment. A renderer
+ * `scene` is footprint-story/scene3d's built scene and each frame what `drawScene3d` gives for its moment. The picture on a
+ * sheet is told by a key, and `scene.pictures[key]` is {width, height, bytes, read()}: a PNG, and its pixels. A renderer
  * writes each frame as a whole PNG of exactly `size` (8-bit RGB or RGBA, not interlaced: png.mjs) anywhere in `dir` (a folder of its own) and says so with
  * `landed(key, file)`, which never throws; from then on the file is the store's. It stops when `signal` does: the caller
  * asked it to, or a frame could not be kept. WHY nothing else: where a knee is, when an eye blinks and what the camera

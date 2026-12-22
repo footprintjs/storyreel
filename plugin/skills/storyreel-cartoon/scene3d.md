@@ -39,6 +39,30 @@ console.log(frames.length, fps, `${drawn} drawn, ${kept} there already`);
 nothing, and an edit draws only the frames it changed: change one thing at a time and look. `quality` is `draft`, `good` or
 `best`. A renderer that stops half way loses only its unfinished frames; run it again to go on.
 
+A character with legs walks there on them: `{who: 'robo', at: 1, to: [2, 0, 0], by: 'walk'}`. Leave the seconds out, for its
+legs say how long it takes, and its feet stay where they stand. Its model says where they start (`body.legs`; `robotLimbs`
+of `footprint-story/model3d` makes some). `follow: true` on the shot keeps the camera with it.
+
+## A picture on a screen, and a hole that opens
+
+A flat `sheet` takes a picture, and any part can have a hole that a dial opens: a laptop shows its desktop, then the deck
+melts away from the middle and the board is there. The model says a picture's name; the file is given to whoever draws.
+
+```js file=laptop.mjs
+export const laptop = {unit: 0.01, dials: {opened: 0},
+  paints: {metal: {colour: '#aab2c0', metal: 0.7}, board: '#0b5d45', chip: '#12161f', rim: {colour: '#38d6ff', glow: 9}, desktop: {picture: 'desktop', colour: '#000000', glow: 1}},
+  parts: [{box: [32, 1.2, 22], round: 0.5, at: [0, 2, 0], paint: 'metal', hole: {at: [0, 0.6, 2], r: 0, edge: 'rim', wide: 0.35}, moves: [{by: 'opened', hole: 8}]},
+    {box: [31, 0.3, 21], at: [0, 0.4, 0], paint: 'board'}, {box: [5, 0.5, 5], at: [0, 0.8, 2], paint: 'chip'},
+    {sheet: [30, 17], at: [0, 12, -11], turn: [-12, 0, 0], paint: 'desktop'}]};
+```
+
+- `renderScene3d(scene, {…, pictures: {desktop: 'art/desktop.png'}})`, and in a film `scene3dKit({models, pictures})`. An
+  8-bit PNG; make the sheet its shape. Drawn anew, only the frames that show it are drawn again.
+- `{picture: {of: ['wave 1', 'wave 2'], rate: 12}}` runs through several with the time; `by: 'page'` goes where a dial says.
+- A screen lights itself: `glow: 1` and `colour: '#000000'`. A poster takes the room's light: no `glow`.
+- Open the hole with an act, `{who: 'laptop', at: …, set: {opened: 1}, seconds: 1}`, and look from above, so that what is
+  under it is seen. Give a group the hole when keys or feet stand on the lid: it goes through all of it.
+
 ## In a film
 
 `scene3dKit` makes the scene a world of the recipe, between any two shots, with the voice, captions, music and an
@@ -78,4 +102,4 @@ export const drawnRoom = scene3dKit({models: scene.models, renderer: blenderRend
 - No Blender on the machine: the refusal says how to install it or name it. The sketch always works.
 - One picture to look at: `renderScene3d(scene, {out, renderer, times: [1.7]})`.
 - `node_modules/footprint-storyreel/examples/robot3d.mjs` is a whole one: a robot, a chest, and a video at the end.
-- Not here yet: skin that bends, cloth, hair, pictures on a surface.
+- Not here yet: skin that bends, cloth, hair, a moving film on a screen (give its frames as pictures).
