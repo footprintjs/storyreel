@@ -1,0 +1,70 @@
+/**
+ * A drawn frame read back from its file, at once: its pixels, or a refusal that says what is wrong with the file.
+ *
+ * WHY our own reader: a film's frame is painted in one call, and a canvas decodes a picture later, in its own time: what is
+ * drawn at once is blank. And a file is checked as it is read (its parts' own check sums), so one that was damaged on the
+ * disk is refused here and never shown.
+ */
+import {readFileSync} from 'node:fs';
+import zlib from 'node:zlib';
+
+// Node 22.2 and newer have it; before that the pixels' own sum (inside the packed data) is the only one checked
+const {crc32 = null} = zlib;
+const START = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), CHANNELS = {2: 3, 6: 4};
+
+/** The file's parts: [{type, data}], each checked against its own sum. */
+function* partsOf(bytes, refuse) {
+  for (let at = START.length; at < bytes.length;) {
+    if (at + 12 > bytes.length) refuse('it is cut short');
+    const size = bytes.readUInt32BE(at), end = at + 8 + size;
+    if (end + 4 > bytes.length) refuse('it is cut short');
+    if (crc32 && crc32(bytes.subarray(at + 4, end)) !== bytes.readUInt32BE(end)) refuse('it is damaged');
+    yield {type: bytes.toString('latin1', at + 4, at + 8), data: bytes.subarray(at + 8, end)};
+    at = end + 4;
+  }
+}
+
+/** Each row put back from how it differs from the pixel to its left and the row above it (the five ways a PNG has). */
+function unfiltered(raw, width, height, channels, refuse) {
+  const across = width * channels, out = new Uint8ClampedArray(width * height * 4);
+  let above = new Uint8Array(across), row = new Uint8Array(across), from = 0, to = 0;
+  if (raw.length !== (across + 1) * height) refuse('it does not hold every row');
+  for (let y = 0; y < height; y++) {
+    const way = raw[from++];
+    if (way > 4) refuse('it is damaged');
+    for (let i = 0; i < across; i++) {
+      const left = i >= channels ? row[i - channels] : 0, up = above[i];
+      let v = raw[from++];
+      if (way === 1) v += left;
+      else if (way === 2) v += up;
+      else if (way === 3) v += (left + up) >> 1;
+      else if (way === 4) {
+        const corner = i >= channels ? above[i - channels] : 0, p = left + up - corner, a = Math.abs(p - left), b = Math.abs(p - up), c = Math.abs(p - corner);
+        v += a <= b && a <= c ? left : b <= c ? up : corner;
+      }
+      row[i] = v;
+    }
+    for (let i = 0; i < across; i += channels, to += 4) { out[to] = row[i]; out[to + 1] = row[i + 1]; out[to + 2] = row[i + 2]; out[to + 3] = channels === 4 ? row[i + 3] : 255; }
+    [above, row] = [row, above];
+  }
+  return out;
+}
+
+/** A PNG file's picture: {width, height, data}, `data` four bytes a pixel (red, green, blue, alpha). */
+export function readPicture(file) {
+  const refuse = why => { throw new Error(`the picture ${file} cannot be shown: ${why} — remove it and run it again to draw it anew`); };
+  let bytes, head = null;
+  try { bytes = readFileSync(file); } catch (e) { refuse(e?.code === 'ENOENT' ? 'it is not there any more' : `it cannot be read (${e?.message ?? e})`); }
+  if (!bytes.subarray(0, START.length).equals(START)) refuse('it is not a PNG');
+  const packed = [];
+  for (const {type, data} of partsOf(bytes, refuse)) {
+    if (type === 'IHDR') head = {width: data.readUInt32BE(0), height: data.readUInt32BE(4), depth: data[8], colour: data[9], laced: data[12]};
+    if (type === 'IDAT') packed.push(data);
+  }
+  if (!head || !packed.length) refuse('it holds no picture');
+  const channels = CHANNELS[head.colour];
+  if (!channels || head.depth !== 8 || head.laced) refuse('it is not a plain picture: a renderer must write 8-bit RGB or RGBA, not interlaced');
+  let raw;
+  try { raw = zlib.inflateSync(Buffer.concat(packed), {maxOutputLength: (head.width * channels + 1) * head.height + 1}); } catch { refuse('it is damaged'); }
+  return {width: head.width, height: head.height, data: unfiltered(raw, head.width, head.height, channels, refuse)};
+}
