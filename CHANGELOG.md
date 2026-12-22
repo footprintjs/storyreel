@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- **Fixed**: with motion blur, a part, an edit or a tall video that ended or began at a hard cut beside a world of pictures (a 3D
+  scene) could be refused after its pictures were drawn: a blurred frame reaches a little over the cut, and no picture had been
+  made for that. It is given the world's nearest one, and the pieces on both sides of the cut are drawn again when it changes.
+
 ## 0.56.0 — a 3D scene in a film
 
 - **`footprint-storyreel/kits/scene3d`** (new door) · `scene3dKit({models, renderer?, quality?, width?, dir?, onProgress?})`

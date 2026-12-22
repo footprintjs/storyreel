@@ -7,7 +7,7 @@ import path from 'node:path';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {createCanvas} from '@napi-rs/canvas';
-import {compileFilm, evenTimings} from '../src/index.mjs';
+import {compileFilm, evenTimings, planSegments, segmentKey} from '../src/index.mjs';
 import {prepareRender, makePictures} from '../src/render.mjs';
 import {momentsShown, widthShown} from '../src/worldpictures.mjs';
 import {TRANSITIONS} from '../src/transitions.mjs';
@@ -32,7 +32,7 @@ function standIn({declares = true, returns = null} = {}) {
     log.shown[where] = shown;
     return {hang: 1, sharp: spec.sharp !== false, regionsAt: () => [{box: [700, 300, 900, 500], path: 'thing', name: 'thing'}], pictures: returns ?? {from: `scene ${spec.tone ?? 0}`,
       async make({times, keep = [], dryRun = false, ...job}) { log.jobs.push({where, times, keep, dryRun, ...job}); return {files: times.map(t => `${where} ${spec.tone ?? 0} ${t.toFixed(4)}`), made: {times, fps: job.fps, dryRun}, pictures: times.length, drawn: dryRun ? 0 : times.length, kept: 0}; },
-      key: (spans, made) => [spec.tone ?? 0, made ? [made.fps, made.times.filter(t => spans.some(([a, b]) => t >= a - 1e-6 && t <= b + 1e-6)).length] : null]},
+      key: (spans, made) => (made ? made.times.filter(t => spans.some(([a, b]) => t >= a - 1e-6 && t <= b + 1e-6)).map(t => [spec.tone ?? 0, made.fps, +t.toFixed(4)]) : [spec.tone ?? 0])},
     draw(ctx, t, spot, made) {
       log.sheets.add(ctx.canvas.width);
       if (!made) log.early++;
@@ -76,6 +76,37 @@ test('a freeze, a ramp, a push, motion blur, an intro, a poster and a crop ask f
   for (const [recipe, render = {}] of cases) {
     const {film} = await make({story: {kit: 'still'}, stages, ...recipe}), j = job(t, film, render);
     await makePictures(j); assert.doesNotThrow(() => drawAll(j), JSON.stringify([recipe, Object.keys(render)]));
+  }
+});
+
+/** A film whose second scene, a world of pictures, is cut to and from; it starts `late` seconds after a frame does. */
+async function cutTo(tone, late) {
+  const timings = evenTimings(storyboard), [first] = timings.scenes, recipe = {story: {kit: 'plain'}, stages: [world('b', 'cut', tone), {type: 'world', scene: 'c', enter: 'cut', world: {kit: 'plain'}}]};
+  first.duration = Math.ceil(first.duration * FPS) / FPS + late;
+  return {recipe, film: (await make(recipe, standIn(), {timings})).film};
+}
+const blurred = {motionBlur: {subframes: 2, shutter: 1}};
+
+test('a blurred frame that reaches a world over a hard cut is given the world\'s nearest picture', async t => {
+  for (const late of [.004, .046, .054, .096]) {
+    const {film} = await cutTo(1, late), last = Math.floor(film.clock.start('b') * FPS + 1e-6) + 1, next = Math.ceil(film.clock.start('c') * FPS - 1e-6);
+    // the part before the world, the part after it, and an edit that ends at the cut
+    for (const render of [{from: (last - 4) / FPS, to: last / FPS}, {from: next / FPS, to: (next + 4) / FPS}, {edit: {cuts: [{from: (last - 8) / FPS, to: last / FPS}]}}]) {
+      const j = job(t, film, {...blurred, ...render}); await makePictures(j);
+      assert.doesNotThrow(() => drawAll(j), `${late} ${JSON.stringify(render)}`);
+    }
+  }
+});
+
+test('the pieces on both sides of such a cut are keyed by the pictures their blurred frames show', async t => {
+  for (const late of [.004, .046, .08]) {
+    const [one, two] = await Promise.all([1, 2].map(async tone => {
+      const {film} = await cutTo(tone, late), {recipe} = await cutTo(0, late), j = job(t, film, blurred); await makePictures(j);
+      return {frames: drawAll(j), pieces: planSegments(j.film, {fps: FPS}).map(seg => ({seg, key: segmentKey(j.film, seg, {recipe, storyboard, pixels: blurred, code: 'k', fps: FPS})}))};
+    }));
+    const changed = one.pieces.map(({seg: {f0, f1}}) => one.frames.slice(f0, f1).some((h, i) => h !== two.frames[f0 + i]));
+    assert.ok(changed.filter(Boolean).length > 1, 'the world\'s own piece, and one its first or last moment reaches into');
+    assert.deepEqual(one.pieces.map((p, i) => p.key !== two.pieces[i].key), changed, `${late}: a piece has another key when a frame of it is another, and only then`);
   }
 });
 
