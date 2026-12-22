@@ -21,7 +21,8 @@ puts a scene in a film, with its voice, music and changes of picture). `dryRun: 
 
 `pictures: {poster: 'art/poster.png'}` says what the scene's screens and posters show, by the names its models call them
 (`{sheet: [2, 3], paint: 'print'}`, `paints: {print: {picture: 'poster'}}`): a PNG, 8-bit RGB or RGBA, or its bytes. The
-picture goes on the sheet's front as it is, upright. A name nobody gave a picture is refused before anything is drawn.
+picture goes on the sheet's front as it is, upright. A name nobody gave a picture is refused before anything is drawn, and
+so is a picture that cannot be shown whole. Each is read once, when the scene is, and held until it is drawn.
 
 ## What it promises
 
@@ -56,7 +57,8 @@ picture goes on the sheet's front as it is, upright. A name nobody gave a pictur
 
 A renderer of your own is an object of that shape. It is given shapes, paints, lights and pictures and, for each frame,
 where everything is, which picture is on which sheet (`pictured`) and which holes are open (`holes`: a ball with nothing in
-it, `{at, r}`, and round it a rim `wide` in the paint `object.hole.edge`); it writes one PNG per frame, 8-bit RGB or RGBA, not interlaced. `port.mjs` says exactly what it is given and what it gives back.
+it, `{at, r}`, and round it a rim `wide` in the paint `object.hole.edge`). It writes one PNG per frame, 8-bit RGB or RGBA,
+not interlaced. `port.mjs` says exactly what it is given and what it gives back.
 
 ## Blender
 

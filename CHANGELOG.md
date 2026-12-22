@@ -6,10 +6,13 @@
 
 - **`pictures`** on `renderScene3d` and `scene3dKit`: what a 3D scene's screens, posters and labels show, `{desktop: 'desktop.png'}`
   by the names its models call them (`footprint-story/model3d`'s `sheet` and `picture`). A frame is named by what its
-  pictures hold, so one drawn anew draws again only the frames that show it. A name with no picture given is refused first.
+  pictures hold, so one drawn anew draws again only the frames that show it. A name with no picture given is refused first,
+  and so is a picture that is damaged or of another kind than 8-bit RGB or RGBA.
 - **A hole that opens in a part**, with a glowing rim, and shows what is behind it: drawn by Blender and by the sketch.
 - **The sketch shows the nearest face at every pixel.** It ordered whole faces before, so a long thing beside a small one
-  could be drawn the wrong way round. Words are drawn in perspective.
+  could be drawn the wrong way round. Words are drawn in perspective, and one hidden behind something is no longer read by
+  `storyreel check`. It costs more: about 20 to 40 ms of processor a frame at 1600 × 900 where it was under 10, about
+  100 ms at 3840 × 2160, and more for each large sheet of glass.
 - **A renderer of your own** is also given `scene.pictures`, and for each frame `pictured` and `holes`.
 - Every 3D frame is drawn once more after this update: the renderers changed.
 - Needs `footprint-story ^0.50.0`. With it a body walks on its own legs (`by: 'walk'`).

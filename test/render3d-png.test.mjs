@@ -5,7 +5,7 @@ import {readFileSync, truncateSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import {createCanvas} from '@napi-rs/canvas';
-import {readPicture} from '../src/render3d/png.mjs';
+import {readPicture, sizeIn} from '../src/render3d/png.mjs';
 import {tempDir} from './tmp.mjs';
 
 // The sum of a part, worked out here on its own (Node 22.0 and 22.1 have no zlib.crc32).
@@ -56,8 +56,19 @@ test('a file that is not a whole plain picture is refused, with why and what to 
   const cut = file(t, good); truncateSync(cut, good.length - 20);
   for (const [f, why] of [[cut, /cut short/], [file(t, damaged), sums ? /damaged/ : /cannot be shown/], [file(t, Buffer.from('not a picture')), /not a PNG/], [path.join(tempDir('png', t), 'gone.png'), /not there any more/],
     [file(t, Buffer.concat([START, part('IEND', Buffer.alloc(0))])), /holds no picture/], [file(t, written({width: 4, height: 4, channels: 3, ways: [0], rows: 3})), /every row/], [file(t, written({width: 4, height: 4, channels: 3, ways: [0], rows: 9})), /damaged|every row/],
-    [file(t, written({width: 4, height: 4, channels: 3, ways: [0], laced: 1})), /not interlaced/], [file(t, written({width: 4, height: 4, channels: 3, ways: [0], depth: 16})), /8-bit/], [file(t, written({width: 4, height: 4, channels: 1, ways: [0], colour: 3})), /8-bit RGB or RGBA/]]) {
+    [file(t, written({width: 4, height: 4, channels: 3, ways: [0], laced: 1})), /interlaced/], [file(t, written({width: 4, height: 4, channels: 3, ways: [0], depth: 16})), /8-bit/], [file(t, written({width: 4, height: 4, channels: 1, ways: [0], colour: 3})), /8-bit RGB or RGBA/]]) {
     assert.throws(() => readPicture(f), e => why.test(e.message) && /remove it and run it again/.test(e.message) && e.message.includes(f), String(why));
   }
   assert.equal(readFileSync(file(t, good)).length, good.length);
+});
+
+test('the size of a picture is given only when the whole of it can be shown, though its parts\' sums are right', () => {
+  const said = bytes => { try { return sizeIn(bytes, why => { throw new Error(why); }, 100); } catch (e) { return e.message; } }, one = {width: 4, height: 3, channels: 3, ways: [0]};
+  const made = (head, rows) => Buffer.concat([START, part('IHDR', head), part('IDAT', rows), part('IEND', Buffer.alloc(0))]), head = (w, h) => { const b = Buffer.alloc(13); b.writeUInt32BE(w, 0); b.writeUInt32BE(h, 4); b.set([8, 2], 8); return b; };
+  assert.deepEqual(said(written(one)), {width: 4, height: 3});
+  assert.equal(said(made(head(4, 3), Buffer.from('no rows at all'))), 'it is damaged'); assert.equal(said(made(head(4, 3), zlib.deflateSync(Buffer.alloc(20)))), 'it does not hold every row');
+  assert.equal(said(made(head(4, 3), zlib.deflateSync(Buffer.alloc(39, 9)))), 'it is damaged', 'a row written in no way there is');
+  for (const [w, h] of [[0, 3], [4, 0]]) assert.equal(said(made(head(w, h), zlib.deflateSync(Buffer.alloc(0)))), 'it holds no picture');
+  assert.equal(said(made(head(4, 3).subarray(0, 6), zlib.deflateSync(Buffer.alloc(39)))), 'it holds no picture', 'a head cut short');
+  assert.equal(said(written({...one, width: 101})), 'it is 101 × 3, and 100 pixels a side is the most');
 });

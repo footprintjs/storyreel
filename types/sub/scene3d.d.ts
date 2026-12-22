@@ -45,4 +45,4 @@ export interface Scene3dKitOptions {
 /** The kit: pass it in `kits`; a world stage or the story names it (`kit: 'scene3d'`). */
 export function scene3dKit(options?: Scene3dKitOptions): ContextKit;
 /** The world itself, for a kit of your own that wraps this one: every option given. */
-export function compileScene3d(spec: Scene3dSpec, context: KitContext, options: Required<Pick<Scene3dKitOptions, 'models' | 'pictures' | 'renderer' | 'quality'>> & Pick<Scene3dKitOptions, 'width' | 'dir' | 'onProgress'>): StoryWorld;
+export function compileScene3d(spec: Scene3dSpec, context: KitContext, options: Required<Pick<Scene3dKitOptions, 'models' | 'renderer' | 'quality'>> & Pick<Scene3dKitOptions, 'pictures' | 'width' | 'dir' | 'onProgress'>): StoryWorld;

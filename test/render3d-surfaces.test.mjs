@@ -7,7 +7,7 @@ import {chmodSync, readFileSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {blenderRenderer, renderScene3d, sketchRenderer} from '../src/render3d/index.mjs';
-import {pictureIn, readPicture} from '../src/render3d/png.mjs';
+import {pictureIn, readPicture, sizeIn} from '../src/render3d/png.mjs';
 import {paintSketch, sketchbook} from '../src/render3d/sketch/index.mjs';
 import {tempDir} from './tmp.mjs';
 
@@ -28,7 +28,7 @@ const refuse = why => { throw new Error(why); };
 /** What the sketch puts at pixels of one frame, the camera straight ahead and ten back unless told: names of colours. */
 function seen(objects, places, points, {pictures = {}, paints = {}, ...frame} = {}) {
   const canvas = createCanvas(...SIZE), ctx = canvas.getContext('2d'), glow = colour => ({colour, show: 1, glow: 0});
-  paintSketch(ctx, {paints: {lid: glow('#ff0000'), under: glow('#0000ff'), rim: {...glow('#ffff00')}, screen: {...glow('#ffffff'), picture: true}, ...paints}, objects, sky: '#000000', pictures: Object.fromEntries(Object.entries(pictures).map(([k, b]) => [k, {read: () => pictureIn(b, refuse)}]))},
+  paintSketch(ctx, {paints: {lid: glow('#ff0000'), under: glow('#0000ff'), rim: {...glow('#ffff00')}, screen: {...glow('#ffffff'), picture: true}, ...paints}, objects, sky: '#000000', pictures: Object.fromEntries(Object.entries(pictures).map(([k, b]) => [k, {...sizeIn(b, refuse), read: () => pictureIn(b, refuse)}]))},
     {camera: {target: [0, 0, 0], focal: 1, shift: [0, 0]}, eye: [0, 0, 10], at: places, lit: {}, shown: {}, holes: {}, pictured: {}, ...frame}, SIZE, sketchbook());
   return points.map(([x, y]) => [...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)]);
 }
@@ -55,6 +55,33 @@ test('where a picture is clear its paint\'s own colour shows, and a glowing one 
   const half = fields(['#ff0000', null, null, '#ff0000']), at = more => seen([sheet], {screen: HERE}, CORNERS, {pictures: {half}, pictured: {screen: 'half'}, paints: {screen: {colour: '#0000ff', show: 1, glow: 0, picture: true}}, ...more});
   assert.deepEqual(at().map(named), ['red', 'blue', 'blue', 'red']);
   assert.deepEqual(at({lit: {screen: 1}})[0], [255, 0, 0]); assert.ok(at()[0][0] < 250, 'a poster takes the room\'s light');
+});
+
+test('the very edge of a picture is the picture, or what is beside it: never a line of its own', async t => {
+  // seen straight on at these sizes a column of dots stands on the sheet's edge, to the last bit
+  const white = fields(['#ffffff', '#ffffff', '#ffffff', '#ffffff']), model = {paints: {print: {picture: 'white', colour: '#ffffff', glow: 1}}, parts: [{sheet: [0.7, 1], at: [0, 0.6, 0], paint: 'print'}]};
+  for (const width of [480, 800]) {
+    const {frames} = await renderScene3d({seconds: 0.1, fps: 10, frame: [1600, 900], models: {card: model}, props: [{name: 'card', model: 'card'}], look: {sky: '#ffffff'}, shots: [{at: 0, on: 'card', from: {azimuth: 0, elevation: 0}, size: 0.5}]}, {out: tempDir('surf', t), renderer: sketchRenderer(), width, pictures: {white}});
+    const {data} = readPicture(frames[0]); let dark = 0; for (let i = 0; i < data.length; i += 4) if (data[i] < 200) dark++;
+    assert.equal(dark, 0, `white on white, ${width} across`);
+  }
+});
+
+test('glass is seen through wherever it leans: what is behind it is there first, a picture or a lid with a hole too', () => {
+  // leaning, its top is far behind the sheet and its middle is before it: by its furthest corner it would go on first
+  const c = Math.cos(0.9), s = Math.sin(0.9), leaning = [1, 0, 0, 0, c, -s, 0, s, c, 0, -1.2, 2], pane = {name: 'pane', paint: 'glass', solids: [{kind: 'block', size: [9, 9, 0.02], m: HERE}]}, glass = {glass: {colour: '#0000ff', show: 0.5, glow: 1}};
+  const red = fields(['#ff0000', '#ff0000', '#ff0000', '#ff0000']), at = (objects, more) => seen(objects, {pane: leaning, screen: HERE, lid: HERE}, [[80, 52]], {paints: glass, lit: {screen: 1, lid: 1}, ...more})[0];
+  for (const order of [[pane, sheet], [sheet, pane]]) { const [r, , b] = at(order, {pictures: {red}, pictured: {screen: 'red'}}); assert.ok(r > 100 && r < 200 && b > 100, `the picture, through the pane: ${r}, ${b}`); }
+  const [r, , b] = at([pane, {...lid, paint: 'lid'}], {holes: {lid: {at: [3, 0, 0], r: 1, wide: 0, glow: 0}}}); assert.ok(r > 100 && r < 240 && b > 100, `the lid, through the pane: ${r}, ${b}`);
+});
+
+test('a frame is painted in as many pixels as it is given, a few rows of it at a time', () => {
+  const book = sketchbook(), scene = {paints: {screen: {colour: '#ffffff', show: 1, glow: 0, picture: true}}, objects: [sheet], sky: '#000000', pictures: {four: {...sizeIn(FOUR, refuse), read: () => pictureIn(FOUR, refuse)}}};
+  const frame = {camera: {target: [0, 0, 0], focal: 1, shift: [0, 0]}, eye: [0, 0, 10], at: {screen: HERE}, lit: {screen: 1}, shown: {}, holes: {}, pictured: {screen: 'four'}};
+  const on = (size, scale) => { const canvas = createCanvas(...size), ctx = canvas.getContext('2d'); ctx.scale(scale, scale); paintSketch(ctx, scene, frame, size.map(v => v / scale), book); return Buffer.from(canvas.data()); }, held = () => book.dots.near.length;
+  const large = on([640, 360], 1), dots = held();
+  assert.ok(on([640, 360], 4).equals(large), 'a frame of 160 × 90 on a canvas four times as fine is as sharp as one of 640 × 360');
+  on([640, 1440], 1); assert.equal(held(), dots, 'four times the rows, and no more is held');
 });
 
 const lid = {name: 'lid', paint: 'lid', hole: {edge: 'rim'}, solids: [{kind: 'block', size: [10, 6, 0.4], m: HERE}]}, under = {name: 'under', paint: 'under', solids: [{kind: 'block', size: [8, 4, 0.4], m: HERE}]};
@@ -91,6 +118,22 @@ test('a scene shows the files it is given, and a frame is named by what they hol
   assert.equal((await drawn(t, out, {print: file}, renamed)).drawn, 0, 'nor is its name part of the picture');
   writeFileSync(file, fields(['#ff0000', '#00ff00', '#0000ff', '#ffffff']));
   assert.equal((await drawn(t, out, {poster: file})).drawn, 1, 'drawn anew under the same name');
+});
+
+test('bytes are taken as they are when they are given: filled anew while the scene is drawn, they change nothing', async t => {
+  const out = tempDir('surf', t), green = fields(['#00ff00', '#00ff00', '#00ff00', '#00ff00']), red = fields(['#ff0000', '#ff0000', '#ff0000', '#ff0000']), given = Buffer.from(green);
+  assert.equal(red.length, green.length);
+  const asked = drawn(t, out, {poster: given}); red.copy(given);
+  const middle = ({frames}) => { const {data} = readPicture(frames[0]), i = (45 * SIZE[0] + 80) * 4; return named([...data.slice(i, i + 3)]); };
+  assert.equal(middle(await asked), 'green'); const again = await drawn(t, out, {poster: green}); assert.deepEqual([again.drawn, middle(again)], [0, 'green']);
+  assert.equal(middle(await drawn(t, out, {poster: given})), 'red');
+});
+
+test('a picture may have any name a model can call it', async t => {
+  const odd = structuredClone(poster); odd.paints.print.picture = '__proto__';
+  assert.equal((await drawn(t, tempDir('surf', t), JSON.parse('{"__proto__": "nowhere.png"}'), odd).catch(e => e)).message.includes('the picture "__proto__" (nowhere.png) cannot be shown'), true);
+  const file = path.join(tempDir('art', t), 'odd.png'); writeFileSync(file, FOUR);
+  assert.equal((await drawn(t, tempDir('surf', t), JSON.parse(JSON.stringify({x: file}).replace('"x"', '"__proto__"')), odd)).drawn, 1);
 });
 
 test('only the frames that show a changed picture are drawn again', async t => {

@@ -37,7 +37,7 @@ function planned(spec, {clock, shown, where}, models, pictures) {
 }
 
 /** The world: `spec` the recipe's entry, `context` the kit context, `options` the kit's. */
-export function compileScene3d(spec, context, {models, pictures: given, renderer, quality, width, dir, onProgress}) {
+export function compileScene3d(spec, context, {models, pictures: given = {}, renderer, quality, width, dir, onProgress}) {
   const {shown, where} = context, {scene, plan, sheets, drawing, drawnAt, local} = planned(spec, context, models, given), book = sketchbook();
   // the pictures as they are now: a render draws the ones the film was compiled with
   const read = Object.fromEntries(Object.entries(sheets.keys).map(([name, key]) => [name, sheets.shown[key].bytes]));

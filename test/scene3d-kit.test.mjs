@@ -10,6 +10,7 @@ import {compileFilm, evenTimings, makeFilm, previewChanges} from '../src/index.m
 import {makePictures, prepareRender, renderFilm} from '../src/render.mjs';
 import {scene3dKit} from '../src/kits/scene3d/index.mjs';
 import {sceneFor, wordsFor} from '../src/kits/scene3d/read.mjs';
+import {REVIEW_CHECKS, reviewPart, wordsAt} from '../src/review.mjs';
 import {unlocked} from '../src/approval.mjs';
 import {kineticKit} from '../src/kits/kinetic/index.mjs';
 import {lamp as floorLamp} from '../examples/room3d/lamp.mjs';
@@ -77,6 +78,17 @@ test('each thing is named where it is, so a camera frames it and a check finds i
   const [x0, y0, x1, y1] = named.lamp.box; assert.ok(x0 > 0 && x1 < 800 && y0 > 0 && y1 < 900 && x1 - x0 > 40, `the lamp, on the left: ${named.lamp.box}`);
   const read = film.lines.filter(l => l.text === 'OPEN');
   assert.deepEqual(read.map(l => l.path), ['stages[0].world.props[2]'], 'the sign is a line to read'); assert.ok(read[0].to <= film.clock.at(['light', 'we all']) + 0.3, 'until the camera goes behind it');
+});
+
+test('the words on a model are read where they stand, sketched as they are: faint ones are found, hidden ones are not there', async () => {
+  const signs = ink => ({models: {sign: {...sign, paints: {...sign.paints, ink: {colour: ink}}}}}), world = azimuth => entry({props: [{name: 'shop', model: 'sign'}], acts: [], look: {sky: '#ffffff'}, shots: [{on: 'shop', from: {azimuth, elevation: 5}, size: 0.6}]});
+  const film = await compileFilm(films(world(0), {kit: signs('#1b2330')})), t = film.clock.at(['light', 'we all']), [open, ...more] = wordsAt(film, t).filter(w => w.text === 'OPEN');
+  assert.equal(more.length, 0); assert.equal(open.alpha, 1);
+  const px = pixels(film, t), ink = [1600, 900, 0, 0]; for (let i = 0; i < px.length; i += 4) if (px[i] < 90 && px[i + 1] < 90 && px[i + 2] < 90) { const x = (i / 4) % 1600, y = Math.floor(i / 6400); [x, y].forEach((v, k) => { ink[k] = Math.min(ink[k], v); ink[k + 2] = Math.max(ink[k + 2], v); }); }
+  assert.ok(open.box.every((v, i) => Math.abs(v - ink[i]) < 8), `read at ${open.box}, drawn at ${ink}`);
+  assert.deepEqual(wordsAt(await compileFilm(films(world(180), {kit: signs('#1b2330')})), t).filter(w => w.text === 'OPEN'), [], 'from behind, the board hides them');
+  const faint = async ink => (await reviewPart(await compileFilm(films(world(0), {kit: signs(ink)})), {from: t - 0.3, to: t + 0.3, checks: {contrast: REVIEW_CHECKS.contrast}})).findings.filter(f => f.kind === 'contrast' && f.what.includes('OPEN')).length;
+  assert.deepEqual([await faint('#1b2330'), await faint('#d8ccb6')], [0, 1]);
 });
 
 test('what the planner found is said of the film, at its moment, with its fix', async () => {

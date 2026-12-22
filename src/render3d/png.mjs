@@ -26,13 +26,11 @@ function* partsOf(bytes, refuse) {
 }
 
 /** Each row put back from how it differs from the pixel to its left and the row above it (the five ways a PNG has). */
-function unfiltered(raw, width, height, channels, refuse) {
+function unfiltered(raw, {width, height, channels}) {
   const across = width * channels, out = new Uint8ClampedArray(width * height * 4);
   let above = new Uint8Array(across), row = new Uint8Array(across), from = 0, to = 0;
-  if (raw.length !== (across + 1) * height) refuse('it does not hold every row');
   for (let y = 0; y < height; y++) {
     const way = raw[from++];
-    if (way > 4) refuse('it is damaged');
     for (let i = 0; i < across; i++) {
       const left = i >= channels ? row[i - channels] : 0, up = above[i];
       let v = raw[from++];
@@ -57,24 +55,41 @@ function openedPng(given, refuse) {
   let head = null;
   if (!bytes.subarray(0, START.length).equals(START)) refuse('it is not a PNG');
   for (const {type, data} of partsOf(bytes, refuse)) {
-    if (type === 'IHDR') head = {width: data.readUInt32BE(0), height: data.readUInt32BE(4), depth: data[8], colour: data[9], laced: data[12]};
+    if (type === 'IHDR' && data.length === 13) head = {width: data.readUInt32BE(0), height: data.readUInt32BE(4), depth: data[8], colour: data[9], laced: data[12]};
     if (type === 'IDAT') packed.push(data);
   }
-  if (!head || !packed.length) refuse('it holds no picture');
+  if (!(head?.width && head.height) || !packed.length) refuse('it holds no picture');
   const channels = CHANNELS[head.colour];
-  if (!channels || head.depth !== 8 || head.laced) refuse('it is not a plain picture: a renderer must write 8-bit RGB or RGBA, not interlaced');
+  if (!channels || head.depth !== 8 || head.laced) refuse('it is not 8-bit RGB or RGBA, or it is interlaced');
   return {width: head.width, height: head.height, channels, packed};
 }
 
-/** How large the picture in a PNG's bytes is, {width, height}, its parts whole; `refuse` is told what is wrong, and throws. */
-export function sizeIn(bytes, refuse) { const {width, height} = openedPng(bytes, refuse); return {width, height}; }
+/** Its rows unpacked, as they were filtered: every one there, and their own sum right. */
+function rowsOf({width, height, channels, packed}, refuse) {
+  const across = width * channels + 1;
+  let raw;
+  try { raw = zlib.inflateSync(Buffer.concat(packed), {maxOutputLength: across * height + 1}); } catch { refuse('it is damaged'); }
+  if (raw.length !== across * height) refuse('it does not hold every row');
+  for (let at = 0; at < raw.length; at += across) if (raw[at] > 4) refuse('it is damaged');
+  return raw;
+}
+
+/**
+ * How large the picture in a PNG's bytes is, {width, height}; `refuse` is told what is wrong with it, and throws. No wider
+ * or higher than `most`. WHY it is unpacked for that: its size stands at its start, and what is damaged further on would be
+ * found while a scene is drawn, or drawn by a program that says nothing of it.
+ */
+export function sizeIn(bytes, refuse, most = Infinity) {
+  const opened = openedPng(bytes, refuse), {width, height} = opened;
+  if (width > most || height > most) refuse(`it is ${width} × ${height}, and ${most} pixels a side is the most`);
+  rowsOf(opened, refuse);
+  return {width, height};
+}
 
 /** The picture in a PNG's bytes: {width, height, data}, `data` four bytes a pixel (red, green, blue, alpha). */
 export function pictureIn(bytes, refuse) {
-  const {width, height, channels, packed} = openedPng(bytes, refuse);
-  let raw;
-  try { raw = zlib.inflateSync(Buffer.concat(packed), {maxOutputLength: (width * channels + 1) * height + 1}); } catch { refuse('it is damaged'); }
-  return {width, height, data: unfiltered(raw, width, height, channels, refuse)};
+  const opened = openedPng(bytes, refuse);
+  return {width: opened.width, height: opened.height, data: unfiltered(rowsOf(opened, refuse), opened)};
 }
 
 /** A drawn frame's file read as a picture. */
