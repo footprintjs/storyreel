@@ -16,6 +16,7 @@ sys.dont_write_bytecode = True   # nothing is written beside an installed packag
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import look  # noqa: E402
 import shapes  # noqa: E402
+import soft  # noqa: E402
 
 job = json.load(open(sys.argv[sys.argv.index('--') + 1], encoding='utf-8'))
 scale, scene = job['scale'], None
@@ -64,6 +65,7 @@ def setting_up():
     r.resolution_x, r.resolution_y, r.resolution_percentage = *job['size'], 100
     r.image_settings.file_format, r.image_settings.color_mode = 'PNG', 'RGB'
     r.dither_intensity = 0
+    r.hair_type = 'STRIP'
     scene.view_settings.view_transform = 'AgX'
     scene.view_settings.look = 'AgX - Medium High Contrast'
     scene.view_settings.exposure = job['bright']
@@ -71,8 +73,15 @@ def setting_up():
 
 def building():
     fonts = {kind: bpy.data.fonts.load(path) for kind, path in job['fonts'].items() if path}
-    paints, things, dials = {}, {}, {}
+    paints, things, dials, bends = {}, {}, {}, {}
     for o in job['objects']:
+        first = o['solids'][0]
+        if first['kind'] == 'skin':
+            bends[o['name']] = soft.Skin(scene, o['name'], first, job['paints'], scale, job['quality']['name'])
+            continue
+        if first['kind'] == 'cloth':
+            bends[o['name']] = soft.Cloth(scene, o['name'], first, job['paints'][o['paint']], scale)
+            continue
         mesh, paint = shapes.mesh_of(o['name'], o['solids'], fonts), job['paints'][o['paint']]
         if paint.get('picture') or o.get('hole'):
             made, dials[o['name']] = look.material(o['name'], paint, scale, o.get('hole'), job['paints'])
@@ -94,7 +103,7 @@ def building():
     scene.camera = camera
     lens.sensor_fit, lens.sensor_height = 'VERTICAL', 24
     lens.clip_start, lens.clip_end = 0.01, 1000
-    return things, camera, {o['name']: job['paints'][o['paint']] for o in job['objects']}, dials
+    return things, camera, {o['name']: job['paints'][o['paint']] for o in job['objects']}, dials, bends
 
 
 images = {}
@@ -116,6 +125,18 @@ def surfaces(frame, dials):
                 own.open((0, 0, 0), -1, 0, 0)
     for key in [k for k, image in images.items() if image.users == 0]:
         bpy.data.images.remove(images.pop(key))
+
+
+def bending(frame, bends, painted, last):
+    """A skin's bones and a cloth's points, as this frame has them."""
+    for name, own in bends.items():
+        numbers, show = frame['at'].get(name), frame['shown'].get(name, 1)
+        for thing in own.things:
+            thing.hide_render = numbers is None or show <= 0
+            thing.color = (frame['lit'].get(name, painted[name]['glow']), 0, 0, show * painted[name]['show'])
+        if numbers is not None and last.get(name) != numbers:
+            own.pose(numbers)
+            last[name] = numbers
 
 
 def pose(frame, things, camera, painted, last):
@@ -142,12 +163,13 @@ def pose(frame, things, camera, painted, last):
 
 started = time.time()
 setting_up()
-things, camera, painted, dials = building()
-print(f'BUILT {len(things)} objects in {time.time() - started:.1f}s', flush=True)
+things, camera, painted, dials, bends = building()
+print(f'BUILT {len(things) + len(bends)} objects in {time.time() - started:.1f}s', flush=True)
 last = {}
 for frame in job['frames']:
     began = time.time()
     pose(frame, things, camera, painted, last)
+    bending(frame, bends, painted, last)
     surfaces(frame, dials)
     done = os.path.join(job['dir'], frame['key'] + '.png')
     # saved by us, not by the render: Blender reads {…} in an output path as something to fill in, and a folder may be called that
