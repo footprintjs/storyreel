@@ -76,15 +76,14 @@ def building():
     paints, things, dials, bends = {}, {}, {}, {}
     for o in job['objects']:
         first = o['solids'][0]
-        if first['kind'] == 'skin':
-            bends[o['name']] = soft.Skin(scene, o['name'], first, job['paints'], scale, job['quality']['name'])
-            continue
-        if first['kind'] == 'cloth':
-            bends[o['name']] = soft.Cloth(scene, o['name'], first, job['paints'][o['paint']], scale)
+        if first['kind'] in ('skin', 'cloth'):
+            own = soft.Skin(scene, o['name'], first, job['paints'], scale, job['quality']['name'], o.get('hole')) if first['kind'] == 'skin' else soft.Cloth(scene, o['name'], first, job['paints'][o['paint']], scale, o.get('hole'), job['paints'])
+            bends[o['name']], dials[o['name']] = own, own.dials
             continue
         mesh, paint = shapes.mesh_of(o['name'], o['solids'], fonts), job['paints'][o['paint']]
         if paint.get('picture') or o.get('hole'):
-            made, dials[o['name']] = look.material(o['name'], paint, scale, o.get('hole'), job['paints'])
+            made, own = look.material(o['name'], paint, scale, o.get('hole'), job['paints'])
+            dials[o['name']] = [own]
         else:
             if o['paint'] not in paints:
                 paints[o['paint']], _ = look.material(o['paint'], paint, scale)
@@ -111,7 +110,7 @@ images = {}
 
 def surfaces(frame, dials):
     """The pictures and the holes of one frame. A picture is read when it is first shown and let go when nothing shows it."""
-    for name, own in dials.items():
+    for name, own in ((name, own) for name, all_of in dials.items() for own in all_of):
         key, hole = frame['pictured'].get(name), frame['holes'].get(name)
         if key is not None:
             if key not in images:

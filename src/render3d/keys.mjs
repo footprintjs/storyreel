@@ -1,6 +1,6 @@
 /**
  * A frame's name says everything its picture depends on, and nothing else: the shapes, the paints and the lights, where
- * each thing is, the holes in them, the pictures on them (by what those hold), the camera, the size, the quality, and what
+ * each thing is and how it is bent, the holes in them, the pictures on them (by what those hold), the camera, the size, the quality, and what
  * drew it (its name and its fingerprint: two renderers may well give the same one). So two moments that look the same are
  * drawn once, an edit redraws only the frames it changes, and a frame found by its name needs no other check that it is the
  * right one.

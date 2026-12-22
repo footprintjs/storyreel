@@ -8,7 +8,10 @@
  *   job = {scene, frames: [{key, camera, eye, at, lit, shown, holes, pictured}], dir, size: [w, h], quality, signal,
  *          landed(key, file)}
  *
- * `scene` is footprint-story/scene3d's built scene and each frame what `drawScene3d` gives for its moment. The picture on a
+ * `scene` is footprint-story/scene3d's built scene and each frame what `drawScene3d` gives for its moment. `at[object]` is
+ * twelve numbers, its place; for a skin twelve for each of its bones (`bentBy` of footprint-story/scene3d gives its points),
+ * and for a cloth its points themselves. A skin's fur is how long it is and which way it lies at each point: how many hairs
+ * are drawn is the renderer's own affair, and the only thing about it that is. The picture on a
  * sheet is told by a key, and `scene.pictures[key]` is {width, height, bytes, read()}: a PNG, and its pixels. A renderer
  * writes each frame as a whole PNG of exactly `size` (8-bit RGB or RGBA, not interlaced: png.mjs) anywhere in `dir` (a
  * folder of its own) and says so with `landed(key, file)`, which never throws; from then on the file is the store's. It

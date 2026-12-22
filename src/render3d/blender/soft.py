@@ -34,7 +34,7 @@ def _told(mesh, name, values, kind='FLOAT_COLOR', of='POINT'):
 class Skin:
     """One surface: where its points are when made, and the shares of its bones and its paints in each."""
 
-    def __init__(self, scene, name, solid, paints, scale, quality):
+    def __init__(self, scene, name, solid, paints, scale, quality, hole=None):
         self.scale = scale
         self.points, self.faces = np.array(solid['points']).reshape(-1, 3), np.array(solid['faces'], dtype=np.int64).reshape(-1, 4)
         count = len(self.points)
@@ -43,12 +43,17 @@ class Skin:
         blend = lambda rows: (np.array(rows, dtype=np.float64)[of] * share[..., None]).sum(1)   # noqa: E731
         colour, feel = blend([look.linear(p['colour']) for p in own]), blend([(p['rough'], p['metal'], p.get('soft') or 0) for p in own])
         self.mesh = _mesh(name, self.points, self.faces)
-        _told(self.mesh, 'colour', colour); _told(self.mesh, 'feel', feel); _told(self.mesh, 'fuzz', blend([[p.get('fuzz') or 0] * 3 for p in own]))
-        self.mesh.materials.append(look.skin_material(name, scale))
+        _told(self.mesh, 'colour', colour); _told(self.mesh, 'feel', feel)
+        for told in ('fuzz', 'glow'):
+            _told(self.mesh, told, blend([[p.get(told) or 0] * 3 for p in own]))
+        made, dials = look.skin_material(name, scale, hole, paints)
+        self.mesh.materials.append(made)
         self.things = [bpy.data.objects.new(name, self.mesh)]
-        self.fur = Fur(name, self, solid['fur'], own, blend, colour, quality) if solid.get('fur') else None
+        self.fur, self.dials = Fur(name, self, solid['fur'], own, blend, colour, quality) if solid.get('fur') else None, [dials]
         if self.fur:
-            self.things.append(bpy.data.objects.new(f'{name} fur', self.fur.hairs))
+            made, dials = look.fur_material(name, hole, paints)
+            self.fur.hairs.materials.append(made)
+            self.things.append(bpy.data.objects.new(f'{name} fur', self.fur.hairs)); self.dials.append(dials)
         for thing in self.things:
             scene.collection.objects.link(thing)
 
@@ -86,7 +91,9 @@ class Fur:
         ways = blend([(f['wild'], f['curl'], 0) for f in own])
         a, b, c, d = (skin.points[skin.faces[:, i]] for i in range(4))
         want = np.linalg.norm(np.cross(c - a, d - b), axis=1) / 2 * many[skin.faces, 0].mean(1) * (long[skin.faces].mean(1) > 0) * share
-        want *= min(1, MOST_HAIRS / max(1, want.sum()))
+        if want.sum() > MOST_HAIRS:
+            print(f'NOTE {name}: {MOST_HAIRS} hairs are drawn of {want.sum():.0f}, thicker ones or less `full` need fewer', flush=True)
+            want *= MOST_HAIRS / want.sum()
         self.face = np.repeat(np.arange(len(want)), np.floor(want + rng.random(len(want))).astype(int))
         n = self.n = len(self.face)
         u, v = rng.random(n), rng.random(n)
@@ -99,7 +106,7 @@ class Fur:
         size = np.maximum(self.long.mean() * 0.42, 1e-9)
         wander = np.stack([np.sin(root[:, 1] / size * 0.9 + 1), np.sin(root[:, 2] / size * 1.1 + 2), np.sin(root[:, 0] / size * 0.8)], 1) * 0.8 + rng.normal(0, 0.3, (n, 3))
         _, tuft = np.unique(np.floor(root / size + wander).astype(np.int64), axis=0, return_inverse=True)
-        self.tuft, self.tufts, self.pull = tuft.ravel(), np.maximum(np.bincount(tuft.ravel()), 1), size * 1.1
+        self.tuft, self.tufts, self.pull = tuft.ravel(), np.maximum(np.bincount(tuft.ravel()), 1), np.minimum(size * 1.1, self.long * 0.5)[:, None]
         self.gathers = (0.35 + 0.4 * rng.random(len(self.tufts)))[self.tuft]
         self.hairs = bpy.data.hair_curves.new(f'{name} fur')
         if n:
@@ -108,8 +115,7 @@ class Fur:
         thin = self.at_roots(many[:, 1])[:, None] * (0.94 * (1 - self.along) ** 0.8 + 0.06)[None] / 2 * wider
         self.thin = thin
         tint = np.clip(self.at_roots(colour) * (0.82 + 0.36 * rng.random((n, 1))), 0, 1)
-        _told(self.hairs, 'colour', tint, of='CURVE')
-        self.hairs.materials.append(look.fur_material(name))
+        _told(self.hairs, 'colour', tint, of='CURVE'); _told(self.hairs, 'glow', self.at_roots(blend([[p['glow']] * 3 for p in paints])), of='CURVE')
         self.sized = None
 
     def at_roots(self, values):
@@ -149,19 +155,22 @@ class Fur:
 class Cloth:
     """A sheet whose points a frame gives. Drawn smooth between them, and as thick as it is said to be."""
 
-    def __init__(self, scene, name, solid, paint, scale):
+    def __init__(self, scene, name, solid, paint, scale, hole=None, paints=None):
         self.scale = scale
-        across, down = solid['across'], solid['down']
+        across, down, (wide, high) = solid['across'], solid['down'], solid['size']
         i, j = np.meshgrid(np.arange(across - 1), np.arange(down - 1))
         at = (j * across + i).ravel()
         self.mesh = _mesh(name, np.zeros((across * down, 3)), np.stack([at + across, at + across + 1, at + 1, at], 1))
-        self.mesh.materials.append(look.material(name, paint, scale)[0])
+        x, y = np.meshgrid((np.arange(across) / (across - 1) - 0.5) * wide, (0.5 - np.arange(down) / (down - 1)) * high)
+        _told(self.mesh, 'flat', turned_up(np.stack([x.ravel(), y.ravel(), np.zeros(across * down)], 1)))
+        made, dials = look.material(name, {**paint, 'bends': True}, scale, hole, paints)
+        self.mesh.materials.append(made)
         thing = bpy.data.objects.new(name, self.mesh)
         scene.collection.objects.link(thing)
         smooth, body = thing.modifiers.new('smooth', 'SUBSURF'), thing.modifiers.new('body', 'SOLIDIFY')
         smooth.levels = smooth.render_levels = 2
-        body.offset, self.body, self.wide, self.thick, self.across = 0, body, solid['size'][0], solid['thick'], across
-        self.things = [thing]
+        body.offset, self.body, self.wide, self.thick, self.across = 0, body, wide, solid['thick'], across
+        self.things, self.dials = [thing], [dials]
 
     def pose(self, numbers):
         points = np.array(numbers, dtype=np.float64).reshape(-1, 3)

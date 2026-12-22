@@ -1,0 +1,105 @@
+// What bends in a drawn 3D scene (src/render3d): a skin where its bones have it, its paints running into one another, a cloth
+// where its points are, and fur. The sketch is judged by single pixels; Blender by what it is given, and by a real one when
+// STORYREEL_TEST_BLENDER names it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {chmodSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import path from 'node:path';
+import {buildScene3d, drawScene3d, planScene3d} from 'footprint-story/scene3d';
+import {fox} from '../examples/fox3d-model.mjs';
+import {blenderRenderer, renderScene3d, sketchRenderer} from '../src/render3d/index.mjs';
+import {readPicture} from '../src/render3d/png.mjs';
+import {facesOf} from '../src/render3d/sketch/faces.mjs';
+import {paintSketch} from '../src/render3d/sketch/index.mjs';
+import {tempDir} from './tmp.mjs';
+
+const {createCanvas} = createRequire(import.meta.url)('@napi-rs/canvas');
+const SIZE = [160, 90], HERE = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], moved = (x, y, z) => [1, 0, 0, 0, 1, 0, 0, 0, 1, x, y, z];
+const COLOURS = {red: [255, 0, 0], blue: [0, 0, 255], yellow: [255, 255, 0], black: [0, 0, 0], purple: [128, 0, 128]};
+const named = rgb => Object.entries(COLOURS).map(([name, c]) => [name, Math.hypot(...c.map((v, i) => v - rgb[i]))]).sort((a, b) => a[1] - b[1])[0][0];
+const paint = (colour, more) => ({colour, show: 1, glow: 1, ...more}), PAINTS = {red: paint('#ff0000'), blue: paint('#0000ff'), rim: paint('#ffff00')};
+/** What the sketch puts at pixels of one frame, the camera straight ahead and ten back: 9 pixels a unit. */
+function seen(objects, at, points, more = {}) {
+  const ctx = createCanvas(...SIZE).getContext('2d');
+  paintSketch(ctx, {paints: PAINTS, objects, sky: '#000000', pictures: {}}, {camera: {target: [0, 0, 0], focal: 1, shift: [0, 0]}, eye: [0, 0, 10], at, lit: {}, shown: {}, holes: {}, pictured: {}, ...more}, SIZE);
+  return points.map(([x, y]) => named([...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)]));
+}
+/** A flat skin of three squares in a row, 2 units each, seen from in front: its left half is red and on bone 0, its right blue and on bone 1, and they meet in the middle square. */
+const strip = {kind: 'skin', points: [-1, 1].flatMap(y => [-3, -1, 1, 3].flatMap(x => [x, y, 0])), faces: [0, 1, 5, 4, 1, 2, 6, 5, 2, 3, 7, 6], paints: ['red', 'blue'],
+  carried: {of: Array.from({length: 8}, () => [0, 1, 0, 0]).flat(), share: Array.from({length: 8}, (_, i) => (i % 4 < 2 ? [1, 0, 0, 0] : [0, 1, 0, 0])).flat()},
+  painted: {of: Array.from({length: 8}, () => [0, 1]).flat(), share: Array.from({length: 8}, (_, i) => [[1, 0], [0.5, 0.5], [0, 1], [0, 1]][i % 4]).flat()}};
+const skin = {name: 'it', paint: 'red', bones: [0, 1], solids: [strip]};
+
+test('a skin is drawn where its bones have gone, in the colours its paints run into', () => {
+  assert.deepEqual(seen([skin], {it: [...HERE, ...HERE]}, [[62, 45], [80, 45], [98, 45], [80, 60]]), ['red', 'purple', 'blue', 'black']);
+  assert.deepEqual(seen([skin], {it: [...HERE, ...moved(3, 0, 0)]}, [[62, 45], [125, 45]]), ['red', 'blue'], 'one bone goes, and its end with it');
+  assert.deepEqual(seen([skin], {it: [...HERE, ...HERE]}, [[62, 45]], {shown: {it: 0}}), ['black']);
+  assert.deepEqual(seen([skin], {}, [[62, 45]]), ['black'], 'it is not there');
+});
+
+test('each paint of a skin glows as itself', () => {
+  const paints = {...PAINTS, red: paint('#ff0000', {glow: 0})}, faces = facesOf({paints, objects: [skin]}, {camera: {target: [0, 0, 0], focal: 1, shift: [0, 0]}, eye: [0, 0, 10], at: {it: [...HERE, ...HERE]}, lit: {}, shown: {}, holes: {}}, SIZE);
+  assert.deepEqual(faces.map(f => f.glow), [0, 0.5, 1]);
+});
+
+test('a skin is seen from outside and through a hole in it from inside, a cloth from both sides', () => {
+  const back = {...skin, solids: [{...strip, faces: [0, 4, 5, 1, 1, 5, 6, 2, 2, 6, 7, 3]}]}, at = {it: [...HERE, ...HERE]};
+  assert.deepEqual(seen([back], at, [[62, 45]]), ['black']);
+  assert.deepEqual(seen([{...back, hole: {edge: 'rim'}}], at, [[62, 45], [80, 45], [89, 45]], {holes: {it: {at: [0, 0, 0], r: 0.7, wide: 0.6, glow: 1}}}), ['red', 'black', 'yellow']);
+  const cloth = {name: 'rag', paint: 'blue', solids: [{kind: 'cloth', across: 3, down: 2, size: [4, 2]}]}, points = [-2, 1, 0, 0, 1, 0, 2, 1, 0, -2, -1, 0, 0, -1, 0, 2, -1, 0];
+  assert.deepEqual(seen([cloth], {rag: points}, [[70, 45], [90, 45], [120, 45]]), ['blue', 'blue', 'black']);
+  assert.deepEqual(seen([cloth], {rag: points.map((v, i) => (i % 3 === 0 ? -v : v))}, [[70, 45], [90, 45]]), ['blue', 'blue']);
+  assert.deepEqual(seen([cloth], {rag: points.map((v, i) => (i === 0 || i === 9 ? -4 : v))}, [[50, 45]]), ['blue'], 'it is where its points are');
+});
+
+/** A small animal scene: the example's fox on nothing, its skin cut coarsely so that a test is quick. */
+const small = {...fox, parts: fox.parts.map(p => (p.skin ? {...p, fine: 40} : p))};
+const scene = {seconds: 0.4, fps: 10, frame: SIZE, models: {fox: small}, cast: [{name: 'pip', model: 'fox', height: 1}], acts: [{who: 'pip', at: 0, gesture: 'wave'}], look: {sky: '#1030c0', wind: [1, 0, 0]}, shots: [{at: 0, on: 'pip', size: 0.8}]};
+
+test('an animal is sketched through the door, and drawn again only where it moved', async t => {
+  const out = tempDir('soft', t), {frames, drawn} = await renderScene3d(scene, {out, renderer: sketchRenderer()}), {data, width} = readPicture(frames[1]);
+  assert.equal(drawn, new Set(frames).size); assert.ok(drawn > 1, 'its scarf and its arm move');
+  let rust = 0; for (let i = 0; i < data.length; i += 4) if (data[i] > 1.6 * data[i + 1] && data[i] > 2 * data[i + 2]) rust++;
+  assert.ok(rust > 0.03 * width * SIZE[1], `${rust} pixels are the colour of a fox`);
+  assert.equal((await renderScene3d(scene, {out, renderer: sketchRenderer()})).drawn, 0);
+});
+
+test('Blender is given a skin once and its bones frame by frame, a cloth as points, and the quality by its name', {skip: process.platform === 'win32' ? 'the stand-in is a script with a #! line' : false}, async t => {
+  const file = path.join(tempDir('blender', t), 'blender'), blank = createCanvas(...SIZE).toBuffer('image/png').toString('base64');
+  writeFileSync(file, `#!${process.execPath}
+const fs = require('node:fs'), path = require('node:path');
+if (process.argv[2] === '--version') { console.log('Blender 4.5.0'); process.exit(0); }
+const job = JSON.parse(fs.readFileSync(process.argv.at(-1), 'utf8'));
+fs.writeFileSync(__filename + '.job', JSON.stringify(job));
+for (const f of job.frames) { fs.writeFileSync(path.join(job.dir, f.key + '.png'), Buffer.from('${blank}', 'base64')); console.log('FRAME ' + f.key + ' 0.1s'); }
+`); chmodSync(file, 0o755);
+  await renderScene3d(scene, {out: tempDir('soft', t), renderer: blenderRenderer({blender: file}), quality: 'draft'});
+  const job = JSON.parse(readFileSync(`${file}.job`, 'utf8')), built = buildScene3d(planScene3d(scene), scene.models), one = kind => job.objects.find(o => o.solids[0].kind === kind);
+  const [body, scarf] = [one('skin'), one('cloth')], [solid] = body.solids, {at} = drawScene3d(built, 0.1), points = solid.points.length / 3;
+  assert.equal(job.quality.name, 'draft'); assert.equal(body.solids.length, 1);
+  assert.equal(solid.fur.long.length, points); assert.equal(solid.fur.lay.length, 3 * points); assert.ok(solid.paints.every(name => job.paints[name]) && solid.paints.some(name => job.paints[name].fur.long > 0));
+  assert.deepEqual(job.frames[1].at[body.name], at[body.name]); assert.equal(at[body.name].length, 12 * body.bones.length);
+  assert.deepEqual(job.frames[1].at[scarf.name], at[scarf.name]); assert.equal(at[scarf.name].length, 3 * scarf.solids[0].across * scarf.solids[0].down);
+});
+
+test('every script Blender runs is part of its fingerprint', () => {
+  const folder = new URL('../src/render3d/blender/', import.meta.url), told = readFileSync(new URL('index.mjs', folder), 'utf8');
+  for (const file of readdirSync(folder).filter(f => f.endsWith('.py'))) assert.ok(told.includes(`new URL('${file}', import.meta.url)`), file);
+});
+
+const real = process.env.STORYREEL_TEST_BLENDER;
+test('a real Blender draws a skin, its hole and a cloth where the sketch does, and fur round them', {skip: real && !spawnSync(real, ['--version']).error ? false : 'name one in STORYREEL_TEST_BLENDER'}, async t => {
+  const flat = colour => ({colour, glow: 0.4}), hole = {r: 0, edge: 'rim', wide: 0.2}, moves = [{by: 'opened', hole: 0.5}];
+  const model = {dials: {opened: 1}, paints: {a: flat('#ff0000'), b: flat('#0000ff'), rim: flat('#ffff00')}, parts: [
+    {skin: [{ball: 1, at: [-2.2, 1, 0], paint: 'a'}, {ball: 0.8, at: [-0.9, 1, 0], paint: 'b'}], fine: 60, hole: {...hole, at: [-2.2, 1, 1]}, moves}, {cloth: [2, 1.6], held: 'left', at: [2, 1, 0], paint: 'b', hole: {...hole, at: [0, 0.2, 0]}, moves}]};
+  const of = colour => ({...scene, seconds: 0.1, models: {m: colour}, cast: undefined, acts: undefined, props: [{name: 'm', model: 'm'}], look: {sky: '#000000'}, frame: [320, 180], shots: [{at: 0, on: 'm', from: {azimuth: 0, elevation: 0}, size: 0.5, blur: 0}]});
+  const hue = rgb => { const least = Math.min(...rgb), most = Math.max(...rgb); return most < 40 ? 'black' : named(rgb.map(v => 255 * (v - least) / Math.max(1, most - least))); };
+  const look = async (m, renderer) => { const {data, width} = readPicture((await renderScene3d(of(m), {out: tempDir('soft', t), renderer, quality: 'draft'})).frames[0]); return (x, y) => hue([...data.slice((y * width + x) * 4, (y * width + x) * 4 + 3)]); };
+  const furry = {...model, paints: {...model.paints, a: {...model.paints.a, fur: {long: 0.4, thick: 0.02}}}}, blender = blenderRenderer({blender: real, bloom: 0});
+  const [a, b, c] = [await look(model, sketchRenderer()), await look(model, blender), await look(furry, blender)], grid = Array.from({length: 40 * 22}, (_, i) => [4 + (i % 40) * 8, 4 + Math.floor(i / 40) * 8]), many = (at, colour) => grid.filter(([x, y]) => at(x, y) === colour).length;
+  const same = grid.filter(([x, y]) => a(x, y) === b(x, y)).length / grid.length;
+  assert.ok(same > 0.95, `what the sketch shows is what Blender shows: ${same}`); for (const colour of ['red', 'blue', 'yellow', 'black']) assert.ok(many(b, colour) > 0, colour);
+  assert.ok(many(c, 'red') > many(b, 'red') * 1.1, `fur stands out round it: ${many(c, 'red')} against ${many(b, 'red')}`);
+});

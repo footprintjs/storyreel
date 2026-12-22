@@ -2094,11 +2094,13 @@ const {frames, fps, drawn, kept} = await renderScene3d(scene, {out: 'out', rende
 - **It says why.** The run is a chart, kept for `storyreel log --folder out`.
 - **A screen shows a picture, and a lid can open.** `pictures: {desktop: 'desktop.png'}` puts a file on the sheets whose
   model says `{picture: 'desktop'}`. A part with a `hole` that a dial opens shows what is behind it, in a glowing rim.
+- **An animal looks like one.** A model's `skin` bends, its fur grows, its tail and ears come late, and a scarf hangs and
+  blows. Blender draws the fur; a sketch shows the shape without it.
 
 Blender 4.2 or newer is yours to install; it is found on the PATH, in its usual place, or where `blenderRenderer({blender})`
 or `STORYREEL_BLENDER` says. `times: [1.2, 3]` draws those moments and no others; `dryRun: true` draws nothing and says how
-many are `missing`. `examples/robot3d.mjs` goes from a scene to a video; `src/render3d/README.md` has the chart, the
-parts and what a renderer is given.
+many are `missing`. `examples/robot3d.mjs` goes from a scene to a video, and `examples/fox3d.mjs` does with a fox;
+`src/render3d/README.md` has the chart, the parts and what a renderer is given.
 
 ### A 3D scene in a film
 

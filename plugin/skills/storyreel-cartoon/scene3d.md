@@ -43,6 +43,32 @@ A character with legs walks there on them: `{who: 'robo', at: 1, to: [2, 0, 0], 
 legs say how long it takes, and its feet stay where they stand. Its model says where they start (`body.legs`; `robotLimbs`
 of `footprint-story/model3d` makes some). `follow: true` on the shot keeps the camera with it.
 
+## An animal: skin, fur and cloth
+
+Hard parts make a robot. For an animal, melt balls and bars into one `skin`: it bends at the elbows with no gap, its paints run
+into one another, and a paint with `fur` grows it. A tail or an ear is `loose` and comes late; a scarf or a flag is a `cloth`.
+
+```js run file=cub.mjs
+import assert from 'node:assert/strict';
+import {modelProblems, softLimbs} from 'footprint-story/model3d';
+const limbs = softLimbs({arms: {at: [6, 24, 0], long: [5, 5], thick: [4, 3.6], hand: 4}, legs: {at: [3, 10, 0], long: [5, 4], thick: [5, 4], foot: [3, 2, 0], size: [4, 4, 7]}, paints: {limb: 'coat', hand: 'bib', foot: 'bib'}});
+export const cub = {unit: 0.01, body: {...limbs.body, neck: [0, 28, 0]},      // in centimetres; the part named 'head' turns at the neck
+  paints: {coat: {colour: '#c06020', rough: 0.8, fur: {long: 2}}, bib: {colour: '#fff0e0', rough: 0.8, fur: {long: 1.6}}, dark: {colour: '#101010', rough: 0.1}, wool: {colour: '#207090', fuzz: 0.6}},
+  parts: [
+    {skin: [{ball: [7, 10, 6], at: [0, 18, 0], paint: 'coat'}, {ball: [5, 7, 3], at: [0, 17, 4], paint: 'bib'}, {name: 'head', parts: [{ball: 7, at: [0, 5, 0], paint: 'coat'}]},
+      {name: 'tail', at: [0, 12, -5], turn: [-70, 0, 0], loose: true, parts: [{bar: [[0, 0, 0], [0, 12, 0]], thick: 4, paint: 'coat'}]}, ...limbs.parts]},
+    {name: 'head', parts: [{ball: 1, at: [3, 6, 6.6], paint: 'dark'}, {ball: 1, at: [-3, 6, 6.6], paint: 'dark'}]},
+    {cloth: [4, 12], held: 'top', at: [0, 20, 9], paint: 'wool'}]};
+assert.deepEqual(modelProblems(cub), []);   // each says where it is and what to do
+```
+
+- **Eyes, a nose, a collar stand beside the skin**, in a part with the same name (`head`), and the fur keeps clear of them.
+- **The sketch shows no fur.** Judge the shape and the acting there, and the coat in one picture from Blender:
+  `renderScene3d(scene, {out, renderer: blenderRenderer(), quality: 'draft', width: 960, times: [1]})`.
+- `look: {wind: [1, 0, 0.3]}` moves cloths and loose parts. A cloth lies on the body that wears it, and on nothing else.
+- Fur is slow: seconds a frame. The skin itself is made once, in a second or two.
+- `node_modules/footprint-storyreel/examples/fox3d.mjs` is a whole one, a fox with a scarf: copy `fox3d-model.mjs` and change it.
+
 ## A picture on a screen, and a hole that opens
 
 A flat `sheet` takes a picture, and any part can have a hole that a dial opens: a laptop shows its desktop, then the deck
@@ -102,4 +128,4 @@ export const drawnRoom = scene3dKit({models: scene.models, renderer: blenderRend
 - No Blender on the machine: the refusal says how to install it or name it. The sketch always works.
 - One picture to look at: `renderScene3d(scene, {out, renderer, times: [1.7]})`.
 - `node_modules/footprint-storyreel/examples/robot3d.mjs` is a whole one: a robot, a chest, and a video at the end.
-- Not here yet: skin that bends, cloth, hair, a moving film on a screen (give its frames as pictures).
+- Not here yet: long hair that hangs, clothes cut to a body, a moving film on a screen (give its frames as pictures).

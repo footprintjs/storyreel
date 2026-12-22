@@ -6,11 +6,10 @@
  *   node examples/robot3d.mjs [folder] --blender   → the same scene with light, shadow and a lens (Blender 4.2 or newer)
  * Run it twice: the second time nothing is drawn. Change one line of the scene and only its frames are.
  */
-import {spawnSync} from 'node:child_process';
-import {writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {blenderRenderer, renderScene3d, sketchRenderer} from 'footprint-storyreel/render3d';
 import {robot} from './robot3d-model.mjs';
+import {videoOf} from './video-of.mjs';
 
 const args = process.argv.slice(2), blender = args.includes('--blender'), out = path.resolve(args.find(a => !a.startsWith('--')) ?? 'out');
 
@@ -38,9 +37,4 @@ const scene = {
 const {frames, fps, drawn, kept, findings} = await renderScene3d(scene, {out, renderer: blender ? blenderRenderer() : sketchRenderer(), quality: 'good'});
 for (const f of findings) console.log(`${f.level} at ${f.at.toFixed(1)}s: ${f.message}`);
 
-// FFmpeg reads the frames in order from a list.
-const list = path.join(out, 'robot3d-frames.txt'), video = path.join(out, 'robot3d.mp4');
-writeFileSync(list, frames.map(f => `file '${f.replaceAll("'", "'\\''")}'\nduration ${1 / fps}\n`).join(''));
-const {status, stderr} = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-r', String(fps), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', video], {encoding: 'utf8'});
-if (status !== 0) throw new Error(`ffmpeg could not write ${video}: ${stderr ?? 'is it installed?'}`);
-console.log(`${video}: ${frames.length} frames, ${drawn} drawn now, ${kept} there already`);
+console.log(`${videoOf(frames, {fps, out, name: 'robot3d'})}: ${frames.length} frames, ${drawn} drawn now, ${kept} there already`);
