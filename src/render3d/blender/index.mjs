@@ -27,8 +27,6 @@ const USUAL = {darwin: ['/Applications/Blender.app/Contents/MacOS/Blender'], lin
 const QUALITY = Object.freeze({draft: {engine: 'quick', samples: 24}, good: {engine: 'quick', samples: 64}, best: {engine: 'traced', samples: 96}});
 const SAID = 12, LINE = 300, GRACE = 3000;
 
-const refuse = message => { throw new TypeError(`blenderRenderer: ${message}`); };
-
 /** What a program printed, or null when it could not be started or failed. */
 async function saidBy(command, args) {
   const {child, finished} = spawned(command, args, {stdio: ['ignore', 'pipe', 'ignore']});
@@ -65,10 +63,10 @@ async function drawWith(command, jobFile, {signal, wanted, landed}) {
 const split = (frames, n) => Array.from({length: Math.min(n, frames.length)}, (_, k, of = Math.min(n, frames.length)) => frames.slice(Math.floor(k * frames.length / of), Math.floor((k + 1) * frames.length / of)));
 
 export function blenderRenderer({blender, processes = 1, fonts = {}, bloom = 0.15} = {}) {
-  if (blender !== undefined && (typeof blender !== 'string' || !blender)) refuse('blender is the path of the program');
-  if (!Number.isInteger(processes) || processes < 1 || processes > 16) refuse('processes is a whole number from 1 to 16');
-  if (typeof bloom !== 'number' || !(bloom >= 0 && bloom <= 1)) refuse('bloom is a number from 0 to 1');
-  if (!fonts || typeof fonts !== 'object' || Object.entries(fonts).some(([k, v]) => !['plain', 'mono'].includes(k) || typeof v !== 'string')) refuse('fonts is {plain, mono}, each the path of a font file');
+  if (blender !== undefined && (typeof blender !== 'string' || !blender)) throw new TypeError('blenderRenderer: blender must be the path of the program');
+  if (!Number.isInteger(processes) || processes < 1 || processes > 16) throw new TypeError('blenderRenderer: processes must be a whole number from 1 to 16');
+  if (typeof bloom !== 'number' || !(bloom >= 0 && bloom <= 1)) throw new TypeError('blenderRenderer: bloom must be a number from 0 to 1');
+  if (!fonts || typeof fonts !== 'object' || Object.entries(fonts).some(([k, v]) => !['plain', 'mono'].includes(k) || typeof v !== 'string')) throw new TypeError('blenderRenderer: fonts must be {plain, mono}, each the path of a font file');
   const wants = blender ?? process.env.STORYREEL_BLENDER, places = wants ? [wants] : ['blender', ...(USUAL[process.platform] ?? [])], faces = Object.fromEntries(Object.entries(fonts).map(([k, v]) => [k, path.resolve(v)]));
   let command = null;
   return Object.freeze({

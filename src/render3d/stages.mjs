@@ -7,6 +7,7 @@
  * worked out again from the plan and its moment.
  */
 import {rmSync} from 'node:fs';
+import {setImmediate as breath} from 'node:timers/promises';
 import {decide} from 'footprintjs';
 import {buildScene3d, drawScene3d} from 'footprint-story/scene3d';
 import {frameKey, metresOf, setKey} from './keys.mjs';
@@ -39,14 +40,17 @@ export const findRenderer = run => async s => {
 export const FOUND_RULES = Object.freeze([{when: {found: {eq: true}}, then: 'found', label: 'the renderer is here'}]);
 export const decideFound = () => s => decide(s, FOUND_RULES, {branch: 'missing', label: 'there is nothing to draw with'});
 /** Nothing can be drawn: said with what to do about it. */
-export const refuseMissing = () => s => { throw new Error(`renderScene3d: ${s.why} — ${s.fix}`); };
+export const refuseMissing = () => ({why, fix}) => { throw new Error(`renderScene3d: ${why} — ${fix}`); };
 
-/** Every frame named by what it shows, so the same picture is drawn once. */
-export const nameFrames = run => s => {
+/** Every frame named by what it shows, so the same picture is drawn once. A long scene has thousands: whoever waits has a turn every so often. */
+export const nameFrames = run => async s => {
   const set = setKey(run.scene, {size: run.size, quality: run.quality, fingerprint: run.found.fingerprint});
-  run.store = run.storeFor(run.size); run.first = new Map();
-  run.keys = run.times.map(t => { const key = frameKey(set, drawScene3d(run.built, t)); if (!run.first.has(key)) run.first.set(key, t); return key; });
-  run.drawn = new Set();
+  run.store = run.storeFor(run.size); run.first = new Map(); run.keys = []; run.drawn = new Set();
+  for (const t of run.times) {
+    const key = frameKey(set, drawScene3d(run.built, t));
+    run.keys.push(key); if (!run.first.has(key)) run.first.set(key, t);
+    if (run.keys.length % 50 === 0) await breath();
+  }
   s.set = set; s.quality = run.quality; s.pictures = run.first.size; s.passes = 0; s.landed = 0; s.drew = 0;
 };
 

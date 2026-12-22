@@ -1,0 +1,63 @@
+// footprint-storyreel/render3d — a 3D scene (footprint-story/scene3d) drawn as pictures, and only the frames that need it.
+import type {FlowChart} from 'footprintjs';
+import type {BuiltScene3d, DrawnScene3d, Scene3dIntent, Scene3dPlan} from 'footprint-story/scene3d';
+
+/** From quickest to best: a renderer decides what each means for it. */
+export type Quality3d = 'draft' | 'good' | 'best';
+export const QUALITIES: readonly Quality3d[];
+
+type Vector = readonly [number, number, number];
+export interface SceneLight { readonly kind: string; readonly at: readonly number[]; readonly to?: readonly number[] | null; readonly size: number; readonly power: number; readonly colour: string; readonly cone?: number }
+/** What a renderer is given once: every shape and how it is painted, the lights, and how many metres a unit is drawn as. */
+export interface RenderScene { readonly paints: BuiltScene3d['paints']; readonly objects: BuiltScene3d['objects']; readonly lights: readonly SceneLight[]; readonly sky: string; readonly bright: number; readonly metres: number }
+/** What a renderer is given for each frame: its name, the camera, and where everything is. */
+export type RenderFrame = Omit<DrawnScene3d, 't'> & {readonly key: string};
+export interface RenderJob {
+  readonly scene: RenderScene;
+  readonly frames: readonly RenderFrame[];
+  /** A folder of the renderer's own, gone when it is done. */
+  readonly dir: string;
+  readonly size: readonly [number, number];
+  readonly quality: Quality3d;
+  readonly signal?: AbortSignal;
+  /** Say a frame is there, as a whole PNG of `size` somewhere in `dir`: from then on the file is not the renderer's. */
+  landed(key: string, file: string): void;
+}
+/** `fingerprint` changes whenever the same job could give other pixels: another version, other code, other fonts. */
+export type FoundRenderer = {found: true; version: string; fingerprint: string} | {found: false; why: string; fix: string};
+/** What draws. `name` is a short lowercase word; `trouble` is why some frames are missing, or null. */
+export interface Renderer3d { readonly name: string; find(): Promise<FoundRenderer> | FoundRenderer; draw(job: RenderJob): Promise<{trouble: string | null}> }
+
+export interface RenderScene3dOptions {
+  /** The folder its frames are kept in, and its run for `storyreel log`. */
+  out: string;
+  renderer: Renderer3d;
+  /** Pixels across, even (the scene's own frame when left out); the height follows. */
+  width?: number;
+  /** Frames a second (the scene's own when left out). */
+  fps?: number;
+  quality?: Quality3d;
+  signal?: AbortSignal;
+  onProgress?(progress: {done: number; of: number}): void;
+}
+export interface RenderedScene3d {
+  /** The file for each frame, in order. Two moments that look the same share one. */
+  frames: string[]; fps: number; size: [number, number];
+  /** Pictures drawn now, and those that were there already. */
+  drawn: number; kept: number;
+  plan: Scene3dPlan; findings: Scene3dPlan['findings'];
+  /** What the run did, step by step. */
+  record: Record<string, unknown>[];
+  /** Why the run is not in the log, or null. */
+  unsaved: string | null;
+}
+/** Draw a scene. Rejects when it cannot be read, when there is nothing to draw with, or when the renderer cannot go on: what it did draw is kept. */
+export function renderScene3d(scene: Scene3dIntent, options: RenderScene3dOptions): Promise<RenderedScene3d>;
+/** Flat faces on a canvas, in this process: nothing to install. For judging a scene before it is drawn. */
+export function sketchRenderer(): Renderer3d;
+/** Blender 4.2 or newer. `blender`: its path, when it is not on the PATH or in its usual place. `processes`: how many draw at once (1). `bloom`: how much bright things spill light, 0–1 (0.15). */
+export function blenderRenderer(options?: {blender?: string; processes?: number; fonts?: {plain?: string; mono?: string}; bloom?: number}): Renderer3d;
+/** The light sets a scene's `look.light` names, in heights of its tallest person. */
+export const LIGHT_SETS: Readonly<Record<'studio' | 'day' | 'evening', {readonly sky: string; readonly lights: readonly {readonly kind: string; readonly at: Vector; readonly size: number; readonly power: number; readonly colour: string}[]}>>;
+/** The chart of one drawing, for reading (`describeChart(renderChart({}))`); renderScene3d runs it. */
+export function renderChart(run: object): FlowChart;

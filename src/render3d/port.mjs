@@ -16,21 +16,20 @@
  * every frame's name, so a frame drawn by an older renderer is never taken for a new one.
  */
 const NAME = /^[a-z][a-z0-9-]{0,30}$/;
-const FORM = "a renderer is {name, find(), draw(job)}: blenderRenderer(), sketchRenderer(), or one of your own (src/render3d/port.mjs says what each gives)";
 
 /** How good the picture is, from quickest to best: a renderer decides what each means for it. */
 export const QUALITIES = Object.freeze(['draft', 'good', 'best']);
 
 /** The renderer given, checked for the shape above. */
 export function rendererFrom(given) {
-  if (!given || typeof given !== 'object' || typeof given.find !== 'function' || typeof given.draw !== 'function') throw new TypeError(`renderScene3d: ${FORM}`);
-  if (typeof given.name !== 'string' || !NAME.test(given.name)) throw new TypeError(`renderScene3d: a renderer's name is a short lowercase word, not ${JSON.stringify(given.name) ?? typeof given.name}`);
+  if (!given || typeof given !== 'object' || typeof given.find !== 'function' || typeof given.draw !== 'function') throw new TypeError('renderScene3d: renderer must be {name, find(), draw(job)}: use blenderRenderer(), sketchRenderer(), or one of your own (src/render3d/port.mjs says what each gives)');
+  if (typeof given.name !== 'string' || !NAME.test(given.name)) throw new TypeError(`renderScene3d: a renderer's name must be a short lowercase word, not ${JSON.stringify(given.name) ?? typeof given.name}`);
   return given;
 }
 
 /** What a renderer's find() gave, checked: anything that is not a plain yes with its fingerprint is a no. */
 export function foundFrom(name, found) {
   if (found?.found === true && typeof found.fingerprint === 'string' && found.fingerprint) return {found: true, version: String(found.version ?? ''), fingerprint: found.fingerprint};
-  if (found?.found === true) throw new TypeError(`renderScene3d: ${name} was found but gave no fingerprint: its frames could not be told from another version's`);
+  if (found?.found === true) throw new TypeError(`renderScene3d: ${name} was found but gave no fingerprint: its find() must give one that changes whenever its pictures could`);
   return {found: false, why: String(found?.why ?? `${name} is not here`), fix: String(found?.fix ?? `install ${name}, or give another renderer`)};
 }

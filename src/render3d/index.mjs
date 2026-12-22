@@ -25,18 +25,17 @@ export {QUALITIES} from './port.mjs';
 export {LIGHT_SETS} from './lights.mjs';
 
 const OPTIONS = ['out', 'renderer', 'width', 'fps', 'quality', 'signal', 'onProgress'], MOST_WIDTH = 8192;
-const refuse = message => { throw new TypeError(`renderScene3d: ${message}`); };
 
 function optionsFrom(options) {
-  if (!options || typeof options !== 'object' || Array.isArray(options)) refuse('say where the frames go and what draws them: renderScene3d(scene, {out, renderer})');
-  for (const k of Object.keys(options)) if (!OPTIONS.includes(k)) refuse(`${JSON.stringify(k)} is not one of its options: ${OPTIONS.join(', ')}`);
+  if (!options || typeof options !== 'object' || Array.isArray(options)) throw new TypeError('renderScene3d: say where the frames go and what draws them: renderScene3d(scene, {out, renderer})');
+  for (const k of Object.keys(options)) if (!OPTIONS.includes(k)) throw new TypeError(`renderScene3d: ${JSON.stringify(k)} is not one of its options: use ${OPTIONS.join(', ')}`);
   const {out, renderer, width, fps, quality = 'good', signal, onProgress = () => {}} = options;
-  if (typeof out !== 'string' || !out) refuse('out is the folder its frames are kept in');
-  if (width !== undefined && (!Number.isInteger(width) || width < 16 || width > MOST_WIDTH || width % 2)) refuse(`width is an even number of pixels from 16 to ${MOST_WIDTH}`);
-  if (fps !== undefined && !(typeof fps === 'number' && fps >= 1 && fps <= 120)) refuse('fps is a number from 1 to 120');
-  if (!QUALITIES.includes(quality)) refuse(`quality is one of ${QUALITIES.join(', ')}`);
-  if (typeof onProgress !== 'function') refuse('onProgress is a function, told {done, of} as frames land');
-  if (signal !== undefined && typeof signal?.addEventListener !== 'function') refuse('signal is an AbortSignal');
+  if (typeof out !== 'string' || !out) throw new TypeError('renderScene3d: out must be the folder its frames are kept in, such as "out"');
+  if (width !== undefined && (!Number.isInteger(width) || width < 16 || width > MOST_WIDTH || width % 2)) throw new TypeError(`renderScene3d: width must be an even number of pixels from 16 to ${MOST_WIDTH}`);
+  if (fps !== undefined && !(typeof fps === 'number' && fps >= 1 && fps <= 120)) throw new TypeError('renderScene3d: fps must be a number from 1 to 120');
+  if (!QUALITIES.includes(quality)) throw new TypeError(`renderScene3d: quality must be one of ${QUALITIES.join(', ')}`);
+  if (typeof onProgress !== 'function') throw new TypeError('renderScene3d: onProgress must be a function, told {done, of} as frames land');
+  if (signal !== undefined && typeof signal?.addEventListener !== 'function') throw new TypeError('renderScene3d: signal must be an AbortSignal (new AbortController().signal)');
   return {out, renderer: rendererFrom(renderer), quality, signal, onProgress, asked: {...(width === undefined ? {} : {width}), ...(fps === undefined ? {} : {fps})}};
 }
 

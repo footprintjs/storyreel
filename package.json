@@ -71,6 +71,10 @@
       "types": "./types/sub/render.d.ts",
       "default": "./src/render.mjs"
     },
+    "./render3d": {
+      "types": "./types/sub/render3d.d.ts",
+      "default": "./src/render3d/index.mjs"
+    },
     "./segments": {
       "types": "./types/sub/segments.d.ts",
       "default": "./src/segments.mjs"
