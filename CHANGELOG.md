@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## 0.56.0 — a 3D scene in a film
+
+- **`footprint-storyreel/kits/scene3d`** (new door) · `scene3dKit({models, renderer?, quality?, width?, dir?, onProgress?})`
+  makes a scene of `footprint-story/scene3d` a world of a film: with the voice, captions, music and any change of picture. Its
+  times are phrases the voice says, or seconds after it starts. A render draws its pictures first, only those it shows and
+  does not have yet, then the film. A scene before it that grows draws none of them again. With no renderer it is sketched.
+- **Worlds that are pictures, for any kit.** A story kit that says `pictures: true` may return `pictures: {from, make, key}`
+  from `compile`: a render makes them before its first frame, for itself alone (`make-pictures` in the record, `worldPictures` in the
+  making-of), a kept piece of the film is keyed by what they show, `storyreel changes` counts the missing ones, and an
+  approval locks what they are made from. `sharp: true` draws a world as fine as the frame. `makePictures(job)`
+  (`footprint-storyreel/render`) is for a script that prepares its own job.
+- **A kit's context says when its world is on screen**: `shown: {from, to}`.
+- **`renderScene3d`** takes `times` (only those moments), `dryRun` (draw nothing, count what is `missing`) and `keep` (another
+  drawing's frames, never dropped), and says which `renderer` and version drew. A renderer's picture a film cannot show (16 bits,
+  grey, a palette) is refused as it lands, not when the film is drawn.
+- **Fixed**: a frame that could not be painted stopped the render and left its FFmpeg waiting, which held the process open.
+- New: `examples/room3d`. The robot of `examples/robot3d.mjs` is now `examples/robot3d-model.mjs`, shared by both.
+
 ## 0.55.0 — a 3D scene, drawn frame by frame
 
 - **`footprint-storyreel/render3d`** (new door). `renderScene3d(scene, {out, renderer, width?, fps?, quality?, signal?, onProgress?})`

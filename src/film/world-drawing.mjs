@@ -4,7 +4,7 @@
  * while a depth move has moved its layers, layer by layer, each slid, scaled and blurred. Its own stage because the
  * spotlight's and the push-in's cameras are read by the regions too, so a box is where the world is drawn.
  *
- * Reads: paper, blank, boardEnd, TURN, ZOOM, propCentre, camerawork (at draw time).
+ * Reads: paper, blank, boardEnd, TURN, ZOOM, propCentre; at draw time camerawork, density and shows.
  * Writes: drawWorld(ctx, w, t, spot, until, camera), spotOf(w, t), spotCamera(w, spot), pushInCamera(t).
  */
 import {createCanvas} from '@napi-rs/canvas';
@@ -14,25 +14,51 @@ import {SHEET_SHADOW} from '../frame.mjs';
 import {aim} from './util.mjs';
 import {worldSheet, kitSheet, drewAtOnce} from '../drawn/tap.mjs';
 
+/** The finest sheet a sharp world is drawn on, in pixels to a unit: 8192 across. */
+const MOST_DENSITY = 5.12;
+
 export function worldDrawing(state) {
   const {paper, blank, boardEnd, TURN, ZOOM, propCentre} = state;
   // the sheets a kit draws its world on record what it draws when a record is asked (drawn/tap.mjs: a mark in a set, nothing more)
   const sheet = worldSheet(createCanvas(1600, 900));
+  let fine = null;
   /**
    * A world at t: its kit draws on the sheet, the sheet hangs on the paper, the camera follows the
    * world's spotlight (and, for the story of a pushIn film, pushes into the prop: `camera`).
    */
   function drawWorld(ctx, w, t, spot, until = Infinity, camera = null) {
-    { const c = sheet.getContext('2d'); c.resetTransform(); c.clearRect(0, 0, 1600, 900); paintWorld(c, w, t, Math.min(t, until), spot); }
+    const {sheet: on, density: d} = w.instance.sharp && (state.density ?? 1) > 1 ? sharpSheet(state.density) : {sheet, density: 1};
+    { const c = on.getContext('2d'); c.resetTransform(); c.clearRect(0, 0, on.width, on.height); if (d !== 1) c.scale(d, d); paintWorld(c, w, t, Math.min(t, until), spot); }
     ctx.drawImage(blank, 0, 0); // the page under the camera: a push never uncovers the frame edge
     ctx.save();
     if (spot) aim(ctx, spotCamera(w, spot));
     if (camera) aim(ctx, camera);
     ctx.drawImage(blank, 0, 0);
-    if (w.frame) drawThought(ctx, w.frame.cloud, c => c.drawImage(sheet, w.BX, w.BY, 1600 * w.S, 900 * w.S), {age: t - w.thoughtFrom, color: w.frame.color, ink: w.frame.ink, backdrop: w.frame.backdrop, theme: paper});
-    else if (w.S < 1) { ctx.save(); ctx.shadowColor = SHEET_SHADOW; ctx.shadowBlur = 26; ctx.shadowOffsetY = 8; ctx.drawImage(sheet, w.BX, w.BY, 1600 * w.S, 900 * w.S); ctx.restore(); }
-    else ctx.drawImage(sheet, 0, 0);
+    if (w.frame) drawThought(ctx, w.frame.cloud, c => c.drawImage(on, w.BX, w.BY, 1600 * w.S, 900 * w.S), {age: t - w.thoughtFrom, color: w.frame.color, ink: w.frame.ink, backdrop: w.frame.backdrop, theme: paper});
+    else if (w.S < 1) { ctx.save(); ctx.shadowColor = SHEET_SHADOW; ctx.shadowBlur = 26; ctx.shadowOffsetY = 8; ctx.drawImage(on, w.BX, w.BY, 1600 * w.S, 900 * w.S); ctx.restore(); }
+    else if (d !== 1) ctx.drawImage(on, 0, 0, 1600, 900);
+    else ctx.drawImage(on, 0, 0);
     ctx.restore();
+  }
+  /**
+   * The sheet of a world that is a picture itself (`sharp: true`), as fine as the frame it is drawn into: `density`
+   * pixels to a unit (picture.mjs reads it from the frame). WHY only those: every other world is lines and words on a
+   * 1600×900 sheet, and stays the pixels it was.
+   */
+  function sharpSheet(density) {
+    const d = Math.max(1, Math.min(MOST_DENSITY, density)), width = Math.round(1600 * d), height = Math.round(900 * d);
+    if (fine?.sheet.width !== width) fine = {sheet: createCanvas(width, height), density: width / 1600};
+    return fine;
+  }
+  /**
+   * What was made of a world for the job that draws it (film/pictures.mjs); undefined where no render draws, and the
+   * world draws itself. A render's frame never does that: a sketch in a finished film would pass unseen.
+   */
+  function madeFor(w, t) {
+    const {shows} = state;
+    if (!shows || !w.instance.pictures) return undefined;
+    if (!shows.dry && !shows.worlds.has(w)) throw new Error(`the kit "${w.kit}" was asked for no picture, and is drawn at ${t.toFixed(3)} s of the film: use makePictures(job) with the job that is drawn`);
+    return shows.worlds.get(w);
   }
   const layerSheet = kitSheet(createCanvas(1600, 900)), softSheets = new Map();
   /**
@@ -41,11 +67,11 @@ export function worldDrawing(state) {
    * about the sheet's centre and blurred by its depth (softened).
    */
   function paintWorld(c, w, t, shown, spot) {
-    const layers = state.camerawork?.depthAt(w, t);
-    if (!layers) { drewAtOnce(w.instance.draw(c, shown, spot), 'the world\'s draw'); return; }
+    const layers = state.camerawork?.depthAt(w, t), made = madeFor(w, shown);
+    if (!layers) { drewAtOnce(w.instance.draw(c, shown, spot, made), 'the world\'s draw'); return; }
     const lc = layerSheet.getContext('2d');
     for (const l of layers) {
-      lc.resetTransform(); lc.clearRect(0, 0, 1600, 900); drewAtOnce(w.instance.drawLayer(lc, shown, l.name, spot), 'the world\'s drawLayer');
+      lc.resetTransform(); lc.clearRect(0, 0, 1600, 900); drewAtOnce(w.instance.drawLayer(lc, shown, l.name, spot, made), 'the world\'s drawLayer');
       const picture = l.blur >= .5 ? softened(l.blur) : layerSheet;   // under half a pixel a blur shows nothing: not drawn
       c.save(); c.translate(800 + l.dx, 450); c.scale(l.scale, l.scale); c.translate(-800, -450); c.drawImage(picture, 0, 0, 1600, 900); c.restore();
     }

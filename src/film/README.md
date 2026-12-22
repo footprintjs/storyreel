@@ -13,6 +13,14 @@ A function a stage adds (`frame`, `regionsAt`, `named` …) may read a value a l
 `pushes`, `attention`, `labels`) from `state` when it is called, never when it is made: the drawing is made before the
 camera is placed, and draws with it. Each module's head comment says what its stage reads and writes.
 
+**Worlds that are pictures.** A frame is one synchronous paint, and some worlds take seconds to draw (a 3D scene another
+program draws). A story kit that says `pictures: true` may return `pictures: {from, make(job), key(spans, made)}` on a
+world (`pictures.mjs` has the shapes): a render makes them at exactly the moments it will show, before it draws a frame
+(`src/worldpictures.mjs`), and a kept piece's key holds what they show. They belong to the render's job, not to the film:
+`job.film` draws with them, and two renders of one film never see each other's. Where nothing renders (a check, the
+studio, a contact sheet), the world draws what it can at once. `sharp: true` on a world says it is a picture itself: its sheet
+is then as fine as the frame it is drawn into, where every other world is lines on a 1600×900 sheet.
+
 ## The stages, in the order they run
 
 | file | one job |
@@ -48,6 +56,7 @@ camera is placed, and draws with it. Each module's head comment says what its st
 | `sounds.mjs` | the sound design, the found sounds checked, the listening check |
 | `moments.mjs` | the moments worth a still, and the film as rows of pictures |
 | `stills.mjs` | the poster and the recall images (the first drawing of the film) |
+| `pictures.mjs` | the worlds whose pictures are made before a render draws, and how they are made |
 | *segments `checks` and `resolve-lines`* | |
 | `inputs.mjs` | what the film was made from, hashed, and each string's hash |
 | `claims.mjs` | every number and claim in words the film shows, with what backs it |

@@ -72,6 +72,7 @@ export function checkApproval(approval, inputs) {
     if (stableJson(was[key] ?? null) === stableJson(inputs[key] ?? null)) continue;
     if (key === 'engine' && (was.storyreel ?? null) !== (inputs.storyreel ?? null)) continue;   // a new version says it
     changed.push(key === 'code' && !inputs.code ? 'the kits\' code (no fingerprint given now)'
+      : key === 'pictures' ? 'the pictures of a world (its scene or its models)'
       : key === 'engine' ? `StoryReel's code (same version${inputs.storyreel ? ` ${inputs.storyreel}` : ''})`
       : VERSIONS.has(key) ? `${key} version (${was[key] ? `${was[key]} approved` : 'none approved'}, ${inputs[key] ?? 'none'} now)` : key);
   }
@@ -91,4 +92,5 @@ export function requireApproval(approval, inputs) {
 }
 
 /** What an approval of these inputs does not lock (the record says so beside the approval). */
-export const unlocked = inputs => ['the render settings (size, format and its bands, captions, intro, poster frame: the same film for every platform)', ...(inputs.code ? [] : ['the kits\' code (give makeFilm a code fingerprint: codeFingerprint)'])];
+export const unlocked = inputs => ['the render settings (size, format and its bands, captions, intro, poster frame: the same film for every platform)', ...(inputs.code ? [] : ['the kits\' code (give makeFilm a code fingerprint: codeFingerprint)']),
+  ...(inputs.pictures ? ['what draws the pictures of a world (the program, its version and its quality: the record\'s worldPictures says)'] : [])];

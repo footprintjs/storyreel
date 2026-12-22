@@ -1,0 +1,9 @@
+{
+  "title": "The lamp",
+  "scenes": [
+    {"id": "dark", "title": "Dark", "narration": "It was dark in the workshop."},
+    {"id": "room", "title": "The lamp", "narration": "Bolt looked around, and hopped over to the lamp. One push, and the light came on."},
+    {"id": "found", "narration": "There you are! That is much better.", "speaker": "bolt"},
+    {"id": "end", "title": "The end", "narration": "One small light, and the whole room is there."}
+  ]
+}

@@ -48,6 +48,7 @@ import {readingStage} from './film/reading.mjs';
 import {soundsStage} from './film/sounds.mjs';
 import {momentsStage} from './film/moments.mjs';
 import {stillsStage} from './film/stills.mjs';
+import {picturesStage} from './film/pictures.mjs';
 import {inputsStage} from './film/inputs.mjs';
 import {claimsStage} from './film/claims.mjs';
 import {filmOf} from './film/result.mjs';
@@ -134,6 +135,7 @@ async function* compileSteps({storyboard, board, timings, recipe, data, capture,
   soundsStage(state);
   momentsStage(state);
   stillsStage(state);
+  picturesStage(state);
   yield step('checks', () => checksOf(state));
   // Every line the build resolved (the clock is a pure function of the paced word times, so the order it was asked in changes no second).
   yield step('resolve-lines', () => linesSummary(state.beats));

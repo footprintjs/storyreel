@@ -3,7 +3,7 @@
  * may enter with — and the one way a world is built (compileWorld) and hung on its sheet (hung). Its own stage
  * because the director (the next stage) and every world after it are built through these, the same way.
  *
- * Reads: kits, clock, motion, notes, paper, root, cast, within.
+ * Reads: kits, clock, motion, notes, paper, root, cast, within, recipe (at each call: the director may give another).
  * Writes: allKits, storyKits, stageKits, stageKitNames, transitions, worldKits, context, readies, compileWorld(spec,
  * where), hung(instance, {hang, frame, from}).
  */
@@ -30,9 +30,11 @@ export function loadKits(state) {
     if (notes.speed !== 1 && !kit.motion?.includes('cameraSpeed')) throw new Error(`note "${notes.speedNote.note}": ${where} is drawn by the kit "${spec.kit}", which does not take a camera speed (a story kit that does lists motion: ['cameraSpeed'] and divides its camera moves' seconds by motion.cameraSpeed)`);
     usesMarks(kit, spec.kit);
     worldKits.add(spec.kit);
-    // A context kit's context also says which recipe entry the world is for (`where`: the story, or stage <scene>).
-    const instance = usesContext(kit, spec.kit) ? kit.compile(spec, Object.freeze({...context, where})) : kit.compile(spec, clock, motion);
+    // A context kit's context also says which recipe entry the world is for (`where`: the story, or stage <scene>), and
+    // when it is on screen (`shown`).
+    const instance = usesContext(kit, spec.kit) ? kit.compile(spec, Object.freeze({...context, where, shown: shownOf(state.recipe, clock, where)})) : kit.compile(spec, clock, motion);
     checkCameraMoves(instance, spec.kit, where);
+    checkPictures(instance, kit, spec.kit, where);
     readies.push(readyOf(instance, spec.kit, where));
     return instance;
   };
@@ -76,6 +78,35 @@ function usesMarks(storyKit, name) {
   const said = storyKit.marks ?? false;
   if (typeof said !== 'boolean') throw new Error(`The story kit "${name}" declares marks: ${JSON.stringify(said)}; marks is true (its pieces are drawn inside owned(…), and the review's choreography check reads them) or false / left out`);
   return said;
+}
+
+/**
+ * When a world is on screen, in the film's seconds ({from, to}): the story from 0, a stage from the start of its scene;
+ * each until the next stage's scene starts, or the film ends (a transition shows it a little before and after that). A
+ * scene the clock does not know is passed over: the stage that names it is refused where it is built, with its own words.
+ */
+function shownOf(recipe, clock, where) {
+  const starts = (recipe.stages ?? []).flatMap(st => { try { return [[`stage ${st.scene}`, clock.start(st.scene)]]; } catch { return []; } });
+  const from = starts.find(([name]) => name === where)?.[1] ?? 0, later = starts.map(([, at]) => at).filter(at => at > from);
+  return Object.freeze({from, to: Math.min(clock.total, ...later)});
+}
+
+/**
+ * Whether a story kit makes pictures before a render draws (`pictures: true`: a world of it may return `pictures`, which
+ * film/pictures.mjs reads). WHY declared on the kit: makeFilm lays out its stages before any world is built.
+ */
+export function makesPictures(storyKit, name) {
+  const said = storyKit.pictures ?? false;
+  if (typeof said !== 'boolean') throw new Error(`The story kit "${name}" declares pictures: ${JSON.stringify(said)}; pictures is true (its worlds may return pictures: {make, key}, made before a render draws a frame) or false / left out`);
+  return said;
+}
+
+/** A world's optional `pictures` ({from, make(job), key(spans, made)}: film/pictures.mjs), checked, and declared by its kit. */
+function checkPictures(instance, kit, name, where) {
+  const pictures = instance?.pictures, said = makesPictures(kit, name);
+  if (pictures === undefined || pictures === null) return;
+  if (typeof pictures.from !== 'string' || typeof pictures.make !== 'function' || typeof pictures.key !== 'function') throw new Error(`${where}: the kit "${name}" returned pictures without from, make and key; give {from, make(job), key(spans, made)} (src/film/README.md), or leave pictures out`);
+  if (!said) throw new Error(`${where}: the kit "${name}" returned pictures, and its story kit does not say pictures: true: declare it beside compile, so a render makes them before it draws`);
 }
 
 /** A world's optional `cameraMoves` (when its kit's own camera moves: [{from, to}] in seconds), checked. */

@@ -15,6 +15,8 @@ import {placeVoice, writeOutput, refuseFolders, makeFolder} from './files.mjs';
 import path from 'node:path';
 import {flowChart, narrative} from 'footprintjs';
 import {finishRender, closeRender} from './render.mjs';
+import {makePictures} from './worldpictures.mjs';
+import {makesPictures} from './film/kits.mjs';
 import {checkPictureOptions} from './picture.mjs';
 import {makeScratch, sweepScratch} from './scratch.mjs';
 import {readApproval, requireApproval, voiceHash, unlocked} from './approval.mjs';
@@ -185,6 +187,21 @@ export async function makeFilm({storyboard, recipe, data = null, kits = [], them
   const done = [];
   // Whether this render is a release with a gate to pass: set once the film is compiled (its facts classed, or not).
   let gated = false;
+  // Whether a kit makes pictures before a render draws (a 3D scene another program draws: film/kits.mjs · makesPictures).
+  const drawsFirst = Array.isArray(kits) && kits.some(k => k?.story && makesPictures(k.story, k.name));
+  /** The render made ready: its job and its picture strategy, and a release's gate passed. Nothing is drawn yet. */
+  const readyRender = scope => {
+    // The job is held as soon as it is made: a refusal after it still records what its sweep removed (sweptRecord).
+    ({video} = planPicture({film, storyboard, timings: paced, narrationDir: scope.narration, out, render, code,
+      music: song ? {file: song.file, start: fit.start, gain: song.gain, fadeOut: song.fadeOut} : null}, made => { job = made; }));
+    // A release's gate (claims.mjs · unallowedOpen), once the render's span is known and before a frame is drawn: an open
+    // claim the render says or shows — in its part, or in its edit's cuts — not allowed by the recipe with a reason,
+    // refuses it. Only a film whose facts say how they are known has anything for it to check.
+    if (!gated) return;
+    const open = unallowedOpen(film.claims, {ranges: job.edit ? job.edit.cuts.map(c => [c.from, c.to]) : [[Math.max(0, job.start), job.to]]});
+    if (open.length) throw new Error(openRefusal(open));
+    scope.release = true;
+  };
   const stages = {
     'check-inputs': scope => {
       // A silent cut has no voice speed to check; its holds and tails are checked the same way (prepare.mjs · checkInputs).
@@ -258,19 +275,15 @@ export async function makeFilm({storyboard, recipe, data = null, kits = [], them
       scope.narration = final; copy = null;
       if (again) { scope.placedAgain = again; placed = again; }
     },
+    // The worlds that are pictures (worldpictures.mjs), made at the moments this render shows, as wide as it shows them.
+    // Before the plan: a kept piece's key holds what they show.
+    'make-pictures': async scope => {
+      const made = await makePictures(job) ?? [];
+      scope.pictures = made.reduce((n, w) => n + w.pictures, 0); scope.drawn = made.reduce((n, w) => n + w.drawn, 0); scope.kept = made.reduce((n, w) => n + w.kept, 0);
+    },
     // The picture: planned as one pass or as segments (render.mjs · wholeVideo, segments.mjs · segmentedVideo).
     'plan-picture': scope => {
-      // The job is held as soon as it is made: a refusal after it still records what its sweep removed (sweptRecord).
-      ({video} = planPicture({film, storyboard, timings: paced, narrationDir: scope.narration, out, render, code,
-        music: song ? {file: song.file, start: fit.start, gain: song.gain, fadeOut: song.fadeOut} : null}, made => { job = made; }));
-      // A release's gate (claims.mjs · unallowedOpen), once the render's span is known and before a frame is drawn: an open
-      // claim the render says or shows — in its part, or in its edit's cuts — not allowed by the recipe with a reason,
-      // refuses it. Only a film whose facts say how they are known has anything for it to check.
-      if (gated) {
-        const open = unallowedOpen(film.claims, {ranges: job.edit ? job.edit.cuts.map(c => [c.from, c.to]) : [[Math.max(0, job.start), job.to]]});
-        if (open.length) throw new Error(openRefusal(open));
-        scope.release = true;
-      }
+      if (!drawsFirst) readyRender(scope);
       plan = video.plan(job);
       if (plan.length > MAX_PARTS) throw new Error(`The picture is planned in ${plan.length} parts; at most ${MAX_PARTS} can be drawn (segments.mjs · planPieces: give the segments a larger minSeconds)`);
       scope.picture = {strategy: video.name, parts: plan.length};
@@ -287,7 +300,7 @@ export async function makeFilm({storyboard, recipe, data = null, kits = [], them
       if (!check) { scope.checked = false; return; }
       const joins = (result.video?.segments ?? []).slice(1).map(s => Math.round(s.from * job.fps) + (job.withIntro ? Math.round(job.intro.seconds * job.fps) : 0));
       try {
-        finished = await checkVideo({file: result.out, film, intro: job.withIntro ? job.intro.seconds : 0, from: job.start, to: job.to, captions: result.captions?.srt ?? result.captions?.vtt ?? null,
+        finished = await checkVideo({file: result.out, film: job.film, intro: job.withIntro ? job.intro.seconds : 0, from: job.start, to: job.to, captions: result.captions?.srt ?? result.captions?.vtt ?? null,
           joins, voiced: Boolean(narrationDir), expect, probe: ffmpegProbe({ffmpeg: job.ffmpeg})});
       } catch (e) {
         // The checks could not read the file (no ffprobe, say): a report says so; a refusal refuses.
@@ -323,8 +336,10 @@ export async function makeFilm({storyboard, recipe, data = null, kits = [], them
   // Only a film with a song has the music's stages: without one, the pipeline and its record are as they were.
   if (song) chart = chart.addFunction('map-beats', stages['map-beats'], 'map-beats').addFunction('fit-to-music', stages['fit-to-music'], 'fit-to-music');
   chart = chart.addFunction('compile-film', stages['compile-film'], 'compile-film')
-    .addSubFlowChartNext('check-claims', claimsCheck, 'check-claims', {outputMapper: o => ({claims: {verdict: o.verdict, why: o.why}})})
-    .addFunction('plan-picture', stages['plan-picture'], 'plan-picture')
+    .addSubFlowChartNext('check-claims', claimsCheck, 'check-claims', {outputMapper: o => ({claims: {verdict: o.verdict, why: o.why}})});
+  // Only a film a kit of which makes pictures has these: every other film's pipeline and record are as they were.
+  if (drawsFirst) chart = chart.addFunction('prepare-render', readyRender, 'prepare-render').addFunction('make-pictures', stages['make-pictures'], 'make-pictures');
+  chart = chart.addFunction('plan-picture', stages['plan-picture'], 'plan-picture')
     .addParallelForEach('render-picture', 'render-picture', {items: scope => scope.parts ?? [], branch: part, maxBranches: MAX_PARTS, into: 'partsDone', failFast: true})
     .addFunction('render-film', stages['render-film'], 'render-film')
     .addFunction('check-finished', stages['check-finished'], 'check-finished')
@@ -417,6 +432,8 @@ export async function makeFilm({storyboard, recipe, data = null, kits = [], them
     loudness: loudnessRecord(result.loudness),
     // The song: its beat map and the fit, each with its own record (every verdict with its evidence).
     ...(song ? {music: musicRecord(song, beats, fit)} : {}),
+    // The worlds that are pictures (worldpictures.mjs): what drew them, which version, how many, and how many were there already.
+    ...(job.pictures?.length ? {worldPictures: job.pictures} : {}),
     ...(result.video ? {picture: result.video} : {}),
     ...(finished ? {finished: {ok: finished.ok, checked: finished.checked, skipped: finished.skipped, findings: finished.findings, ...(finished.error ? {error: finished.error} : {})}} : {}),
     tools: TOOLS(),

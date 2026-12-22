@@ -37,15 +37,25 @@ export interface RenderScene3dOptions {
   width?: number;
   /** Frames a second (the scene's own when left out). */
   fps?: number;
+  /** Only these moments, in the scene's seconds, in place of every frame: a few to look at, or a film's own. One before 0 or past the end is the scene waiting there. Not beside `fps`. */
+  times?: readonly number[];
   quality?: Quality3d;
+  /** Frame files of another drawing into the same folder (its `frames`), never dropped to make room. */
+  keep?: readonly string[];
+  /** Draw nothing: `frames` say where each would be, `missing` how many are not there. Not in the log. */
+  dryRun?: boolean;
   signal?: AbortSignal;
   onProgress?(progress: {done: number; of: number}): void;
 }
 export interface RenderedScene3d {
-  /** The file for each frame, in order. Two moments that look the same share one. */
+  /** The file for each frame (or each of `times`), in order. Two moments that look the same share one. */
   frames: string[]; fps: number; size: [number, number];
   /** Pictures drawn now, and those that were there already. */
   drawn: number; kept: number;
+  /** Pictures that are not there: 0 unless it was a dry run. */
+  missing: number;
+  /** What drew them. */
+  renderer: {name: string; version: string};
   plan: Scene3dPlan; findings: Scene3dPlan['findings'];
   /** What the run did, step by step. */
   record: Record<string, unknown>[];

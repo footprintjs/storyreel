@@ -14,7 +14,7 @@ export function filmOf(state) {
   const {guesses, stepsTrack, teaser, storyPathName, storySpec, stages, stageKitNames, clock, timings, sounds, foundUsed, listening, frame, beats, noted,
     used, notesApplied, attention, camerawork, reading, reads, posterAt, moments, regionsAt, pointAt, paper, shotsPlanned, watching, asked, progression,
     rubricRule, pace, rows, inputs, stringHashes, mouthsAt, partsAt, pictureClock, differsUp, labelsAt, lines, pictureChanges, claims, filmLang, directed,
-    allKits, direction, storyWorld} = state;
+    allKits, direction, storyWorld, worldPictures} = state;
   // What is drawn over every shot for a while: the guess cards, from their question to the card gone.
   const overlays = Object.freeze([...guesses.map((g, n) => Object.freeze({path: `guesses[${n}]`, from: g.start, to: g.until + .5})),
     ...(stepsTrack ? [Object.freeze({path: 'stepsTrack', from: stepsTrack.from, to: stepsTrack.until + .5})] : [])]);
@@ -56,6 +56,8 @@ export function filmOf(state) {
     // What the film says of its emphasis (attention.mjs · notes): two focuses at once, two pulses on one phrase, a keyword
     // with no room. Only when it says something, so a film whose emphasis is sound is as it was.
     ...(attention?.notes?.length ? {emphasisNotes: Object.freeze(attention.notes.map(n => Object.freeze({...n})))} : {}),
+    // The worlds whose pictures are made before a render draws (a world's `pictures`: film/pictures.mjs): only when one has any.
+    ...(worldPictures ? {worldPictures} : {}),
     // What a world says its drawing cannot (a world's `choreography`: {plan, framings}, footprint-story/choreography's
     // shapes): the review's choreography check hands it to the critics beside the drawn record. Only when a world gives one.
     ...choreographyOfWorlds(storyPathName, storyWorld, stages, allKits)};

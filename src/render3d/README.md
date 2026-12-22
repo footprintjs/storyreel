@@ -15,6 +15,10 @@ const {frames, fps, drawn, kept} = await renderScene3d(scene, {out: 'out', rende
 
 `frames` is a file for each frame, in order. A moment that looks like another shares its picture.
 
+`times: [1.2, 3]` draws those moments and no others: two pictures to look at, or the moments a film shows (`kits/scene3d`
+puts a scene in a film, with its voice, music and changes of picture). `dryRun: true` draws nothing and says how many are
+`missing`. `keep` names frames of another drawing into the same folder, which are never dropped to make room.
+
 ## What it promises
 
 - **Nothing is drawn twice.** A frame is kept in `out` under a name made from everything it shows: shapes, paints,
@@ -39,12 +43,13 @@ const {frames, fps, drawn, kept} = await renderScene3d(scene, {out: 'out', rende
 | `port.mjs` | what a renderer is: `{name, find(), draw(job)}` |
 | `keys.mjs` | a frame's name |
 | `store.mjs` | where frames are kept, whole or not at all |
+| `png.mjs` | a kept frame read back at once, checked as it is read |
 | `lights.mjs` | the light sets: `studio`, `day`, `evening` |
 | `blender/` | Blender as a renderer: finds it, runs `scene.py` in it, passes frames on |
 | `sketch/` | flat faces on a canvas, in this process |
 
 A renderer of your own is an object of that shape. It is given shapes, paints, lights and, for each frame, where
-everything is; it writes one PNG per frame. `port.mjs` says exactly what it is given and what it gives back.
+everything is; it writes one PNG per frame, 8-bit RGB or RGBA, not interlaced. `port.mjs` says exactly what it is given and what it gives back.
 
 ## Blender
 

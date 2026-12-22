@@ -103,6 +103,8 @@ export function compileLayout(film, spec, span = {from: 0, to: film.total}) {
   };
   return {
     width: f.width * k, height: f.height * k, format: spec.format, boxes,
+    /** How many output pixels the film's whole 1600 across is, where it is drawn largest (a crop's narrowest window): how fine a picture in it must be. */
+    pixelsAcross: k * f.film[2] * 1600 / (crop ? Math.min(f.crop[0], ...crop.map(key => key.width ?? f.crop[0])) : 1600),
     /** The bands' paper (the film's, unless the layout names a background): what an edit's pop covers the picture with. */
     paper: bg,
     /** The caption shown at t (null when none is, or the layout has no captions). */

@@ -8,7 +8,7 @@
  * Reads: paper, blank, push, geo, card, storyWorld, boardEnd, TURN, MOVE0, MOVE1, namedAt, moveTo, centrePlace, shots,
  * entranceBoxes, NO_BOXES, shotAt, guesses, stepsTrack, rewinding, rewindNest, teaser, drawTeaser, drawWorld, spotOf,
  * pushInCamera, stateAt, stageSpec; at draw time camerawork, pushes, attention, exampleLabel, differsLabel.
- * Writes: pictureClock(t), frame(ctx, t, {window}).
+ * Writes: pictureClock(t), frame(ctx, t, {window}); at draw time density.
  */
 import {inOut as ease} from '../ease.mjs';
 import {makePen} from '../pen.mjs';
@@ -82,7 +82,11 @@ export function pictureStage(state) {
    * frame), when a layout shows only part of it (a crop: layout.mjs · cropWindow), is what is shown: a label the viewer
    * must see (an example scene's) sits in its corner.
    */
-  function frame(ctx, t, {window = null} = {}) { drawFrame(ctx, t, window, true); }
+  function frame(ctx, t, {window = null} = {}) {
+    // How many pixels a unit of the frame is here: a world that is a picture is drawn that fine (world-drawing.mjs · sharpSheet).
+    const {a, b} = ctx.getTransform(); state.density = Math.hypot(a, b);
+    drawFrame(ctx, t, window, true);
+  }
   /**
    * The frame at t. In a steps track's rewind cue (`rewinds`) the picture of an earlier moment plays back under the
    * rewind look (paper.mjs · drawRewind, the teaser's) and the track enters over it; the replay itself draws no rewind.

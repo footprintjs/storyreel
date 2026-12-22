@@ -11,7 +11,7 @@ import {QUALITIES, renderChart, renderScene3d} from '../src/render3d/index.mjs';
 import {frameKey, metresOf, setKey} from '../src/render3d/keys.mjs';
 import {LIGHT_SETS, lightsOf} from '../src/render3d/lights.mjs';
 import {foundFrom, rendererFrom} from '../src/render3d/port.mjs';
-import {MOST_PASSES, PASS_FRAMES, decideNext} from '../src/render3d/stages.mjs';
+import {MOST_PASSES, PASS_FRAMES, collect, decideNext} from '../src/render3d/stages.mjs';
 import {FRAMES, frameStore, pngSize} from '../src/render3d/store.mjs';
 import {listRuns, logText} from '../src/runlog.mjs';
 import {tempDir} from './tmp.mjs';
@@ -52,6 +52,35 @@ test('a scene is drawn once, frame by frame; drawn again it costs nothing, and a
   const edited = await renderScene3d(scene(3), {out, renderer}), same = edited.frames.filter((f, i) => f === first.frames[i]).length;
   assert.ok(edited.drawn > 0 && edited.drawn <= 5, `only the ball's journey is drawn (${edited.drawn})`);
   assert.ok(same >= 5, 'the still half is the pictures it was');
+});
+
+test('only the moments asked for are drawn, each the picture the whole scene has there, before its start and past its end too', async t => {
+  const out = tempDir('r3d', t), renderer = standIn();
+  const whole = await renderScene3d(scene(), {out, renderer});
+  const some = await renderScene3d(scene(), {out, renderer, times: [0.8, 0.5, 0.5]});
+  assert.deepEqual(some.frames, [whole.frames[8], whole.frames[5], whole.frames[5]], 'in the order asked, one file for a moment asked twice');
+  assert.deepEqual([some.drawn, some.kept], [0, 2]);
+  const beside = await renderScene3d(scene(), {out, renderer, times: [-0.5, 0.55, 3]});
+  assert.equal(beside.frames.length, 3); assert.equal(beside.drawn, 3, 'a moment between two frames, and those outside the scene, are pictures of their own');
+  assert.equal(new Set([...whole.frames, ...beside.frames]).size, new Set(whole.frames).size + 3);
+});
+
+test('a dry run says which frames are missing: it draws none, writes none and leaves no run in the log', async t => {
+  const out = path.join(tempDir('r3d', t), 'new'), renderer = standIn();
+  const before = await renderScene3d(scene(), {out, renderer, dryRun: true});
+  assert.deepEqual([before.drawn, before.kept, before.missing], [0, 0, new Set(before.frames).size]);
+  assert.equal(renderer.jobs.length, 0); assert.deepEqual(existsSync(out) ? readdirSync(out, {recursive: true}).filter(f => /\.png|runs/.test(f)) : [], []);
+  assert.deepEqual(before.renderer, {name: 'stand-in', version: '1'});
+  await renderScene3d(scene(), {out, renderer, times: [0, 0.1]});
+  const runs = listRuns(out).length, after = await renderScene3d(scene(), {out, renderer, dryRun: true});
+  assert.deepEqual([after.drawn, after.kept, after.missing], [0, 2, before.missing - 2]);
+  assert.deepEqual(after.frames, before.frames, 'a frame has its name before it is drawn');
+  assert.equal(listRuns(out).length, runs); assert.equal((await renderScene3d(scene(), {out, renderer})).missing, 0);
+});
+
+test('a dry run needs something to draw with, as a drawing does: a frame\'s name holds what draws it', async t => {
+  const none = standIn(undefined, {find: async () => ({found: false, why: 'it is not here', fix: 'install it'})});
+  await assert.rejects(renderScene3d(scene(), {out: tempDir('r3d', t), renderer: none, dryRun: true}), /install it/);
 });
 
 test('moments that look the same are one picture', async t => {
@@ -212,7 +241,15 @@ test('only a whole picture of the size asked for, under a name asked for, is tak
   const {drawn} = await renderScene3d(scene(), {out, renderer});
   assert.deepEqual(renderer.jobs, [drawn, drawn - 1]);
   assert.equal(existsSync(path.join(folder(out), `${'f'.repeat(16)}.png`)), false);
-  assert.match(lastRun(out), /finished without \d+ of the frames it was given/);
+  assert.match(lastRun(out), /finished without \d+ of the frames it was given: [0-9a-f]{16}\.png/);
+  const small = standIn(async ({frames, draw}) => { for (const f of frames) draw(f, [10, 10]); return {trouble: null}; });
+  await assert.rejects(renderScene3d(scene(3), {out, renderer: small}), /finished without \d+ of the frames it was given: \S+\.png is not a whole 64×36 PNG, 8-bit RGB or RGBA\)/);
+});
+
+test('a picture no film can show is never kept: 16 bits, grey, a palette, interlaced', async t => {
+  const file = path.join(tempDir('r3d', t), 'x.png'), kind = (at, value) => { const bytes = png(...SIZE); bytes[at] = value; writeFileSync(file, bytes); return pngSize(file); };
+  assert.deepEqual([kind(24, 8), kind(25, 2)], [SIZE, SIZE]);
+  assert.deepEqual([kind(24, 16), kind(25, 0), kind(25, 3), kind(25, 4), kind(28, 1)], [null, null, null, null, null]);
 });
 
 test('a long scene is handed over a part at a time', async t => {
@@ -234,7 +271,8 @@ test('every option is checked before anything is made', async t => {
   const out = path.join(tempDir('r3d', t), 'none'), renderer = standIn();
   for (const [options, says] of [[undefined, /renderScene3d\(scene, \{out, renderer\}\)/], [{renderer}, /out must be the folder/], [{out}, /blenderRenderer\(\), sketchRenderer\(\)/], [{out, renderer: {...renderer, name: 'My One'}}, /short lowercase word/],
     [{out, renderer, width: 33}, /even number/], [{out, renderer, width: 99999}, /even number/], [{out, renderer, fps: 0}, /fps must be a number/], [{out, renderer, quality: 'fine'}, /draft, good, best/],
-    [{out, renderer, onProgress: 1}, /onProgress/], [{out, renderer, signal: {}}, /AbortSignal/], [{out, renderer, signal: {addEventListener() {}}}, /AbortSignal/], [{out, renderer, folder: 'x'}, /"folder" is not one of its options/]]) await assert.rejects(renderScene3d(scene(), options), says);
+    [{out, renderer, onProgress: 1}, /onProgress/], [{out, renderer, signal: {}}, /AbortSignal/], [{out, renderer, signal: {addEventListener() {}}}, /AbortSignal/], [{out, renderer, folder: 'x'}, /"folder" is not one of its options/],
+    [{out, renderer, times: [0], fps: 10}, /not both/], [{out, renderer, times: []}, /times must be a list/], [{out, renderer, times: [NaN]}, /times must be a list/], [{out, renderer, times: 3}, /times must be a list/], [{out, renderer, keep: 'x'}, /keep must be a list/], [{out, renderer, dryRun: 1}, /dryRun must be true/]]) await assert.rejects(renderScene3d(scene(), options), says);
   assert.equal(existsSync(out), false);
   assert.deepEqual(QUALITIES, ['draft', 'good', 'best']);
 });
@@ -282,6 +320,12 @@ test('the store gives up its oldest frames past its limit, never one in use', t 
   const now = Date.now(); utimesSync(store.file(keys[3]), now / 1000 - 60, now / 1000 - 60);
   assert.equal(store.prune([keys[0]], each, now), 0, 'a minute old: another drawing may be waiting for it');
   assert.equal(store.prune([keys[0]], each, now + 2 * 60 * 60 * 1000), 1);
+});
+
+test('frames another drawing still needs are never given up for this one\'s, and a dry run gives up none', () => {
+  const asked = [], run = dryRun => ({dryRun, keys: ['a'], first: new Map([['a', 0]]), keep: ['/x/render3d/b.png'], store: {file: key => `/x/render3d/${key}.png`, prune: used => { asked.push(used); return 0; }}});
+  for (const dry of [false, true]) { const r = run(dry), s = {}; collect(r)(s); assert.deepEqual(r.frames, ['/x/render3d/a.png']); assert.equal(s.dropped, 0); }
+  assert.deepEqual(asked, [['a', 'b']]);
 });
 
 test('the README\'s drawing and stages are the chart\'s own', () => {

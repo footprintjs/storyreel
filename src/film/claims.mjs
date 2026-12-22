@@ -1,5 +1,5 @@
 /**
- * Stage 30 of the compile: the film's claims (claims.mjs) — every number it shows, each with the fact that backs it
+ * Stage 31 of the compile: the film's claims (claims.mjs) — every number it shows, each with the fact that backs it
  * or the example scene it sits in, a claim in words found where the film says or shows it, and the open claims a
  * release may show anyway. Its own stage because claims are checked against everything the film shows, so they are
  * found last, from the reading stage's lines and labels.
