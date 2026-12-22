@@ -1,0 +1,30 @@
+// chart — a 3D scene drawn, as a footprintjs flowchart: wiring only (the stages are stages.mjs).
+//
+//   plan the scene (footprint-story's own chart, mounted whole) → build its shapes → find what draws → is it here? → missing | name each frame
+//     → see what is missing → what next? → draw ⟲ see what is missing | stuck | done
+//
+// The planner is mounted, not called, so "why did shot 3 cut" and "why were 40 frames drawn again" are read back from one record.
+import {flowChart} from 'footprintjs';
+import {scene3dFlow} from 'footprint-story/scene3dflow';
+import {buildShapes, findRenderer, decideFound, refuseMissing, nameFrames, seeMissing, decideNext, drawPass, refuseStuck, collect} from './stages.mjs';
+
+const QUIET = Object.freeze({info() {}, warn() {}, error() {}, log() {}, debug() {}});
+
+/** The chart of one drawing. `run`: {intent, asked: {fps, width}, quality, renderer, storeFor(size), signal, progress()}, and where the stages leave the scene and its frames. */
+export function renderChart(run) {
+  return flowChart('what was asked', s => { s.asked = run.asked; s.quality = run.quality; }, 'asked', {description: 'The size, the frames a second and the quality asked for'})
+    .addSubFlowChartNext('plan', scene3dFlow(), 'plan the scene', {inputMapper: () => ({intent: run.intent}), outputMapper: out => ({plan: out.plan})})
+    .addFunction('build its shapes', buildShapes(run), 'shapes', 'The scene as a renderer is given it: shapes, paints, lights, and how many frames')
+    .addFunction('find what draws', findRenderer(run), 'find', 'Whether the renderer is here, and which version')
+    .addDeciderFunction('is it here', decideFound(run), 'here', 'Go on, or say what to install')
+    .addFunctionBranch('missing', 'say why it cannot start', refuseMissing(run), 'Nothing to draw with, or asked to stop already: the run ends with what to do')
+    .addFunctionBranch('found', 'name each frame', nameFrames(run), 'Each frame named by everything it shows, so the same picture is drawn once')
+    .setDefault('missing').end()
+    .addFunction('see what is missing', seeMissing(run), 'look', 'The pictures the store does not have yet; before it is done, every one is looked at again')
+    .addDeciderFunction('what next', decideNext(run), 'next', 'Draw some more, stop, or finish')
+    .addFunctionBranch('draw', 'draw the next frames', drawPass(run), 'One pass of the renderer: each frame kept as it lands', {loopTo: 'look'})
+    .addFunctionBranch('stuck', 'say why it stopped', refuseStuck(run), 'It cannot go on: how far it came and why')
+    .addFunctionBranch('done', 'put them in order', collect(run), 'The frames in order, each the file that shows its moment')
+    .setDefault('draw').end()
+    .setLogger(QUIET).build();
+}

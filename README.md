@@ -46,7 +46,7 @@ npm i footprint-storyreel
 
 - **Node 22 or later.**
 - **Reading film records directly** requires `foottrace ^3.3.1`.
-  Use `footprintjs ^14.11.0 || ^15.0.0` and `footprint-story ^0.46.0` when sharing the record.
+  Use `footprintjs ^14.11.0 || ^15.0.0` and `footprint-story ^0.48.0` when sharing the record.
   See the [migration note](CHANGELOG.md#migration-foottrace-3).
 - **FFmpeg on your PATH** to render MP4s (`brew install ffmpeg`, `apt install ffmpeg`, …); breaking a reference film
   down needs FFmpeg 5.1 or later. Compiling, drawing frames, the studio and the checks need no FFmpeg.
@@ -2074,6 +2074,29 @@ room.parallax(depth, shift)             // far things move less when the camera 
 One-point perspective, the cartoon room's: a wall that faces us stays flat; what runs into the room meets at the
 vanishing point. The `storyreel-cartoon` skill's perspective page has the rules and a worked example.
 
+## A 3D scene, drawn frame by frame
+
+A scene written as data (`footprint-story/scene3d`: who is in it, what they do, where the camera goes, what things look
+like) becomes pictures, one per frame, and only the frames that need drawing are drawn.
+
+```js
+import {renderScene3d, sketchRenderer, blenderRenderer} from 'footprint-storyreel/render3d';
+await renderScene3d(scene, {out: 'out', renderer: sketchRenderer(), width: 960});                       // flat faces, in seconds, nothing to install
+const {frames, fps, drawn, kept} = await renderScene3d(scene, {out: 'out', renderer: blenderRenderer(), width: 1920});   // light, shadow, a lens
+```
+
+- **The planner decides, the renderer draws.** Every pose, blink, flight and light is settled before a frame exists, and
+  `findings` says what is wrong with the scene and the fix. Two renderers draw the same scene; you can write your own.
+- **An edit costs what it changed.** A frame is kept under a name made from all it shows. Draw again and nothing is
+  drawn; move one thing and only its frames are.
+- **A crash costs what was not finished.** Frames are kept as they land. The rest is asked for again, and a run that
+  cannot go on is refused with the renderer's own words.
+- **It says why.** The run is a chart, kept for `storyreel log --folder out`.
+
+Blender 4.2 or newer is yours to install; it is found on the PATH, in its usual place, or where `blenderRenderer({blender})`
+or `STORYREEL_BLENDER` says. `examples/robot3d.mjs` goes from a scene to a video; `src/render3d/README.md` has the chart, the
+parts and what a renderer is given.
+
 ## Moves: motion asked for by name
 
 A designer asks for "a soft rise" or "a pop", not for a curve and two numbers — and a film that asks by name
@@ -2293,6 +2316,7 @@ keep out in a folder of your own, and render locally.
 | `work` (a folder you name: `renderFilm({…, work})`, `makeFilm({…, render: {work}})`) | the same working files, when you want to look at them | yes: you chose the place |
 | `.storyreel/runs/` in the out folder | each run of a review, an apply, a note, a Try, a reading of the notes; a breakdown's and a remake's in their own folders ([The run log](#the-run-log-how-each-result-was-made)) | yes, the newest 50 of each |
 | `.storyreel/segments/<format>-<W>x<H>-<quality>/` beside `out` | the picture's cache: each piece drawn, as `<key>.mp4` and `<key>.json` ([Re-render only what changed](#re-render-only-what-changed)) | yes, held to 4 GB: the pieces used longest ago go first |
+| `.storyreel/render3d/` in the out folder | a 3D scene's frames, each as `<key>.png` ([A 3D scene, drawn frame by frame](#a-3d-scene-drawn-frame-by-frame)); a renderer's working folder in it is removed when it is done | yes, held to 4 GB: the oldest go first, never one the last drawing used or one of the last hour |
 | `folderStore(dir)` | a piece cache you named (`segments: {dir}`, or `segmentedVideo({store})`) | yes: you chose the place, held to its cap |
 | `makeRelease({out})` | each target's post in `<out>/<target>/`, the render and its making-of in `<out>/work/<target>/` | yes |
 

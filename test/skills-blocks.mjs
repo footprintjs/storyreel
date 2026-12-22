@@ -38,10 +38,11 @@ export const run = (args, cwd, {timeout = 30_000} = {}) => new Promise(resolve =
   child.stdout.on('data', d => out.push(d)); child.stderr.on('data', d => err.push(d));
   child.on('close', code => { clearTimeout(timer); resolve({code, out: Buffer.concat(out).toString(), err: Buffer.concat(err).toString()}); });
 });
-/** A folder with the package installed in it, as `npm i` would leave it: node_modules/footprint-storyreel. */
+/** A folder with the package installed in it, as `npm i` would leave it: node_modules/footprint-storyreel, and footprint-story, which it needs, beside it. */
 export function project(t) {
   const dir = tempDir('skills', t);
   mkdirSync(path.join(dir, 'node_modules'));
   symlinkSync(repo, path.join(dir, 'node_modules', 'footprint-storyreel'), 'dir');
+  symlinkSync(path.join(repo, 'node_modules', 'footprint-story'), path.join(dir, 'node_modules', 'footprint-story'), 'dir');
   return dir;
 }

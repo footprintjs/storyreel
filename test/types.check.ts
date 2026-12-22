@@ -867,3 +867,19 @@ declare const someFilm: {frame(ctx: any, t: number): void; total: number};
 export const drawnFrame: DrawnFrame = drawnAt(someFilm, 1);
 export const markKind: 'path' | 'text' | 'image' | 'opaque' = drawnFrame.marks[0].kind;
 export const markingKit: ContextKit = {name: 'stops', story: {context: true, marks: true, compile: () => ({draw() {}, choreography: {plan: {routes: []}, framings: {home: {z: 1, tx: 0, ty: 0}}}})}};
+
+// A 3D scene drawn: with a renderer of ours, and with one of the reader's own.
+import {renderScene3d, sketchRenderer, blenderRenderer, LIGHT_SETS} from '../types/sub/render3d.js';
+import type {Renderer3d} from '../types/sub/render3d.js';
+const flat: Renderer3d = {name: 'flat', find: () => ({found: true, version: '1', fingerprint: 'flat-1'}), draw: async ({frames, dir, landed, signal}) => { for (const f of frames) { if (signal?.aborted) return {trouble: 'stopped'}; landed(f.key, `${dir}/${f.key}.png`); } return {trouble: null}; }};
+export const drawn3d = async (): Promise<string[]> => {
+  const scene = {seconds: 2, cast: [{name: 'ana'}], shots: [{at: 0, on: 'ana', size: 0.7}]};
+  await renderScene3d(scene, {out: 'out', renderer: sketchRenderer(), width: 960});
+  await renderScene3d(scene, {out: 'out', renderer: flat, onProgress: ({done, of}) => console.log(done / of)});
+  const {frames, drawn, kept, findings} = await renderScene3d(scene, {out: 'out', renderer: blenderRenderer({processes: 2, fonts: {plain: 'a.ttf'}}), quality: 'best', fps: 24});
+  return drawn + kept > 0 && findings.every(f => f.message) ? frames : [LIGHT_SETS.studio.sky];
+};
+// @ts-expect-error a scene is drawn into a folder, by something
+export const nowhere3d = renderScene3d({seconds: 1, shots: []}, {out: 'out'});
+// @ts-expect-error the qualities are draft, good and best
+export const fine3d = renderScene3d({seconds: 1, shots: []}, {out: 'out', renderer: flat, quality: 'fine'});

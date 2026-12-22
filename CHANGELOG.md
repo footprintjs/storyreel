@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## 0.55.0 — a 3D scene, drawn frame by frame
+
+- **`footprint-storyreel/render3d`** (new door). `renderScene3d(scene, {out, renderer, width?, fps?, quality?, signal?, onProgress?})`
+  draws a scene planned by `footprint-story/scene3d` as one PNG per frame, and gives `{frames, fps, size, drawn, kept, plan,
+  findings, record, unsaved}`. A frame is kept under a name made from all it shows, so drawing again draws nothing and an edit
+  draws only the frames it changed. A renderer that stops half way loses only what it had not finished.
+- **`blenderRenderer()`** draws with Blender 4.2 or newer, which you install: soft light, shadow, glow, and a lens that blurs what is out
+  of focus. **`sketchRenderer()`** draws flat faces in this process with nothing to install, for judging a scene first. A renderer
+  of your own is `{name, find(), draw(job)}`.
+- The drawing is a footprintjs chart with the planner's chart mounted in it, so `storyreel log` says why a shot cuts and why
+  frames were drawn again in one record. New: `examples/robot3d.mjs`, and the `storyreel-cartoon` skill's 3D page.
+- Needs `footprint-story ^0.48.0`.
+
 ## 0.54.0 — trace film recordings with FootPrintJS 15
 
 ### Migration: Foottrace 3

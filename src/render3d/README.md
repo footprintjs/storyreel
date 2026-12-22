@@ -1,0 +1,112 @@
+# render3d — a 3D scene drawn, and only the frames that need it
+
+A scene from `footprint-story/scene3d` says who is in it, what is said, what they do, where the camera goes, and what
+things look like. This folder turns it into pictures, one per frame.
+
+```js
+import {renderScene3d, blenderRenderer, sketchRenderer} from 'footprint-storyreel/render3d';
+
+// First a sketch: flat faces, nothing to install, good enough to judge who stands where and when things move.
+await renderScene3d(scene, {out: 'out', renderer: sketchRenderer(), width: 960});
+
+// Then the picture: shadows, glow, and a lens that blurs what is out of focus.
+const {frames, fps, drawn, kept} = await renderScene3d(scene, {out: 'out', renderer: blenderRenderer(), width: 1920, quality: 'good'});
+```
+
+`frames` is a file for each frame, in order. A moment that looks like another shares its picture.
+
+## What it promises
+
+- **Nothing is drawn twice.** A frame is kept in `out` under a name made from everything it shows: shapes, paints,
+  lights, every pose, the camera, the size, the quality and the renderer. Run it again and nothing is drawn; move one
+  chair and only the frames that see it move are drawn.
+- **Nothing is lost.** A frame is kept as it lands. When a renderer crashes, the rest is asked for again; when it cannot
+  go on, the run is refused with the renderer's own words, and the next run goes on from there. So it is when a frame
+  cannot be kept: a full disk is said, and the renderer is told to stop.
+- **Every file it gives is there.** Before it is done it looks at every frame again, and draws once more what has gone from
+  the folder since. The folder keeps to 4 GB: the oldest frames go, never one of this drawing or of the last hour.
+- **The renderer decides nothing.** Where a knee is, when an eye blinks and what the camera sees are settled by the plan.
+  Two renderers draw the same scene.
+- **It says why.** The run is kept for `storyreel log`: what the planner put right, how many frames were there already,
+  how many passes it took, why it stopped.
+
+## The parts
+
+| file | its one job |
+|---|---|
+| `chart.mjs` | the wiring, nothing else |
+| `stages.mjs` | what each stage does |
+| `port.mjs` | what a renderer is: `{name, find(), draw(job)}` |
+| `keys.mjs` | a frame's name |
+| `store.mjs` | where frames are kept, whole or not at all |
+| `lights.mjs` | the light sets: `studio`, `day`, `evening` |
+| `blender/` | Blender as a renderer: finds it, runs `scene.py` in it, passes frames on |
+| `sketch/` | flat faces on a canvas, in this process |
+
+A renderer of your own is an object of that shape. It is given shapes, paints, lights and, for each frame, where
+everything is; it writes one PNG per frame. `port.mjs` says exactly what it is given and what it gives back.
+
+## Blender
+
+Blender 4.2 or newer, installed by you (blender.org). It is looked for on the PATH and in its usual place; or name it with
+`blenderRenderer({blender: '…'})` or `STORYREEL_BLENDER`. It runs with its factory settings, so your own preferences and
+add-ons never change a frame. `quality`: `draft` and `good` use its real-time engine, `best` its path tracer.
+
+## The chart
+
+<!-- chart: written by UPDATE_README=1 node --test test/render3d.test.mjs -->
+```mermaid
+flowchart TD
+asked["what was asked"]
+asked --> plan
+plan["plan the scene"]
+plan --> shapes
+shapes["build its shapes"]
+shapes --> find
+find["find what draws"]
+find --> here
+here["is it here"]
+here --> missing
+missing["say why it cannot start"]
+here --> found
+found["name each frame"]
+here --> default
+default["say why it cannot start"]
+here --> look
+look["see what is missing"]
+look --> next
+next["what next"]
+next --> draw
+draw["draw the next frames"]
+draw --> look
+next --> stuck
+stuck["say why it stopped"]
+next --> done
+done["put them in order"]
+next --> default_2
+default_2["draw the next frames"]
+default_2 --> look
+```
+
+## Stages
+
+- **what was asked** (`asked`, stage) — The size, the frames a second and the quality asked for
+- **build its shapes** (`shapes`, stage) — The scene as a renderer is given it: shapes, paints, lights, and how many frames
+- **find what draws** (`find`, stage) — Whether the renderer is here, and which version
+- **is it here** (`here`, decision) — Go on, or say what to install
+- **say why it cannot start** (`missing`, stage) — Nothing to draw with, or asked to stop already: the run ends with what to do
+- **name each frame** (`found`, stage) — Each frame named by everything it shows, so the same picture is drawn once
+- **see what is missing** (`look`, stage) — The pictures the store does not have yet; before it is done, every one is looked at again
+- **what next** (`next`, decision) — Draw some more, stop, or finish
+- **draw the next frames** (`draw`, stage) — One pass of the renderer: each frame kept as it lands
+- **say why it stopped** (`stuck`, stage) — It cannot go on: how far it came and why
+- **put them in order** (`done`, stage) — The frames in order, each the file that shows its moment
+
+## Subflow mounts
+
+- **plan the scene** (`plan`, eager, entry `read`) — Read the scene: who, what, the words, the acts and the shots; every problem at once
+
+## Loops
+
+- `draw` → `look`
+<!-- /chart -->

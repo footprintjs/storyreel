@@ -63,7 +63,7 @@ function cliCommands() {
   let current = null;
   for (const line of help.split('\n')) {
     const named = /^ {2}([a-z][\w-]*)\s/.exec(line), flag = /^\s+--([a-z][\w-]*)\s/.exec(line);
-    if (named) commands[current = named[1]] = new Set(['help']);
+    if (named) commands[current = named[1]] = new Set(['help', ...[...line.matchAll(/--([a-z][\w-]*)/g)].map(m => m[1])]);   // one said in its own description (log's --folder, which no MCP call may name)
     else if (flag && current) commands[current].add(flag[1]);
   }
   for (const tool of ['mcp', 'breakdown', 'remake']) if (new RegExp(`storyreel ${tool}\\b`).test(help)) commands[tool] = new Set(['help']);

@@ -1,0 +1,116 @@
+// Blender as a renderer (src/render3d/blender): how it is found, run, stopped and believed. A stand-in program answers
+// here, so these hold with no Blender; the last test draws with a real one when STORYREEL_TEST_BLENDER names it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import path from 'node:path';
+import {saidBy} from '../src/render3d/blender/index.mjs';
+import {blenderRenderer, renderScene3d} from '../src/render3d/index.mjs';
+import {tempDir} from './tmp.mjs';
+
+const {createCanvas, loadImage} = createRequire(import.meta.url)('@napi-rs/canvas');
+const skip = process.platform === 'win32' ? 'the stand-in is a script with a #! line' : false;
+const PNG = createCanvas(64, 36).toBuffer('image/png').toString('base64');
+const scene = {seconds: 0.6, fps: 10, frame: [64, 36], cast: [{name: 'ana'}], shots: [{at: 0, on: 'ana', size: 0.6}]};
+
+/** A program that says it is Blender and, given a job, does `body` with it: `draw(frame)` writes a picture and names it as scene.py does. */
+function program(t, body = 'job.frames.forEach(draw);', version = 'Blender 4.5.0 LTS') {
+  const file = path.join(tempDir('blender', t), 'blender');
+  writeFileSync(file, `#!${process.execPath}
+const fs = require('node:fs'), path = require('node:path');
+if (process.argv[2] === '--version') { console.log(${JSON.stringify(version)} + '\\n\\tbuild date: 2025-07-15'); process.exit(0); }
+const file = process.argv.at(-1), job = JSON.parse(fs.readFileSync(file, 'utf8'));
+fs.appendFileSync(__filename + '.jobs', JSON.stringify({args: process.argv.slice(2, -1), file, ...job, frames: job.frames.length}) + '\\n');
+const draw = f => { fs.writeFileSync(path.join(job.dir, f.key + '.png'), Buffer.from('${PNG}', 'base64')); console.log('FRAME ' + f.key + ' 0.1s'); };
+${body}
+`);
+  chmodSync(file, 0o755);
+  return {file, jobs: () => (existsSync(`${file}.jobs`) ? readFileSync(`${file}.jobs`, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [])};
+}
+
+test('it draws the frames asked for, with factory settings, shared between as many Blenders as asked', {skip}, async t => {
+  const out = tempDir('r3d', t), {file, jobs} = program(t), r = await renderScene3d(scene, {out, renderer: blenderRenderer({blender: file, processes: 2}), quality: 'best'});
+  assert.equal(r.drawn, 6);
+  assert.deepEqual(jobs().map(j => j.frames), [3, 3]);
+  const [{args, size, scale, quality, lights, dir}] = jobs();
+  assert.ok(args.includes('--factory-startup') && args.includes('-b'), `${args}`);
+  assert.deepEqual([size, scale, quality.engine, lights.length], [[64, 36], 1, 'traced', 3]);
+  assert.ok(path.isAbsolute(dir) && !existsSync(dir), 'the folder it drew in is gone');
+  const more = await renderScene3d(scene, {out, renderer: blenderRenderer({blender: file}), quality: 'best'});
+  assert.equal(more.drawn, 0, 'how many Blenders draw is not part of a picture');
+});
+
+test('one that is missing, old, or not Blender is refused with what to do', {skip}, async t => {
+  const find = blender => blenderRenderer({blender}).find();
+  const none = await find(path.join(tempDir('blender', t), 'nowhere'));
+  assert.equal(none.found, false); assert.match(none.fix, /install Blender 4\.2 or newer .* STORYREEL_BLENDER/);
+  assert.match((await find(program(t, '', 'Blender 3.6.1').file)).why, /Blender 3\.6\.1 is older than 4\.2/);
+  assert.match((await find(program(t, '', 'ImageMagick 7').file)).why, /does not say it is Blender/);
+  assert.equal((await find(program(t).file)).version, 'Blender 4.5.0 LTS');
+});
+
+test('its fingerprint is its version, its code, its letters and its glow: what another picture could come from', {skip}, async t => {
+  const {file} = program(t), font = path.join(tempDir('font', t), 'a.ttf'), of = async more => (await blenderRenderer({blender: file, ...more}).find()).fingerprint, own = await of();
+  assert.equal(await of(), own); assert.equal(await of({processes: 3}), own);
+  assert.notEqual(await of({bloom: 0}), own);
+  writeFileSync(font, 'one'); const one = await of({fonts: {plain: font}}); writeFileSync(font, 'two');
+  assert.notEqual(one, own); assert.notEqual(await of({fonts: {plain: font}}), one, 'another file under the same name');
+  assert.notEqual((await blenderRenderer({blender: program(t, '', 'Blender 5.2.2 LTS').file}).find()).fingerprint, own);
+  assert.match((await blenderRenderer({blender: file, fonts: {mono: `${font}x`}}).find()).why, /font for mono letters cannot be read \(ENOENT\)/);
+});
+
+test('when it fails, its own reason is said: the error, not what Blender prints as it leaves', {skip}, async t => {
+  const {file} = program(t, `console.error('Traceback:'); console.error("ValueError: no such paint"); console.log('Blender quit'); process.exit(1);`);
+  await assert.rejects(renderScene3d(scene, {out: tempDir('r3d', t), renderer: blenderRenderer({blender: file})}), /blender could not draw the rest \(Blender ended with 1: ValueError: no such paint\) — 0 of 6/);
+});
+
+test('nor what it prints last of all: that a script failed', {skip}, async t => {
+  const run = async body => renderScene3d(scene, {out: tempDir('r3d', t), renderer: blenderRenderer({blender: program(t, `${body}; console.error("Error: script failed, file: '/x/scene.py', exiting."); process.exit(1);`).file})});
+  await assert.rejects(run(`console.error('Traceback:'); console.error('numpy.linalg.LinAlgError: singular')`), /ended with 1: numpy\.linalg\.LinAlgError: singular\)/);
+  await assert.rejects(run(`console.log('no room left')`), /ended with 1: no room left\)/);
+  await assert.rejects(run(''), /ended with 1: Error: script failed/, 'when it is all there is, it is said');
+});
+
+test('a frame that cannot be kept stops Blender and is said: it never takes this process with it', {skip}, async t => {
+  const out = tempDir('r3d', t), {file, jobs} = program(t, `fs.writeFileSync(__filename + '.pid', String(process.pid)); job.frames.forEach(draw); if (job.frames.length === 1) setInterval(() => {}, 1000);`), renderer = blenderRenderer({blender: file});
+  const {frames} = await renderScene3d(scene, {out, renderer});
+  rmSync(frames[2]); mkdirSync(frames[2]);
+  await assert.rejects(renderScene3d(scene, {out, renderer}), /blender could not draw the rest \(a frame cannot be kept: .*\) — 5 of 6/s);
+  assert.deepEqual(jobs().map(j => j.frames), [6, 1]);
+  assert.throws(() => process.kill(Number(readFileSync(`${file}.pid`, 'utf8')), 0), {code: 'ESRCH'}, 'it is not left running');
+});
+
+test('one that gives no answer is not waited for: past its time, or once told to stop', {skip}, async t => {
+  const file = path.join(tempDir('blender', t), 'blender'), stop = new AbortController();
+  writeFileSync(file, `#!${process.execPath}\nsetInterval(() => {}, 1000);\n`); chmodSync(file, 0o755);
+  assert.deepEqual(await saidBy(file, ['--version'], {most: 300}), {why: 'blender --version gave no answer in 0.3 seconds'});
+  setTimeout(() => stop.abort(), 100);
+  await assert.rejects(renderScene3d(scene, {out: tempDir('r3d', t), renderer: blenderRenderer({blender: file}), signal: stop.signal}), /stopped before a frame was drawn/);
+});
+
+test('one that dies half way is started again for the rest', {skip}, async t => {
+  const {file, jobs} = program(t, `job.frames.slice(0, 4).forEach(draw); if (job.frames.length > 2) process.exit(11);`);
+  const {drawn} = await renderScene3d(scene, {out: tempDir('r3d', t), renderer: blenderRenderer({blender: file})});
+  assert.equal(drawn, 6); assert.deepEqual(jobs().map(j => j.frames), [6, 2]);
+});
+
+test('told to stop, Blender is stopped too', {skip}, async t => {
+  const {file} = program(t, `fs.writeFileSync(__filename + '.pid', String(process.pid)); draw(job.frames[0]); setInterval(() => {}, 1000);`), stop = new AbortController();
+  await assert.rejects(renderScene3d(scene, {out: tempDir('r3d', t), renderer: blenderRenderer({blender: file}), signal: stop.signal, onProgress: ({done}) => { if (done === 1) stop.abort(); }}), /stopped — 1 of 6/);
+  assert.throws(() => process.kill(Number(readFileSync(`${file}.pid`, 'utf8')), 0), {code: 'ESRCH'}, 'it is not left running');
+});
+
+test('its options are checked', () => {
+  for (const [options, says] of [[{blender: ''}, /path of the program/], [{processes: 0}, /1 to 16/], [{processes: 1.5}, /1 to 16/], [{bloom: 2}, /0 to 1/], [{fonts: {serif: 'x'}}, /plain, mono/], [{fonts: null}, /plain, mono/]]) assert.throws(() => blenderRenderer(options), says);
+});
+
+const real = process.env.STORYREEL_TEST_BLENDER;
+test('a real Blender draws what the scene says: a red box where it stands, the sky where nothing is', {skip: real ? false : 'name one in STORYREEL_TEST_BLENDER'}, async t => {
+  const red = {seconds: 0.1, fps: 10, frame: [96, 54], props: [{name: 'box', at: [0, 0, 0], size: [1, 1, 1], colours: {body: '#e01010'}}], look: {light: 'studio', sky: '#1030c0'}, shots: [{at: 0, on: 'box', size: 0.5}]};
+  // a folder may be called anything: Blender fills in {…} in the path of a render, and must not in ours
+  const out = path.join(tempDir('r3d', t), 'a {blend_name} b'), {frames, size} = await renderScene3d(red, {out, renderer: blenderRenderer({blender: real}), quality: 'draft'});
+  const ctx = createCanvas(...size).getContext('2d'); ctx.drawImage(await loadImage(frames[0]), 0, 0);
+  const at = (x, y) => [...ctx.getImageData(x, y, 1, 1).data], [r, g, b] = at(48, 27), sky = at(4, 4);
+  assert.ok(r > 60 && r > 2 * g && r > 2 * b, `the box is red: ${[r, g, b]}`); assert.ok(sky[2] > 2 * sky[0], `the sky is blue: ${sky}`);
+});
