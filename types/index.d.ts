@@ -586,7 +586,8 @@ export interface CompileRecord {
 /** What a story kit's compile returns: a world the engine hangs on the paper and draws at any t. */
 export interface StoryWorld {
   hang?: number;
-  draw(ctx: any, t: number, spot: unknown): void;
+  /** `made`: what its `pictures.make` gave for the job that draws; undefined for any other world, and wherever no render draws. */
+  draw(ctx: any, t: number, spot: unknown, made?: any): void;
   spotAt?(t: number): {cx: number; cy: number; r: number; zoom: number; w: number} | null;
   sounds?: SoundEvent[];
   regionsAt?(t: number): Region[];
@@ -610,7 +611,7 @@ export interface StoryWorld {
    */
   layers?: readonly WorldLayer[];
   /** Draws one layer, by name, on a clear sheet: every layer, back to front, draws what draw does. */
-  drawLayer?(ctx: any, t: number, name: string, spot: unknown): void;
+  drawLayer?(ctx: any, t: number, name: string, spot: unknown, made?: any): void;
   /** When the kit's own camera moves (seconds on the film's clock): a push note and a camera move take turns with it (the cartoon kit's camera keys). */
   cameraMoves?: readonly {from: number; to: number}[];
   /** What the kit found in the world it built, each naming its entry (relative to the world) and the fix (`fix`: the words after " — " in the message, when it names one): the film carries them as film.kitNotes, its record beside the world, and `storyreel check` says each (a warn is a fix, an info advice). */
@@ -640,15 +641,18 @@ export interface PicturesJob {
   readonly signal?: AbortSignal;
   onProgress?(progress: {done: number; of: number}): void;
 }
-/** What making them gives: every file it shows (`files`), and what the film's record says of it. */
-export interface PicturesMade { files: readonly string[]; pictures: number; drawn: number; kept: number; missing?: number; [said: string]: unknown }
+/**
+ * What making them gives: every file it shows (`files`), whatever `draw` and `key` need back (`made`), and what the film's
+ * record says of it. Keep nothing in the world: one film may be drawn by several jobs at once, each with its own.
+ */
+export interface PicturesMade { files: readonly string[]; made?: unknown; pictures: number; drawn: number; kept: number; missing?: number; [said: string]: unknown }
 /** A world that is pictures made before a render draws, a frame being one paint at once (src/film/pictures.mjs). */
 export interface WorldPictures {
   /** A hash of what they are made from, whatever draws them and at any size: an approval locks it. */
   readonly from: string;
   make(job: PicturesJob): Promise<PicturesMade>;
   /** Plain data naming what it shows in each [from, to] (film seconds): a kept piece's key holds it. */
-  key(spans: readonly (readonly [number, number])[]): unknown;
+  key(spans: readonly (readonly [number, number])[], made?: any): unknown;
 }
 
 /**

@@ -4,7 +4,7 @@
  * while a depth move has moved its layers, layer by layer, each slid, scaled and blurred. Its own stage because the
  * spotlight's and the push-in's cameras are read by the regions too, so a box is where the world is drawn.
  *
- * Reads: paper, blank, boardEnd, TURN, ZOOM, propCentre; at draw time camerawork and density.
+ * Reads: paper, blank, boardEnd, TURN, ZOOM, propCentre; at draw time camerawork, density and shows.
  * Writes: drawWorld(ctx, w, t, spot, until, camera), spotOf(w, t), spotCamera(w, spot), pushInCamera(t).
  */
 import {createCanvas} from '@napi-rs/canvas';
@@ -50,6 +50,16 @@ export function worldDrawing(state) {
     if (fine?.sheet.width !== width) fine = {sheet: createCanvas(width, height), density: width / 1600};
     return fine;
   }
+  /**
+   * What was made of a world for the job that draws it (film/pictures.mjs); undefined where no render draws, and the
+   * world draws itself. A render's frame never does that: a sketch in a finished film would pass unseen.
+   */
+  function madeFor(w, t) {
+    const {shows} = state;
+    if (!shows || !w.instance.pictures) return undefined;
+    if (!shows.dry && !shows.worlds.has(w)) throw new Error(`the kit "${w.kit}" was asked for no picture, and is drawn at ${t.toFixed(3)} s of the film: use makePictures(job) with the job that is drawn`);
+    return shows.worlds.get(w);
+  }
   const layerSheet = kitSheet(createCanvas(1600, 900)), softSheets = new Map();
   /**
    * A world on its sheet at t (drawn as at `shown`): by its kit's draw, or — while a depth move has moved its layers
@@ -57,11 +67,11 @@ export function worldDrawing(state) {
    * about the sheet's centre and blurred by its depth (softened).
    */
   function paintWorld(c, w, t, shown, spot) {
-    const layers = state.camerawork?.depthAt(w, t);
-    if (!layers) { drewAtOnce(w.instance.draw(c, shown, spot), 'the world\'s draw'); return; }
+    const layers = state.camerawork?.depthAt(w, t), made = madeFor(w, shown);
+    if (!layers) { drewAtOnce(w.instance.draw(c, shown, spot, made), 'the world\'s draw'); return; }
     const lc = layerSheet.getContext('2d');
     for (const l of layers) {
-      lc.resetTransform(); lc.clearRect(0, 0, 1600, 900); drewAtOnce(w.instance.drawLayer(lc, shown, l.name, spot), 'the world\'s drawLayer');
+      lc.resetTransform(); lc.clearRect(0, 0, 1600, 900); drewAtOnce(w.instance.drawLayer(lc, shown, l.name, spot, made), 'the world\'s drawLayer');
       const picture = l.blur >= .5 ? softened(l.blur) : layerSheet;   // under half a pixel a blur shows nothing: not drawn
       c.save(); c.translate(800 + l.dx, 450); c.scale(l.scale, l.scale); c.translate(-800, -450); c.drawImage(picture, 0, 0, 1600, 900); c.restore();
     }

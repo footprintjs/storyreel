@@ -4,8 +4,8 @@
  * Its own stage because the page's state at t is one answer, read by the drawing and the regions alike, so a box
  * always agrees with what is drawn.
  *
- * Reads: paper, stages, card, geo, push, buildStage, centreStage, centrePlace.
- * Writes: blank, recalls, stateAt(t), kitCardBox(), stageSpec(st, t).
+ * Reads: paper, stages, card, geo, push, buildStage, centreStage, centrePlace; at draw time shows.
+ * Writes: blank, recalls, recallOf(name), stateAt(t), kitCardBox(), stageSpec(st, t).
  */
 import {createCanvas} from '@napi-rs/canvas';
 import {inOut as ease} from '../ease.mjs';
@@ -20,6 +20,8 @@ export function pageStage(state) {
   const blank = createCanvas(1600, 900);
   { const c = blank.getContext('2d'); c.fillStyle = paper.palette.bg; c.fillRect(0, 0, 1600, 900); paperGround(makePen(c, paper, {baseScale: 1}), paper.background); }
   const recalls = {};
+  /** A recall image by name: the one drawn for the job that is drawing, when its worlds' pictures were made for it (pictures.mjs). */
+  const recallOf = name => (state.shows?.recalls ?? recalls)[name];
 
   /** Which stages show at t, with their weights, and what the card shows. */
   function stateAt(t) {
@@ -77,14 +79,14 @@ export function pageStage(state) {
     if (st.type === 'recap') out.custom = (c, P) => {
       // Match cut in: the last screen shrinks into its place at the end of the strip.
       const last = st.frames.length - 1, shrink = ease(ramp(t, st.start - .3, 1.1)), to = recapSlotBox(last, 1.55);
-      drawRecap(c, P, st.frames.map(fr => ({...fr, image: recalls[fr.recall]})), {f: recapFocus(st, t), enter: ramp(t, st.start + .3, .7), hide: shrink < 1 ? last : -1, t});
-      if (shrink < 1 && recalls[st.frames[last].recall]) drawRecallFramed(c, P, recalls[st.frames[last].recall], ...[0, 0, 1600, 900].map((v, j) => v + (to[j] - v) * shrink), shrink);
+      drawRecap(c, P, st.frames.map(fr => ({...fr, image: recallOf(fr.recall)})), {f: recapFocus(st, t), enter: ramp(t, st.start + .3, .7), hide: shrink < 1 ? last : -1, t});
+      if (shrink < 1 && recallOf(st.frames[last].recall)) drawRecallFramed(c, P, recallOf(st.frames[last].recall), ...[0, 0, 1600, 900].map((v, j) => v + (to[j] - v) * shrink), shrink);
     };
-    if (st.cardsAt) out.custom = (c, P) => drawSummary(c, P, st.cardsAt.map(k => ({...k, alpha: ramp(t, k.t), image: k.recall ? recalls[k.recall] : null})),
+    if (st.cardsAt) out.custom = (c, P) => drawSummary(c, P, st.cardsAt.map(k => ({...k, alpha: ramp(t, k.t), image: k.recall ? recallOf(k.recall) : null})),
       st.closingAt !== undefined ? {text: st.closing.text, alpha: ramp(t, st.closingAt)} : null,
-      st.heroAt ? {text: st.heroAt.text, sub: st.heroAt.sub, image: recalls[st.heroAt.recall], alpha: ramp(t, st.start - .3, .6), morph: ramp(t, st.heroAt.until - .2, .9),
+      st.heroAt ? {text: st.heroAt.text, sub: st.heroAt.sub, image: recallOf(st.heroAt.recall), alpha: ramp(t, st.start - .3, .6), morph: ramp(t, st.heroAt.until - .2, .9),
         into: st.cardsAt.findIndex(k => k.recall === st.heroAt.recall)} : null);
     return out;
   }
-  Object.assign(state, {blank, recalls, stateAt, kitCardBox, stageSpec});
+  Object.assign(state, {blank, recalls, recallOf, stateAt, kitCardBox, stageSpec});
 }

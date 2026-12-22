@@ -91,7 +91,7 @@ import from StoryReel by its content, never its version: a release that changes 
 it, a piece the kit draws is keyed by `makeFilm`'s `code`, or only spot-checked.
 
 A world whose pictures take long to draw (another program draws them) says `pictures: true` beside `compile` and returns
-`pictures: {from, make(job), key(spans)}`: a render makes the ones it shows before its first frame, and `draw` only shows
+`pictures: {from, make(job), key(spans, made)}`: a render makes the ones it shows before its first frame, and `draw` only shows
 them, at once. The kit's `context.shown` is `{from, to}`, when its world is on screen. `scene3d` is such a kit
 ([scene3d.md](scene3d.md#in-a-film)); the package README, section A 3D scene in a film, says what each part is given.
 

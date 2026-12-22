@@ -31,6 +31,7 @@ export const DEFAULT_LOUDNESS: Readonly<{I: -16; TP: -1.5}>;
 /**
  * The pictures a job's worlds need, made before it draws (a 3D scene's, say): null for a film with none. renderFilm and
  * makeFilm call it themselves; a script that prepares a job of its own (prepareRender) calls it before `encodeFrames`,
- * which refuses until then. `dryRun` only says which are missing.
+ * which refuses until then. They are the job's own: `job.film` shows them, and no other render of the film does. `dryRun`
+ * only says which are missing.
  */
 export function makePictures(job: {film: import('../index.js').Film}, options?: {dryRun?: boolean; signal?: AbortSignal; onProgress?(progress: {done: number; of: number}): void}): Promise<{path: string; kit: string; pictures: number; drawn: number; kept: number; missing?: number; [said: string]: unknown}[] | null>;

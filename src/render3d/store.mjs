@@ -27,15 +27,19 @@ export function isInside(dir, file) {
   return !path.isAbsolute(from) && from.split(path.sep)[0] !== '..';
 }
 
-/** The [width, height] of a whole PNG file, or null: one cut short, one that is not a plain file or cannot be read, or no file at all. */
+/**
+ * The [width, height] of a whole PNG file a film can show (8-bit RGB or RGBA, not interlaced: png.mjs), or null: one of
+ * another kind or cut short, one that is not a plain file or cannot be read, or no file at all.
+ */
 export function pngSize(file) {
   if (!lstatSync(file, {throwIfNoEntry: false})?.isFile()) return null;
   let fd;
   try { fd = openSync(file, 'r'); } catch { return null; }
   try {
-    const {size} = fstatSync(fd), head = Buffer.alloc(24), tail = Buffer.alloc(END.length);
+    const {size} = fstatSync(fd), head = Buffer.alloc(29), tail = Buffer.alloc(END.length);
     if (size < head.length + tail.length || readSync(fd, head, 0, head.length, 0) !== head.length || readSync(fd, tail, 0, tail.length, size - tail.length) !== tail.length) return null;
-    return head.subarray(0, START.length).equals(START) && tail.equals(END) ? [head.readUInt32BE(16), head.readUInt32BE(20)] : null;
+    const plain = head[24] === 8 && (head[25] === 2 || head[25] === 6) && head[28] === 0;
+    return plain && head.subarray(0, START.length).equals(START) && tail.equals(END) ? [head.readUInt32BE(16), head.readUInt32BE(20)] : null;
   } finally { closeSync(fd); }
 }
 

@@ -7,7 +7,7 @@ import {readFileSync, readdirSync, truncateSync, existsSync} from 'node:fs';
 import path from 'node:path';
 import {createCanvas} from '@napi-rs/canvas';
 import {compileFilm, evenTimings, makeFilm, previewChanges} from '../src/index.mjs';
-import {makePictures, prepareRender} from '../src/render.mjs';
+import {makePictures, prepareRender, renderFilm} from '../src/render.mjs';
 import {scene3dKit} from '../src/kits/scene3d/index.mjs';
 import {sceneFor, wordsFor} from '../src/kits/scene3d/read.mjs';
 import {unlocked} from '../src/approval.mjs';
@@ -94,6 +94,7 @@ test('the example film is a clean one: nothing the planner, the notes or the clo
 });
 
 test('the options are read strictly', () => {
+  assert.throws(() => scene3dKit({models: {lamp: {parts: () => []}}}), /^TypeError: scene3dKit: models must be plain data, with no function in it .*: call what makes one, and give what it returns$/);
   for (const [options, says] of [[null, /as an object/], [{model: {}}, /"model" is not one of its options: use models/], [{models: []}, /models must be/], [{renderer: {}}, /blenderRenderer\(\), sketchRenderer\(\)/], [{quality: 'fine'}, /draft, good, best/], [{width: 33}, /even number/], [{dir: ''}, /folder/], [{onProgress: 1}, /onProgress/]]) assert.throws(() => scene3dKit(options), says);
   const mine = {lamp: structuredClone(lamp)}, kit = scene3dKit({models: mine}); mine.lamp.parts.length = 0;
   assert.equal(kit.name, 'scene3d'); assert.equal(kit.story.pictures, true);
@@ -103,10 +104,12 @@ test('with no render, the scene is sketched as it is asked for; a render\'s sket
   const given = films(), film = await compileFilm(given), at = Math.ceil(film.clock.at(['light', 'we all']) * FPS) / FPS, live = pixels(film, at);
   const out = tempDir('scene3d', t), job = jobOf(film, given.storyboard, out, {width: 1600, height: 900, from: at, to: at + 0.1}), [made] = await makePictures(job);
   assert.deepEqual([made.path, made.kit, made.renderer, made.size], ['stages[0]', 'scene3d', 'sketch', [1600, 900]]);
-  const drawn = pixels(film, at); let off = 0, most = 0; for (let i = 0; i < live.length; i++) { const d = Math.abs(live[i] - drawn[i]); off += d / live.length; most = Math.max(most, d); }
+  const drawn = pixels(job.film, at); let off = 0, most = 0; for (let i = 0; i < live.length; i++) { const d = Math.abs(live[i] - drawn[i]); off += d / live.length; most = Math.max(most, d); }
   // A drawn frame's places are rounded for its name (render3d/keys.mjs): under a tenth of a pixel along the edges, nothing else.
   assert.ok(most <= 32 && off < 0.05, `the same to the eye (${most} at most, ${off.toFixed(4)} on average)`);
-  assert.throws(() => pixels(film, film.clock.at(['light', 'switched'])), /has no picture made for .* use makePictures/, 'a moment nobody asked for is refused, never a neighbour\'s picture');
+  const early = film.clock.at(['light', 'switched']);
+  assert.throws(() => pixels(job.film, early), /has no picture made for .* use makePictures/, 'a moment nobody asked for is refused, never a neighbour\'s picture');
+  assert.doesNotThrow(() => pixels(film, early), 'the film itself, in a contact sheet, is sketched there');
 });
 
 test('only what an edit changed is drawn: not a scene moved by a longer one before it, nor by another\'s edit', async t => {
@@ -123,7 +126,7 @@ test('only what an edit changed is drawn: not a scene moved by a longer one befo
 test('a picture that was damaged on the disk is refused when it is shown, with what to do', async t => {
   const given = films(), film = await compileFilm(given), out = tempDir('scene3d', t), job = jobOf(film, given.storyboard, out); await makePictures(job);
   const dir = path.join(out, '.storyreel', 'render3d'); for (const f of readdirSync(dir).filter(n => n.endsWith('.png'))) truncateSync(path.join(dir, f), 200);
-  assert.throws(() => pixels(film, film.clock.at(['light', 'we all'])), /cannot be shown: it is cut short — remove it and run it again/);
+  assert.throws(() => pixels(job.film, film.clock.at(['light', 'we all'])), /cannot be shown: it is cut short — remove it and run it again/);
 });
 
 test('a film with a 3D scene, whole: its pictures first, then the film; its record, its preview and its approval say so', {skip: FF}, async t => {
@@ -142,4 +145,19 @@ test('a film with a 3D scene, whole: its pictures first, then the film; its reco
   assert.ok(other.pieces.some(p => /the pictures of a world changed/.test(p.why ?? '')), other.text);
   const {inputs} = await compileFilm(films()), after = (await compileFilm(films(entry(), {kit: {models: {lamp: repainted}}}))).inputs;
   assert.notEqual(inputs.pictures['stages[0]'], after.pictures['stages[0]'], 'and an approval locks them'); assert.ok(unlocked(inputs).some(l => /what draws the pictures/.test(l)));
+});
+
+test('two renders of one film at once are each what they are alone', {skip: FF}, async t => {
+  const given = films(), film = await compileFilm(given), from = film.clock.start('light');
+  const sizes = {a: {width: 320, height: 180, fps: FPS}, b: {width: 160, height: 90, fps: 5}}, start = (name, dir) => renderFilm({film, storyboard: given.storyboard, timings: film.timings, out: path.join(dir, name, 'film.mp4'), from, to: from + 1.6, quality: 'draft', ...sizes[name]});
+  const alone = tempDir('scene3d', t), both = tempDir('scene3d', t); for (const name of ['a', 'b']) await start(name, alone);
+  await Promise.all(['a', 'b'].map(name => start(name, both)));
+  for (const name of ['a', 'b']) assert.ok(readFileSync(path.join(alone, name, 'film.mp4')).equals(readFileSync(path.join(both, name, 'film.mp4'))), name);
+});
+
+test('as pictures land, the kit\'s listener and the job\'s are both told; a look tells neither', async t => {
+  const told = {kit: [], job: []}, given = films(entry(), {kit: {onProgress: p => told.kit.push(p)}}), film = await compileFilm(given), job = jobOf(film, given.storyboard, tempDir('scene3d', t)), onProgress = p => told.job.push(p);
+  await makePictures(job, {dryRun: true, onProgress}); assert.deepEqual(told, {kit: [], job: []});
+  const [made] = await makePictures(job, {onProgress});
+  assert.deepEqual(told.job.at(-1), {done: made.drawn, of: made.drawn}); assert.deepEqual(told.kit, told.job);
 });

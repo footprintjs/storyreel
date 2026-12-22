@@ -4,7 +4,7 @@
  * Its own stage because the teaser is a picture of its own at the film's end: it draws over everything and its rewind
  * replays the whole film, which is why the regions, the reading check and the render's rows each ask for it by name.
  *
- * Reads: stages, paper, blank, recalls, frame (at draw time).
+ * Reads: stages, paper, blank, recallOf, frame (at draw time).
  * Writes: recapStage, teaser, drawTeaser(ctx, t, window).
  */
 import {createCanvas} from '@napi-rs/canvas';
@@ -13,7 +13,7 @@ import {makePen} from '../pen.mjs';
 import {recapSlotBox, drawRecallFramed, drawRewind, rewindAt} from '../kits/paper/paper.mjs';
 
 export function teaserStage(state) {
-  const {stages, paper, blank, recalls} = state;
+  const {stages, paper, blank, recallOf} = state;
   const recapStage = stages.find(s => s.teaserAt), teaser = recapStage?.teaserAt, nest = createCanvas(1600, 900);
   /**
    * The teaser for the next film: the answer frame fills the screen, a stamp asks the next
@@ -24,7 +24,7 @@ export function teaserStage(state) {
     ctx.drawImage(blank, 0, 0);
     if (u < 2.7) {
       const grow = ease(Math.min(1, u / 1.0)), from = recapSlotBox(5, 1.55), r = from.map((v, j) => v + ([0, 0, 1600, 900][j] - v) * grow);
-      if (recalls[teaser.recall]) drawRecallFramed(ctx, P, recalls[teaser.recall], ...r, 1);
+      if (recallOf(teaser.recall)) drawRecallFramed(ctx, P, recallOf(teaser.recall), ...r, 1);
       const s = u - 1.2;
       if (s > 0) {
         const k = Math.min(1, s / .35), sc = 1.7 - .7 * ease(k);

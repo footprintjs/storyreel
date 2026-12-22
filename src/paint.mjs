@@ -137,11 +137,17 @@ export function frameEncoder({film, framed, blur, width, height, fps, start, fra
     };
     let posterNext = posterFirst && poster !== null && posterFrame;
     const frameOrPoster = async draw => { if (posterNext) { posterNext = false; paint(poster, {still: true}); } else draw(); await push(); };
-    if (introHere) {
-      const handoff = createCanvas(width, height); { const c = handoff.getContext('2d'); c.scale(k, k); film.frame(c, 0); }
-      for (let f = 0; f < Math.round(intro.seconds * fps); f++) await frameOrPoster(() => { ctx.resetTransform(); ctx.globalAlpha = 1; ctx.clearRect(0, 0, width, height); intro.draw(ctx, f / fps, {width, height, handoff}); });
+    try {
+      if (introHere) {
+        const handoff = createCanvas(width, height); { const c = handoff.getContext('2d'); c.scale(k, k); film.frame(c, 0); }
+        for (let f = 0; f < Math.round(intro.seconds * fps); f++) await frameOrPoster(() => { ctx.resetTransform(); ctx.globalAlpha = 1; ctx.clearRect(0, 0, width, height); intro.draw(ctx, f / fps, {width, height, handoff}); });
+      }
+      for (let f = f0; f < f1; f++) await frameOrPoster(editPaint ? () => editPaint(f) : () => paint(start + f / fps));
+    } catch (e) {
+      // A frame that could not be painted: FFmpeg would wait for the next one for ever, and hold the process open.
+      ff.kill('SIGKILL'); await closed;
+      throw e;
     }
-    for (let f = f0; f < f1; f++) await frameOrPoster(editPaint ? () => editPaint(f) : () => paint(start + f / fps));
     ff.stdin.end();
     const [code] = await closed;
     if (failed) throw new Error(`ffmpeg (${ffmpeg}) could not encode ${path.basename(file)}: ${failed.message}`);

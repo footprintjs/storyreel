@@ -241,7 +241,15 @@ test('only a whole picture of the size asked for, under a name asked for, is tak
   const {drawn} = await renderScene3d(scene(), {out, renderer});
   assert.deepEqual(renderer.jobs, [drawn, drawn - 1]);
   assert.equal(existsSync(path.join(folder(out), `${'f'.repeat(16)}.png`)), false);
-  assert.match(lastRun(out), /finished without \d+ of the frames it was given/);
+  assert.match(lastRun(out), /finished without \d+ of the frames it was given: [0-9a-f]{16}\.png/);
+  const small = standIn(async ({frames, draw}) => { for (const f of frames) draw(f, [10, 10]); return {trouble: null}; });
+  await assert.rejects(renderScene3d(scene(3), {out, renderer: small}), /finished without \d+ of the frames it was given: \S+\.png is not a whole 64×36 PNG, 8-bit RGB or RGBA\)/);
+});
+
+test('a picture no film can show is never kept: 16 bits, grey, a palette, interlaced', async t => {
+  const file = path.join(tempDir('r3d', t), 'x.png'), kind = (at, value) => { const bytes = png(...SIZE); bytes[at] = value; writeFileSync(file, bytes); return pngSize(file); };
+  assert.deepEqual([kind(24, 8), kind(25, 2)], [SIZE, SIZE]);
+  assert.deepEqual([kind(24, 16), kind(25, 0), kind(25, 3), kind(25, 4), kind(28, 1)], [null, null, null, null, null]);
 });
 
 test('a long scene is handed over a part at a time', async t => {

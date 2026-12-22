@@ -25,7 +25,7 @@ import {writeOutput, refuseFolders, securePath, makeFolder} from './files.mjs';
 import {checkEdit, placeEdit, chaptersThrough, chunksThrough, editRecord} from './edit.mjs';
 import {makeEditPainter} from './editpaint.mjs';
 import {uiReport} from './zones.mjs';
-import {makePictures, requirePictures} from './worldpictures.mjs';
+import {jobFilm, makePictures, requirePictures} from './worldpictures.mjs';
 
 /**
  * Loudness in two passes (FFmpeg's loudnorm): measure the whole mixed film, then set it with ONE fixed
@@ -415,6 +415,7 @@ function prepareJob({film, storyboard, timings, narrationDir = null, out, width:
   if (typeof posterFrame !== 'boolean') throw new Error('posterFrame must be true (the poster replaces the first frame) or false (written beside the video only)');
   if (!ENCODE[quality]) throw new Error(`quality must be ${QUALITIES.map(q => `'${q}'`).join(' or ')}`);
   const blur = readMotionBlur(motionBlur), captionKinds = readCaptionFiles(captionFiles);
+  film = jobFilm(film);   // its worlds that are pictures show the ones made for this job (worldpictures.mjs)
   if (editGiven !== null && intro) throw new Error('renderFilm: an edit joins parts of the film; it takes no intro (leave intro out)');
   const cut = editGiven === null ? null : prepareEdit(film, editGiven, {layout, fps, poster});
   // An edit's `framed` is its poster's layout (what the poster is drawn with); each cut draws with its own (framedCuts).

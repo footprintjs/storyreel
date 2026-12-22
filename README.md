@@ -2125,9 +2125,10 @@ await makeFilm({storyboard, recipe, narrationDir, kits: [scene3dKit({models: {ro
 `node examples/room3d/make.mjs`; every key and option: src/kits/scene3d/README.md.
 
 **A kit of your own** can do the same with pictures of any kind: say `pictures: true` beside `compile`, and return
-`pictures: {from, make(job), key(spans)}` from it (src/film/pictures.mjs says what each is given and gives), with `sharp:
-true` for a world drawn as fine as the frame. A script that prepares a render job itself calls `await makePictures(job)`
-(`footprint-storyreel/render`) before it draws.
+`pictures: {from, make(job), key(spans, made)}` from it (src/film/pictures.mjs says what each is given and gives), with
+`sharp: true` for a world drawn as fine as the frame. What `make` gives as `made` is given back to `draw(ctx, t, spot, made)`:
+keep none of it in the world, for one film may be drawn by two renders at once. A script that prepares a render job itself
+calls `await makePictures(job)` (`footprint-storyreel/render`) before it draws, and draws `job.film`, which shows them.
 
 ## Moves: motion asked for by name
 

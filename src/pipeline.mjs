@@ -188,7 +188,7 @@ export async function makeFilm({storyboard, recipe, data = null, kits = [], them
   // Whether this render is a release with a gate to pass: set once the film is compiled (its facts classed, or not).
   let gated = false;
   // Whether a kit makes pictures before a render draws (a 3D scene another program draws: film/kits.mjs · makesPictures).
-  const drawsFirst = kits.some(k => k?.story && makesPictures(k.story, k.name));
+  const drawsFirst = Array.isArray(kits) && kits.some(k => k?.story && makesPictures(k.story, k.name));
   /** The render made ready: its job and its picture strategy, and a release's gate passed. Nothing is drawn yet. */
   const readyRender = scope => {
     // The job is held as soon as it is made: a refusal after it still records what its sweep removed (sweptRecord).
@@ -300,7 +300,7 @@ export async function makeFilm({storyboard, recipe, data = null, kits = [], them
       if (!check) { scope.checked = false; return; }
       const joins = (result.video?.segments ?? []).slice(1).map(s => Math.round(s.from * job.fps) + (job.withIntro ? Math.round(job.intro.seconds * job.fps) : 0));
       try {
-        finished = await checkVideo({file: result.out, film, intro: job.withIntro ? job.intro.seconds : 0, from: job.start, to: job.to, captions: result.captions?.srt ?? result.captions?.vtt ?? null,
+        finished = await checkVideo({file: result.out, film: job.film, intro: job.withIntro ? job.intro.seconds : 0, from: job.start, to: job.to, captions: result.captions?.srt ?? result.captions?.vtt ?? null,
           joins, voiced: Boolean(narrationDir), expect, probe: ffmpegProbe({ffmpeg: job.ffmpeg})});
       } catch (e) {
         // The checks could not read the file (no ffprobe, say): a report says so; a refusal refuses.

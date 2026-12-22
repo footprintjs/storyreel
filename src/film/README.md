@@ -14,10 +14,11 @@ A function a stage adds (`frame`, `regionsAt`, `named` …) may read a value a l
 camera is placed, and draws with it. Each module's head comment says what its stage reads and writes.
 
 **Worlds that are pictures.** A frame is one synchronous paint, and some worlds take seconds to draw (a 3D scene another
-program draws). A story kit that says `pictures: true` may return `pictures: {from, make(job), key(spans)}` on a world
-(`pictures.mjs` has the shapes): a render makes them at exactly the moments it will show, before it draws a frame
-(`src/worldpictures.mjs`), and a kept piece's key holds what they show. Until they are made, or where nothing renders (a
-check, the studio), the world draws what it can at once. `sharp: true` on a world says it is a picture itself: its sheet
+program draws). A story kit that says `pictures: true` may return `pictures: {from, make(job), key(spans, made)}` on a
+world (`pictures.mjs` has the shapes): a render makes them at exactly the moments it will show, before it draws a frame
+(`src/worldpictures.mjs`), and a kept piece's key holds what they show. They belong to the render's job, not to the film:
+`job.film` draws with them, and two renders of one film never see each other's. Where nothing renders (a check, the
+studio, a contact sheet), the world draws what it can at once. `sharp: true` on a world says it is a picture itself: its sheet
 is then as fine as the frame it is drawn into, where every other world is lines on a 1600×900 sheet.
 
 ## The stages, in the order they run

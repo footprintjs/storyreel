@@ -106,13 +106,13 @@ export const decideNext = run => s => { s.stopped = Boolean(run.signal?.aborted)
 export const drawPass = run => async s => {
   const keys = run.missing.slice(0, PASS_FRAMES), waiting = new Set(keys), pass = new AbortController(), {name} = run.renderer;
   const stop = () => pass.abort(run.signal.reason);
-  let dir = null, unkept = null, trouble = null;
+  let dir = null, unkept = null, trouble = null, unlike = null;
   const take = (key, file) => {
     if (unkept !== null || !waiting.has(key)) return;
     try {
       const from = path.resolve(dir, file);
       if (!isInside(dir, from)) throw new Error(`${name} gave ${file}, which is outside the folder it draws in: write each frame in ${dir} (job.dir)`);
-      if (!run.store.take(key, from)) return;
+      if (!run.store.take(key, from)) { unlike ??= path.basename(file); return; }
     } catch (e) { unkept = `a frame cannot be kept: ${e?.message ?? e}`; pass.abort(); return; }
     waiting.delete(key); run.drawn.add(key); run.progress();
   };
@@ -126,7 +126,7 @@ export const drawPass = run => async s => {
     try { if (dir !== null) rmSync(dir, {recursive: true, force: true}); } catch { /* left for the next run to sweep (store.mjs) */ }
   }
   const landed = keys.length - waiting.size;
-  s.trouble = unkept ?? trouble ?? (waiting.size ? `${name} finished without ${waiting.size} of the frames it was given` : null);
+  s.trouble = unkept ?? trouble ?? (waiting.size ? `${name} finished without ${waiting.size} of the frames it was given${unlike === null ? '' : `: ${unlike} is not a whole ${run.size.join('×')} PNG, 8-bit RGB or RGBA`}` : null);
   waiting.clear();   // a renderer that is done has no more to say
   s.passes += 1; s.landed = landed; s.drew += landed;
 };

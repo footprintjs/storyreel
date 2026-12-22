@@ -21,19 +21,23 @@ const storyboard = {title: 'Pictures', scenes: [
 ]};
 const plain = {name: 'plain', story: {compile: () => ({hang: 1, draw: c => { c.fillStyle = '#f3eee3'; c.fillRect(0, 0, 1600, 900); }})}};
 
-/** The stand-in: `log` holds what each world was asked to make, on what sheet it drew, and the drawings made before any picture was. */
+/**
+ * The stand-in: `log` holds what each world was asked to make, on what sheet it drew, and the drawings made with no picture.
+ * It keeps nothing between calls, as a kit must. Its pictures are one colour for each number of frames a second, so
+ * another job's picture is another colour, and what it draws without one is a third.
+ */
 function standIn({declares = true, returns = null} = {}) {
   const log = {jobs: [], shown: {}, sheets: new Set(), early: 0};
   const compile = (spec, {shown, where}) => {
-    let made = null; log.shown[where] = shown;
+    log.shown[where] = shown;
     return {hang: 1, sharp: spec.sharp !== false, regionsAt: () => [{box: [700, 300, 900, 500], path: 'thing', name: 'thing'}], pictures: returns ?? {from: `scene ${spec.tone ?? 0}`,
-      async make({times, keep = [], dryRun = false, ...job}) { log.jobs.push({where, times, keep, dryRun, ...job}); made = {times, fps: job.fps, dryRun}; return {files: times.map(t => `${where} ${spec.tone ?? 0} ${t.toFixed(4)}`), pictures: times.length, drawn: dryRun ? 0 : times.length, kept: 0, ...(dryRun ? {missing: times.length} : {})}; },
-      key: spans => [spec.tone ?? 0, made ? made.times.filter(t => spans.some(([a, b]) => t >= a - 1e-6 && t <= b + 1e-6)).length : null]},
-    draw(ctx, t) {
+      async make({times, keep = [], dryRun = false, ...job}) { log.jobs.push({where, times, keep, dryRun, ...job}); return {files: times.map(t => `${where} ${spec.tone ?? 0} ${t.toFixed(4)}`), made: {times, fps: job.fps, dryRun}, pictures: times.length, drawn: dryRun ? 0 : times.length, kept: 0}; },
+      key: (spans, made) => [spec.tone ?? 0, made ? [made.fps, made.times.filter(t => spans.some(([a, b]) => t >= a - 1e-6 && t <= b + 1e-6)).length] : null]},
+    draw(ctx, t, spot, made) {
       log.sheets.add(ctx.canvas.width);
       if (!made) log.early++;
       else if (!made.dryRun && !made.times.some(m => Math.abs(m - t) * made.fps <= 2 + 1e-6)) throw new Error(`${where} was never asked for ${t}`);
-      ctx.fillStyle = `hsl(${(spec.tone ?? 0) * 90 + (made ? 180 : 0)} 60% ${40 + t % 1 * 20}%)`; ctx.fillRect(0, 0, 1600, 900);
+      ctx.fillStyle = `hsl(${(spec.tone ?? 0) * 90 + (made ? 100 + made.fps * 7 : 0)} 60% ${40 + t % 1 * 20}%)`; ctx.fillRect(0, 0, 1600, 900);
     }};
   };
   return {log, kit: {name: 'still', story: {context: true, ...(declares === null ? {} : {pictures: declares}), compile}}};
@@ -43,6 +47,8 @@ const make = async (recipe, {kit, log} = standIn(), more = {}) => ({log, film: a
 const job = (t, film, more = {}) => prepareRender({film, storyboard: more.storyboard ?? storyboard, timings: film.timings, out: path.join(tempDir('pics', t), 'film.mp4'), ...(more.layout ? {} : {width: 160, height: 90}), fps: FPS, ...more});
 /** An example of the package: its storyboard, its recipe and its folder. */
 const example = name => { const root = fileURLToPath(new URL(`../examples/${name}/`, import.meta.url)), read = f => JSON.parse(readFileSync(root + f, 'utf8')); return {board: read('storyboard.json'), recipe: read('recipe.json'), root}; };
+/** One frame of a film, as its pixels. */
+const pixelsAt = (film, t) => { const c = createCanvas(160, 90), x = c.getContext('2d'); x.scale(.1, .1); film.frame(x, t); return c.data().toString('hex'); };
 /** Draw every frame of a job, as an encode would. */
 const drawAll = j => { const hash = j.frameHasher({stamp: false}), out = []; for (let f = 0; f < j.frames; f++) out.push(hash(f, {poster: f === 0})); return out; };
 
@@ -127,7 +133,7 @@ test('a kit says it makes pictures, and a world\'s pictures are whole: each refu
   const build = options => make({story: {kit: 'still'}}, standIn(options));
   await assert.rejects(build({declares: null}), /does not say pictures: true: declare it beside compile/);
   await assert.rejects(build({declares: 'yes'}), /declares pictures: "yes"; pictures is true/);
-  for (const returns of [{}, {from: 'x', make() {}}, {make() {}, key() {}}]) await assert.rejects(build({returns}), /give \{from, make\(job\), key\(spans\)\}/);
+  for (const returns of [{}, {from: 'x', make() {}}, {make() {}, key() {}}]) await assert.rejects(build({returns}), /give \{from, make\(job\), key\(spans, made\)\}/);
   const {film} = await make({story: {kit: 'plain'}}); assert.equal(film.worldPictures, undefined, 'a film with none has none');
 });
 
@@ -151,4 +157,39 @@ test('a teaser\'s rewind asks for what it plays again', async t => {
   const [r] = film.replays, j = job(t, film, {storyboard: board, from: r.at - .5, to: r.until + .2});
   await makePictures(j); assert.doesNotThrow(() => drawAll(j));
   assert.ok(log.jobs.at(-1).times[0] < r.at - 1, 'moments from before the part');
+});
+
+test('two jobs of one film each show their own pictures, whichever was made last and however their frames take turns', async t => {
+  const recipe = {story: {kit: 'still'}, stages: [world('b', 'fade', 1)], camera: [{move: 'freeze', at: ['b', 'second'], seconds: 1}]};
+  const alone = async more => { const {film} = await make(recipe), j = job(t, film, more); await makePictures(j); return drawAll(j); };
+  const {film, log} = await make(recipe), early = log.early, shapes = [{}, {fps: 4, width: 80, height: 45}], jobs = shapes.map(more => job(t, film, more));
+  await Promise.all(jobs.map(j => makePictures(j)));
+  const hashes = jobs.map(j => j.frameHasher({stamp: false})), got = [[], []];
+  for (let f = 0; f < Math.max(...jobs.map(j => j.frames)); f++) jobs.forEach((j, i) => { if (f < j.frames) got[i].push(hashes[i](f, {poster: f === 0})); });
+  assert.deepEqual(got, [await alone(shapes[0]), await alone(shapes[1])]);
+  assert.equal(log.early, early, 'none of them drawn without a picture');
+  assert.notDeepEqual(...jobs.map(j => j.film.worldPictures.key(['story'], [[0, 1]])), 'and a kept piece is keyed by its own job\'s');
+});
+
+test('a look at what is missing changes nothing that is drawn: not another job\'s pictures, nor its own once they are made', async t => {
+  const {film} = await make({story: {kit: 'still'}}), a = job(t, film); await makePictures(a, {dryRun: true}); assert.equal(a.pictures, undefined);
+  await makePictures(a); const drawn = drawAll(a), said = a.pictures;
+  await makePictures(job(t, film, {fps: 4}), {dryRun: true}); assert.deepEqual(drawAll(a), drawn);
+  await makePictures(a, {dryRun: true}); assert.deepEqual(drawAll(a), drawn); assert.equal(a.pictures, said);
+});
+
+test('the film itself is never changed by a render of it: what draws it without a job sees its worlds draw themselves', async t => {
+  const {film} = await make({story: {kit: 'still'}, stages: [world('b', 'cut', 1)]}), at = film.total - .5, before = pixelsAt(film, at);
+  const j = job(t, film, {to: 2}); await makePictures(j); drawAll(j);
+  assert.equal(pixelsAt(film, at), before, 'a contact sheet of a moment the part never showed'); assert.equal(pixelsAt(film, 1), pixelsAt((await make({story: {kit: 'still'}, stages: [world('b', 'cut', 1)]})).film, 1));
+  assert.notEqual(pixelsAt(j.film, 1), pixelsAt(film, 1), 'the job\'s film shows the pictures');
+  assert.throws(() => pixelsAt(j.film, at), /asked for no picture, and is drawn at .* use makePictures\(job\)/, 'and no sketch passes for one');
+  const again = job(t, j.film, {fps: 4}); await makePictures(again); assert.doesNotThrow(() => drawAll(again), 'a job of a job\'s film is a job of the film');
+  const {film: none} = await make({story: {kit: 'plain'}}); assert.equal(job(t, none).film, none, 'a film with no such world is itself');
+});
+
+test('a recall is drawn for each job from its own pictures, and a recap shows that one', async t => {
+  const recipe = {story: {kit: 'still'}, stages: [{type: 'recap', scene: 'c', frames: [{recall: 'then', caption: 'Then'}], keys: [{at: ['c', 'third one'], f: 0}]}], recalls: {then: ['a', 'first world']}};
+  const {film} = await make(recipe), [a, b] = [{}, {fps: 4}].map(more => job(t, film, more)), at = film.total - .5; await makePictures(a); const own = pixelsAt(a.film, at); await makePictures(b);
+  assert.equal(pixelsAt(a.film, at), own); assert.equal(new Set([own, pixelsAt(b.film, at), pixelsAt(film, at)]).size, 3);
 });

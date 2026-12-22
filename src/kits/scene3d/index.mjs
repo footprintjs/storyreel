@@ -52,7 +52,7 @@ export function compileScene3d(spec, context, {models, renderer, quality, width,
     cameraMoves: plan.camera.flatMap(s => (s.do === 'fly' && s.landed > s.at ? [{from: film(s.at), to: film(s.landed)}] : [])),
     summary: Object.freeze({renderer: renderer.name, quality, seconds: plan.seconds, cast: plan.cast.length, props: plan.props.length, objects: drawing.objects.length, findings: plan.findings.length,
       shots: Object.freeze(plan.camera.map(s => Object.freeze({at: +film(s.at).toFixed(3), on: s.on.join(' + '), do: s.do, why: s.reason})))}),
-    draw(ctx, t) { if (!pictures.draw(ctx, t)) paintSketch(ctx, drawing, drawScene3d(built, local(t)), FRAME, sides); },
+    draw(ctx, t, spot, made) { if (!pictures.draw(ctx, t, made)) paintSketch(ctx, drawing, drawScene3d(built, local(t)), FRAME, sides); },
     regionsAt: t => regionsOf(plan, local(t)),
     texts: () => (texts ??= textsOf(built, drawing, plan.seconds, t => drawScene3d(built, t))).map(l => ({...l, from: film(l.from), to: l.to >= plan.seconds ? Infinity : film(l.to)})),
     mouthsAt: t => { const {cast} = poseAt(plan, local(t)), speakers = new Set(scene.words.map(w => w.speaker ?? null)); return plan.cast.filter(c => c.speaks || speakers.has(c.name)).map(c => ({who: speakers.has(c.name) ? c.name : null, open: cast[c.name].mouth.open})); },
@@ -78,6 +78,8 @@ export function scene3dKit(options = {}) {
   if (width !== undefined && !(Number.isInteger(width) && width >= 16 && width <= 8192 && width % 2 === 0)) throw new TypeError('scene3dKit: width must be an even number of pixels from 16 to 8192');
   if (dir !== undefined && !(typeof dir === 'string' && dir)) throw new TypeError('scene3dKit: dir must be the folder its pictures are kept in, such as "out/scene"');
   if (onProgress !== undefined && typeof onProgress !== 'function') throw new TypeError('scene3dKit: onProgress must be a function, told {done, of} as pictures land');
-  const own = {models: structuredClone(models), renderer: rendererFrom(renderer), quality, width, dir, onProgress};
+  let copied;
+  try { copied = structuredClone(models); } catch (e) { throw new TypeError(`scene3dKit: models must be plain data, with no function in it (${e.message}): call what makes one, and give what it returns`, {cause: e}); }
+  const own = {models: copied, renderer: rendererFrom(renderer), quality, width, dir, onProgress};
   return {name: 'scene3d', story: {context: true, pictures: true, compile: (spec, context) => compileScene3d(spec, context, own)}, sources: {entry: () => [new URL('./index.mjs', import.meta.url)]}};
 }

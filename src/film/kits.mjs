@@ -101,11 +101,11 @@ export function makesPictures(storyKit, name) {
   return said;
 }
 
-/** A world's optional `pictures` ({from, make(job), key(spans)}: film/pictures.mjs), checked, and declared by its kit. */
+/** A world's optional `pictures` ({from, make(job), key(spans, made)}: film/pictures.mjs), checked, and declared by its kit. */
 function checkPictures(instance, kit, name, where) {
   const pictures = instance?.pictures, said = makesPictures(kit, name);
   if (pictures === undefined || pictures === null) return;
-  if (typeof pictures.from !== 'string' || typeof pictures.make !== 'function' || typeof pictures.key !== 'function') throw new Error(`${where}: the kit "${name}" returned pictures without from, make and key; give {from, make(job), key(spans)} (src/film/README.md), or leave pictures out`);
+  if (typeof pictures.from !== 'string' || typeof pictures.make !== 'function' || typeof pictures.key !== 'function') throw new Error(`${where}: the kit "${name}" returned pictures without from, make and key; give {from, make(job), key(spans, made)} (src/film/README.md), or leave pictures out`);
   if (!said) throw new Error(`${where}: the kit "${name}" returned pictures, and its story kit does not say pictures: true: declare it beside compile, so a render makes them before it draws`);
 }
 

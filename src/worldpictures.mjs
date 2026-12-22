@@ -8,6 +8,29 @@
  */
 import {editFrame} from './edit.mjs';
 
+/** Each job's film (jobFilm) → the compiled one it shows. */
+const compiled = new WeakMap();
+
+/**
+ * A compiled film as one job shows it: every frame of it drawn with the pictures made for that job (makePictures), and
+ * never another's — a film may be drawn by several jobs at once, each at its own moments and size. The compiled film
+ * itself stays as it was: whatever draws it without a job sees its worlds draw themselves. A film with no such world is
+ * given back as it is.
+ */
+export function jobFilm(film) {
+  const own = compiled.get(film) ?? film, {worldPictures} = own;
+  if (!worldPictures) return film;
+  let shows = null;
+  const view = Object.freeze({...own, frame: (ctx, t, options) => worldPictures.frame(ctx, t, options, shows), worldPictures: Object.freeze({
+    worlds: worldPictures.worlds,
+    /** Make them, and show them from now on. A look (dryRun) is shown only until they are made: it never takes their place. */
+    async make(job) { const made = await worldPictures.make(job); if (!shows || shows.dry || !job.dryRun) shows = made.shows; return made.said; },
+    key: (paths, spans) => worldPictures.key(paths, spans, shows),
+  })});
+  compiled.set(view, own);
+  return view;
+}
+
 /** Every moment of the film a render shows, in film seconds: each frame's, the poster's, the one an intro hands over to, and those a rewind plays again. */
 export function momentsShown({film, fps, frames, start, poster = null, withIntro = false, edit = null}) {
   const seen = new Set();
@@ -28,7 +51,8 @@ export function widthShown({width, layout = null, framed = null, framedCuts = nu
 
 /**
  * Make every picture the job (render.mjs · prepareRender) will show; null for a film with none. `job.pictures` then says
- * what was made, world by world, and the job may draw (its encodeFrames refuses before that).
+ * what was made, world by world, and the job may draw (its encodeFrames refuses before that). They are this job's own:
+ * its film (`job.film`) shows them, and no other job's does.
  */
 export async function makePictures(job, {dryRun = false, signal, onProgress} = {}) {
   const {worldPictures} = job.film;

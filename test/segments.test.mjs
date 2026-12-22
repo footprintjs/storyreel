@@ -237,6 +237,16 @@ test('the default joiner runs the render\'s own FFmpeg, and an FFmpeg that canno
   assert.deepEqual(readdirSync(path.join(top, 'y')), [], 'and drawn whole, the same');
 });
 
+test('a frame that cannot be painted ends its FFmpeg too: nothing holds the process open', {skip: has('ffmpeg') ? false : 'needs ffmpeg'}, async () => {
+  const {film, storyboard, timings} = await worlds(), top = tempDir('seg'), broken = {...film, frame: (ctx, t) => { if (t > 1) throw new Error('no such picture'); film.frame(ctx, t); }};
+  for (const whole of [true, false]) {
+    await assert.rejects(renderFilm({film: broken, storyboard, timings, out: path.join(top, `${whole}`, 'film.mp4'), width: 160, height: 90, fps: 5, whole}), /no such picture/);
+    const running = () => process.getActiveResourcesInfo().filter(r => r === 'ProcessWrap').length;
+    for (let i = 0; running() && i < 100; i++) await new Promise(r => setTimeout(r, 20));   // its handle closes a moment after it has ended
+    assert.equal(running(), 0, `whole: ${whole}`);
+  }
+});
+
 test('segments: a moved segment is reused only when its frames did not move with the clock; a file cut short is drawn again', {skip: has('ffmpeg') && has('ffprobe') ? false : 'needs ffmpeg and ffprobe'}, async () => {
   const top = tempDir('seg'), store = folderStore(path.join(top, 'cache'));
   const render = async (name, made) => renderFilm({film: made.film, storyboard: made.storyboard, timings: made.timings, out: path.join(top, name, 'film.mp4'), width: 320, height: 180, fps: 10, video: segmentedVideo({store, recipe: made.recipe, code: 'kits', chunkSeconds: Infinity})});
