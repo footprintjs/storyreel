@@ -2316,7 +2316,7 @@ keep out in a folder of your own, and render locally.
 | `work` (a folder you name: `renderFilm({…, work})`, `makeFilm({…, render: {work}})`) | the same working files, when you want to look at them | yes: you chose the place |
 | `.storyreel/runs/` in the out folder | each run of a review, an apply, a note, a Try, a reading of the notes; a breakdown's and a remake's in their own folders ([The run log](#the-run-log-how-each-result-was-made)) | yes, the newest 50 of each |
 | `.storyreel/segments/<format>-<W>x<H>-<quality>/` beside `out` | the picture's cache: each piece drawn, as `<key>.mp4` and `<key>.json` ([Re-render only what changed](#re-render-only-what-changed)) | yes, held to 4 GB: the pieces used longest ago go first |
-| `.storyreel/render3d/` in the out folder | a 3D scene's frames, each as `<key>.png` ([A 3D scene, drawn frame by frame](#a-3d-scene-drawn-frame-by-frame)); a renderer's working folder in it is removed when it is done | yes, held to 4 GB: the oldest go first, never one the last drawing used |
+| `.storyreel/render3d/` in the out folder | a 3D scene's frames, each as `<key>.png` ([A 3D scene, drawn frame by frame](#a-3d-scene-drawn-frame-by-frame)); a renderer's working folder in it is removed when it is done | yes, held to 4 GB: the oldest go first, never one the last drawing used or one of the last hour |
 | `folderStore(dir)` | a piece cache you named (`segments: {dir}`, or `segmentedVideo({store})`) | yes: you chose the place, held to its cap |
 | `makeRelease({out})` | each target's post in `<out>/<target>/`, the render and its making-of in `<out>/work/<target>/` | yes |
 

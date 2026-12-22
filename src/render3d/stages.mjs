@@ -7,6 +7,7 @@
  * worked out again from the plan and its moment.
  */
 import {rmSync} from 'node:fs';
+import path from 'node:path';
 import {setImmediate as breath} from 'node:timers/promises';
 import {decide} from 'footprintjs';
 import {buildScene3d, drawScene3d} from 'footprint-story/scene3d';
@@ -19,6 +20,8 @@ import {isInside} from './store.mjs';
 export const PASS_FRAMES = 240;
 /** How often frames that were there may be gone again before something else must be clearing the folder. */
 export const MOST_VANISHED = 2;
+/** The most passes one drawing takes: three times what the longest scene needs, for a renderer that keeps dying part way. */
+export const MOST_PASSES = 900;
 
 /** The planned scene as a renderer is given it: its shapes built once, its lights worked out. */
 export const buildShapes = run => s => {
@@ -62,21 +65,21 @@ export const nameFrames = run => async s => {
 
 /**
  * What the store does not have yet. Between passes only the frames still waited for are looked at; when none is left, every
- * frame is looked at once more. WHY: the folder is shared (another drawing keeps it to its size, a person tidies up), and a
- * film is told it has its frames only when they are there now.
+ * frame is looked at once more. WHY: the folder is shared (another drawing adds to it and keeps it to its size, a person
+ * tidies up), and a film is told it has its frames only when they are there now. A frame another drawing made since is
+ * `kept` like one that was there; one that was there and is gone is `lost`, and how often that happens has a limit.
  */
 export const seeMissing = run => s => {
-  const all = [...run.first.keys()], gone = key => !run.store.has(key), begun = run.missing !== null;
-  let missing = (run.missing ?? all).filter(gone);
-  if (begun && missing.length === 0) {
-    missing = all.filter(gone);
-    if (missing.length) s.vanished += 1;
-  }
-  if (!begun) run.kept = new Set(all);
-  for (const key of missing) { run.kept.delete(key); run.drawn.delete(key); }
+  const all = [...run.first.keys()], waited = run.missing ?? all, begun = run.missing !== null, before = run.kept.size + run.drawn.size, gone = key => !run.store.has(key);
+  let missing = waited.filter(gone);
+  if (begun && missing.length === 0) missing = all.filter(gone);
+  const without = new Set(missing), lost = missing.filter(key => run.kept.has(key) || run.drawn.has(key));
+  for (const key of lost) { run.kept.delete(key); run.drawn.delete(key); }
+  for (const key of waited) if (!without.has(key) && !run.drawn.has(key)) run.kept.add(key);
   run.missing = missing;
-  if (!begun) { s.kept = run.kept.size; run.progress(); }
-  s.missing = missing.length;
+  if (!begun || run.kept.size + run.drawn.size !== before) run.progress();
+  s.missing = missing.length; s.kept = run.kept.size;
+  if (lost.length) s.vanished += 1;
   s.stuck = s.passes > 0 && s.landed === 0;
 };
 
@@ -85,6 +88,7 @@ export const NEXT_RULES = Object.freeze([
   {when: {stopped: {eq: true}}, then: 'stuck', label: 'it was asked to stop'},
   {when: {vanished: {gt: MOST_VANISHED}}, then: 'stuck', label: 'frames that were drawn keep disappearing from the folder'},
   {when: {stuck: {eq: true}}, then: 'stuck', label: 'the last pass drew nothing, and another would do the same'},
+  {when: {passes: {gte: MOST_PASSES}}, then: 'stuck', label: 'it was started again too many times'},
 ]);
 export const decideNext = run => s => { s.stopped = Boolean(run.signal?.aborted); return decide(s, NEXT_RULES, {branch: 'draw', label: 'some frames are not drawn yet'}); };
 
@@ -100,8 +104,9 @@ export const drawPass = run => async s => {
   const take = (key, file) => {
     if (unkept !== null || !waiting.has(key)) return;
     try {
-      if (!isInside(dir, file)) throw new Error(`${name} gave ${file}, which is outside the folder it draws in: write each frame in ${dir} (job.dir)`);
-      if (!run.store.take(key, file)) return;
+      const from = path.resolve(dir, file);
+      if (!isInside(dir, from)) throw new Error(`${name} gave ${file}, which is outside the folder it draws in: write each frame in ${dir} (job.dir)`);
+      if (!run.store.take(key, from)) return;
     } catch (e) { unkept = `a frame cannot be kept: ${e?.message ?? e}`; pass.abort(); return; }
     waiting.delete(key); run.drawn.add(key); run.progress();
   };

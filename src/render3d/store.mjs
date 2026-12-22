@@ -23,7 +23,7 @@ const END = Buffer.from([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0
 
 /** Whether `file` lies in the folder `dir`, links followed: a store moves what it takes, so it takes only a renderer's own. */
 export function isInside(dir, file) {
-  const from = path.relative(realpathSync(dir), realpathSync(path.dirname(path.resolve(dir, file))));
+  const from = path.relative(realpathSync(dir), realpathSync(path.dirname(file)));
   return !path.isAbsolute(from) && from.split(path.sep)[0] !== '..';
 }
 

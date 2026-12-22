@@ -5,13 +5,13 @@ import assert from 'node:assert/strict';
 import {chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
-import {describeChart} from 'footprintjs';
+import {FlowChartExecutor, describeChart, flowChart} from 'footprintjs';
 import {buildScene3d, drawScene3d, planScene3d} from 'footprint-story/scene3d';
 import {QUALITIES, renderChart, renderScene3d} from '../src/render3d/index.mjs';
 import {frameKey, metresOf, setKey} from '../src/render3d/keys.mjs';
 import {LIGHT_SETS, lightsOf} from '../src/render3d/lights.mjs';
 import {foundFrom, rendererFrom} from '../src/render3d/port.mjs';
-import {PASS_FRAMES} from '../src/render3d/stages.mjs';
+import {MOST_PASSES, PASS_FRAMES, decideNext} from '../src/render3d/stages.mjs';
 import {FRAMES, frameStore, pngSize} from '../src/render3d/store.mjs';
 import {listRuns, logText} from '../src/runlog.mjs';
 import {tempDir} from './tmp.mjs';
@@ -118,6 +118,19 @@ test('only a file in the renderer\'s own folder is taken: a store moves what it 
   assert.ok(existsSync(mine));
 });
 
+test('a file\'s name alone is a file in the renderer\'s folder, never one beside whoever runs it', async t => {
+  const out = tempDir('r3d', t), here = tempDir('here', t), was = process.cwd(), renderer = standIn(async ({frames, landed, dir, pass}) => {
+    for (const f of frames.slice(0, pass === 1 ? 1 : undefined)) { if (pass > 1) writeFileSync(path.join(dir, 'still.png'), png(...SIZE)); landed(f.key, 'still.png'); }
+    return {trouble: pass === 1 ? 'nothing drawn yet' : null};
+  });
+  writeFileSync(path.join(here, 'still.png'), png(...SIZE)); process.chdir(here);
+  try {
+    await assert.rejects(renderScene3d(scene(), {out, renderer}), /nothing drawn yet/);
+    assert.ok((await renderScene3d(scene(), {out, renderer})).drawn > 0);
+  } finally { process.chdir(was); }
+  assert.ok(existsSync(path.join(here, 'still.png')));
+});
+
 test('a frame that was there and is gone by the end is drawn again: every file it gives is there', async t => {
   const out = tempDir('r3d', t), first = await renderScene3d(scene(), {out, renderer: standIn()}), told = [];
   const lost = first.frames[1], renderer = standIn(async ({frames, draw, pass}) => { if (pass === 1) rmSync(lost); frames.forEach(f => draw(f)); return {trouble: null}; });
@@ -132,6 +145,32 @@ test('frames that keep disappearing are not drawn for ever', async t => {
   const renderer = standIn(async ({frames, draw, pass}) => { rmSync(first.frames[pass % 2], {force: true}); frames.forEach(f => draw(f)); return {trouble: null}; });
   await assert.rejects(renderScene3d(scene(3), {out, renderer}), /frames that were drawn keep disappearing from .*render3d — .*a folder of its own/);
   assert.equal(renderer.jobs.length, 3); assert.match(lastRun(out), /keep disappearing from the folder/);
+});
+
+test('nor are frames that are gone before the next look', async t => {
+  const out = tempDir('r3d', t), renderer = standIn(async ({frames, draw}) => { frames.forEach(f => draw(f)); rmSync(path.join(folder(out), `${frames[0].key}.png`)); return {trouble: null}; });
+  await assert.rejects(renderScene3d(scene(), {out, renderer}), /keep disappearing/);
+  assert.equal(renderer.jobs.length, 3);
+});
+
+test('a frame another drawing made meanwhile is there: counted, and not drawn again', async t => {
+  const out = tempDir('r3d', t), told = [], renderer = standIn(async ({frames, draw}) => {
+    frames.slice(0, 2).forEach(f => draw(f)); await renderScene3d(scene(), {out, renderer: standIn()});
+    return {trouble: 'stopped half way'};
+  });
+  // the other drawing goes by the same name and fingerprint, so its frames are this one's
+  const {drawn, kept, frames} = await renderScene3d(scene(), {out, renderer, onProgress: p => told.push(p)}), pictures = new Set(frames).size;
+  assert.deepEqual([drawn, kept, renderer.jobs.length], [2, pictures - 2, 1]); assert.deepEqual(told.at(-1), {done: pictures, of: pictures});
+});
+
+test('a renderer that keeps dying is not started for ever', async () => {
+  const next = async passes => {
+    let went = null; const to = id => [id, id, () => { went = id; }];
+    const chart = flowChart('seen', s => { Object.assign(s, {missing: 5, stuck: false, vanished: 0, passes}); }, 'seen').addDeciderFunction('what next', decideNext({}), 'next').addFunctionBranch(...to('done')).addFunctionBranch(...to('stuck')).addFunctionBranch(...to('draw')).setDefault('draw').end().build();
+    await new FlowChartExecutor(chart).run(); return went;
+  };
+  assert.deepEqual([await next(MOST_PASSES - 1), await next(MOST_PASSES)], ['draw', 'stuck']);
+  assert.ok(MOST_PASSES * PASS_FRAMES > 600 * 120 && MOST_PASSES < 1000, 'the longest scene at the most frames a second fits, within the engine\'s own limit');
 });
 
 test('told to stop, it stops: the frames that landed are kept', async t => {
