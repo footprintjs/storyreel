@@ -101,6 +101,14 @@ test('told to stop, it stops: the frames that landed are kept', async t => {
   assert.equal(never.jobs.length, 0, 'one stopped before it began asks for nothing');
 });
 
+test('two drawings into one folder at once each get every frame', async t => {
+  const out = tempDir('r3d', t), slow = () => standIn(async ({frames, draw}) => { for (const f of frames) { draw(f); await new Promise(setImmediate); } return {trouble: null}; });
+  const both = await Promise.all([renderScene3d(scene(), {out, renderer: slow()}), renderScene3d(scene(), {out, renderer: slow()})]);
+  assert.deepEqual(both[0].frames, both[1].frames);
+  for (const r of both) { assert.equal(r.unsaved, null); assert.ok(r.frames.every(f => pngSize(f))); }
+  assert.deepEqual(readdirSync(folder(out)).filter(n => !n.endsWith('.png')), []);
+});
+
 test('with nothing to draw with, it says what to do, before a frame is named', async t => {
   const out = tempDir('r3d', t), renderer = standIn(undefined, {find: async () => ({found: false, why: 'Paint is not here', fix: 'install Paint'})});
   await assert.rejects(renderScene3d(scene(), {out, renderer}), /^Error: renderScene3d: Paint is not here — install Paint$/);

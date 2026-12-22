@@ -54,13 +54,13 @@ export async function renderScene3d(scene, options) {
   try { pending = pendingRecord(out); sink = fileSink(pending); } catch { /* a record that cannot be kept never costs the drawing */ }
   const executor = new FlowChartExecutor(renderChart(run), explain(true, sink ? {sink} : {}));
   executor.attachCombinedRecorder(trace); executor.attachCombinedRecorder(control);
-  try { await executor.run(); } catch (e) {
-    withRecord(e, trace); keepFailedRun(out, 'scene', e); if (pending) dropPending(pending);
-    throw e;
-  } finally { try { await sink?.close(); } catch { /* the same */ } }
+  let failed = null;
+  try { await executor.run(); } catch (e) { failed = {error: withRecord(e, trace)}; }
+  try { await sink?.close(); } catch { sink = null; }
+  if (failed) { if (pending) dropPending(pending); keepFailedRun(out, 'scene', failed.error); throw failed.error; }
   const record = trace.getEntries().map(({rawValue, ...entry}) => entry), drawn = run.drawn.size;
   const edges = Object.fromEntries(executor.getSnapshot().commitLog.map(b => [b.runtimeStageId, control.lookup(b.runtimeStageId)]).filter(([, edge]) => edge));
   const unsaved = keepRun(out, {feature: 'scene', summary: `${run.frames.length} frames at ${run.size.join(' × ')}: ${drawn} pictures drawn, ${run.kept} already there`, record, ...(sink ? {kept: {file: pending, control: edges}} : {})});
-  if (pending && unsaved) dropPending(pending);
+  if (pending && (unsaved || !sink)) dropPending(pending);
   return {frames: run.frames, fps: run.fps, size: run.size, drawn, kept: run.kept, plan: run.plan, findings: run.plan.findings, record, unsaved};
 }
