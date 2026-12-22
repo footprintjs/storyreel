@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## 0.57.1 — small faults round a 3D scene
+
 - **Fixed**, around a 3D scene:
   - With motion blur, a frame that reached over the end of a camera's freeze, or into a steps track's rewind, could be refused
     after the pictures were drawn. What it shows on both sides is made now.
