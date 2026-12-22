@@ -43,6 +43,9 @@ export function momentsShown({film, fps, frames, start, poster = null, withIntro
   return [...seen].sort((a, b) => a - b);
 }
 
+/** How far beside a frame's own moment the job paints for it, in film seconds: half its shutter's time (paint.mjs · blurMoments). */
+export const besideShown = ({blur = null, fps}) => (blur ? blur.shutter / 2 / fps : 0);
+
 /** How many pixels across a picture that fills the film's frame is in this render: the output's, or a crop's, whose window shows part of it larger. */
 export function widthShown({width, layout = null, framed = null, framedCuts = null}) {
   const layouts = [framed, ...(framedCuts ?? [])].filter(Boolean);
@@ -57,7 +60,7 @@ export function widthShown({width, layout = null, framed = null, framedCuts = nu
 export async function makePictures(job, {dryRun = false, signal, onProgress} = {}) {
   const {worldPictures} = job.film;
   if (!worldPictures) return null;
-  const made = await worldPictures.make({dir: job.dir, width: widthShown(job), fps: job.fps, times: momentsShown(job), dryRun, ...(signal ? {signal} : {}), ...(onProgress ? {onProgress} : {})});
+  const made = await worldPictures.make({dir: job.dir, width: widthShown(job), fps: job.fps, times: momentsShown(job), beside: besideShown(job), dryRun, ...(signal ? {signal} : {}), ...(onProgress ? {onProgress} : {})});
   if (!dryRun) job.pictures = made;
   return made;
 }

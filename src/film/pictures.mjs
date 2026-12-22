@@ -30,8 +30,11 @@ export function picturesStage(state) {
   const worlds = placed.filter(({world}) => world.instance.pictures);
   if (!worlds.length) { state.worldPictures = null; return; }
 
-  /** The moments of `times` a world is drawn at: in its stretch, on the picture's own clock. */
-  const momentsOf = ({from, to, last}, times) => [...new Set(times.map(pictureClock).filter(t => t >= from - 1e-6 && t <= to + 1e-6).map(t => Math.min(t, last)))].sort((a, b) => a - b);
+  /**
+   * The moments of `times` a world is drawn at: in its stretch, on the picture's own clock. A blurred frame is painted up to
+   * `beside` its moment too, so one that only so reaches the world is shown the end of the stretch it is nearest to.
+   */
+  const momentsOf = ({from, to, last}, times, beside) => [...new Set(times.filter(t => pictureClock(t + beside) >= from - 1e-6 && pictureClock(t - beside) <= to + 1e-6).map(t => Math.min(Math.max(pictureClock(t), beside ? from : -Infinity), beside ? to : Infinity, last)))].sort((a, b) => a - b);
 
   /** Paint with what was made for one job. A paint is synchronous, so another job's never comes between. */
   const showing = (shows, paint) => { const before = state.shows; state.shows = shows; try { return paint(); } finally { state.shows = before; } };
@@ -39,12 +42,12 @@ export function picturesStage(state) {
   state.worldPictures = Object.freeze({
     worlds: Object.freeze(worlds.map(({path, world}) => Object.freeze({path, kit: world.kit, from: world.instance.pictures.from}))),
     /**
-     * Every world's pictures at `times` (film seconds; the recalls' are added), one world after another: a renderer uses
+     * Every world's pictures at `times` (film seconds; the recalls' are added; each painted up to `beside` it), one world after another: a renderer uses
      * the whole machine. Gives {said: what each says, by its path, shows: what frame and key are given back}. The recall
      * images were drawn when the film was built, before there were pictures: they are drawn again, for this job.
      */
-    async make({times, dryRun = false, ...job}) {
-      const wanted = [...times, ...recallTimes], asked = worlds.map(w => ({...w, times: momentsOf(w, wanted)})).filter(w => w.times.length), files = new Map(), said = [];
+    async make({times, beside = 0, dryRun = false, ...job}) {
+      const wanted = [...times, ...recallTimes], asked = worlds.map(w => ({...w, times: momentsOf(w, wanted, beside)})).filter(w => w.times.length), files = new Map(), said = [];
       const shows = {worlds: new Map(), recalls: {}, dry: dryRun};
       // With several worlds, what each shows is named first: making one's pictures never drops another's kept ones.
       if (!dryRun && asked.length > 1) for (const w of asked) files.set(w.path, (await w.world.instance.pictures.make({...job, times: w.times, keep: [], dryRun: true})).files);
