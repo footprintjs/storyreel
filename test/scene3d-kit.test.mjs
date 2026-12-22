@@ -91,6 +91,18 @@ test('the words on a model are read where they stand, sketched as they are: fain
   assert.deepEqual([await faint('#1b2330'), await faint('#d8ccb6')], [0, 1]);
 });
 
+test('words behind glass are seen through it and read, however the glass leans', async () => {
+  // leaning back, the pane's top is further away than the words are, and its middle is before them
+  const pane = show => ({...sign, paints: {...sign.paints, glass: {colour: '#2040ff', show, glow: 1}}, parts: [...sign.parts, {box: [1.6, 1.5, 0.01], at: [0, 0.6, 0.45], turn: [-50, 0, 0], paint: 'glass'}]});
+  for (const show of [0.4, 0.8]) {
+    const film = await compileFilm(films(entry({props: [{name: 'shop', model: 'sign'}], acts: [], look: {sky: '#ffffff'}, shots: [{on: 'shop', from: {azimuth: 0, elevation: 0}, size: 0.6}]}), {kit: {models: {sign: pane(show)}}})), t = film.clock.at(['light', 'we all']);
+    const [word] = wordsAt(film, t).filter(w => w.text === 'OPEN'); assert.ok(word, `read behind a pane ${show} there`);
+    const px = pixels(film, t), [x0, y0, x1, y1] = word.box.map(Math.round), seen = []; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) seen.push(px[(y * 1600 + x) * 4]);
+    seen.sort((a, b) => a - b); const ink = seen[Math.floor(seen.length * 0.05)], ground = seen[Math.floor(seen.length * 0.95)], through = (1 - show) * (0xe8 - 0x1b);
+    assert.ok(ground - ink > through * 0.5 && ground - ink < through * 1.4, `the ink is ${ground - ink} darker than the board through glass ${show} there: about ${Math.round(through)}`);
+  }
+});
+
 test('what the planner found is said of the film, at its moment, with its fix', async () => {
   const film = await compileFilm(films(entry({props: [{name: 'lamp', model: 'lamp'}, {name: 'wall', at: [0, 0, 1.2], size: [4, 3, 0.2]}], shots: [{on: 'lamp', from: {azimuth: 0}, size: 0.6}]})));
   assert.equal(film.kitNotes.length, 1); const [note] = film.kitNotes;

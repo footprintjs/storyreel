@@ -187,13 +187,13 @@ function painterOf(book, f, pictures, lens, H) {
   return {face: f, high: face.high, low: face.low, seen: 0, paint: on || face.hole || face.flat ? (dots, W, top) => lay(face, on, dots, lens, W, top) : (dots, W, top) => (fill(face, dots, W, top), 0)};
 }
 
-/** Whether what is behind a face is seen through all of it: such a face goes on after every one that hides what is behind. */
-const seenThrough = f => f.show < 1 || f.text !== undefined;
+/** When a face goes on: first those that hide what is behind them, then words, then what is seen through, and of that the furthest first. */
+const turnOf = f => (f.show < 1 ? 2 : f.text === undefined ? 0 : 1);
 
 /** The faces painted into `out`, the frame's own pixels, four bytes each. Gives the words of which something is seen. */
 export function rasterOf(faces, {sky, pictures = {}}, lens, [w, h], book, out) {
   const W = w * FINE, H = h * FINE, dots = dotsFor(book, W), {near, rgb} = dots, blank = packed(parts(sky));
-  const order = [...faces].sort((a, b) => seenThrough(a) - seenThrough(b) || (seenThrough(a) ? b.far - a.far : 0)), painters = order.map(f => painterOf(book, f, pictures, lens, H)).filter(Boolean);
+  const order = [...faces].sort((a, b) => turnOf(a) - turnOf(b) || (turnOf(a) === 2 ? b.far - a.far : 0)), painters = order.map(f => painterOf(book, f, pictures, lens, H)).filter(Boolean);
   for (let top = 0; top < H; top += BAND) {
     near.fill(0); rgb.fill(blank);
     for (const p of painters) if (p.high < top + BAND && p.low >= top) p.seen += p.paint(dots, W, top);
