@@ -13,6 +13,10 @@ await renderScene3d(scene, {out: 'out', renderer: sketchRenderer(), width: 960})
 const {frames, fps, drawn, kept} = await renderScene3d(scene, {out: 'out', renderer: blenderRenderer(), width: 1920, quality: 'good'});
 ```
 
+Before either, ask whether everything is where it should be: `checkSheet3d(scene, {out: 'out'})`, or `npx storyreel check3d scene.mjs`, draws one
+sheet of the scene from four sides, at eight moments and close to each fault, and says in words what floats, sinks in or goes through
+something. [sheet/](sheet/README.md) has the rest.
+
 `frames` is a file for each frame, in order. A moment that looks like another shares its picture.
 
 `times: [1.2, 3]` draws those moments and no others: two pictures to look at, or the moments a film shows (`kits/scene3d`
@@ -44,8 +48,11 @@ so is a picture that cannot be shown whole. Each is read once, when the scene is
 
 | file | its one job |
 |---|---|
-| `chart.mjs` | the wiring, nothing else |
+| `asked.mjs` | the options every drawing takes, read before anything is planned |
+| `chart.mjs` | the wiring, nothing else, in two halves: plan it, draw it |
 | `stages.mjs` | what each stage does |
+| `run.mjs` | one run of a chart, and its record for `storyreel log` |
+| `sheet/` | the check sheet: is it right, before it is drawn |
 | `port.mjs` | what a renderer is: `{name, find(), draw(job)}` |
 | `keys.mjs` | a frame's name |
 | `pictures.mjs` | the pictures on sheets: read once, checked, each known by what it holds |
@@ -57,7 +64,8 @@ so is a picture that cannot be shown whole. Each is read once, when the scene is
 
 A renderer of your own is an object of that shape. It is given shapes, paints, lights and pictures and, for each frame,
 where everything is, which picture is on which sheet (`pictured`) and which holes are open (`holes`: a ball with nothing in
-it, `{at, r}`, and round it a rim `wide` in the paint `object.hole.edge`). It writes one PNG per frame, 8-bit RGB or RGBA,
+it, `{at, r}`, and round it a rim `wide` in the paint `object.hole.edge`). A frame with `near` is cut open: nothing nearer to the
+eye than that is seen. It writes one PNG per frame, 8-bit RGB or RGBA,
 not interlaced. `port.mjs` says exactly what it is given and what it gives back.
 
 A skin is given once, as points, faces, bones and paints, and each frame says where its bones have gone; a cloth's points come

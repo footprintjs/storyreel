@@ -46,7 +46,7 @@ npm i footprint-storyreel
 
 - **Node 22 or later.**
 - **Reading film records directly** requires `foottrace ^3.3.1 || ^4.0.0`.
-  Use `footprintjs ^14.11.0 || ^15.0.0 || ^16.0.0` and `footprint-story ^0.51.1` when sharing the record.
+  Use `footprintjs ^14.11.0 || ^15.0.0 || ^16.0.0` and `footprint-story ^0.52.0` when sharing the record.
   See the [migration note](CHANGELOG.md#migration-foottrace-3).
 - **FFmpeg on your PATH** to render MP4s (`brew install ffmpeg`, `apt install ffmpeg`, …); breaking a reference film
   down needs FFmpeg 5.1 or later. Compiling, drawing frames, the studio and the checks need no FFmpeg.
@@ -2085,6 +2085,10 @@ await renderScene3d(scene, {out: 'out', renderer: sketchRenderer(), width: 960})
 const {frames, fps, drawn, kept} = await renderScene3d(scene, {out: 'out', renderer: blenderRenderer(), width: 1920});   // light, shadow, a lens
 ```
 
+- **Look before you draw.** `checkSheet3d(scene, {out: 'out'})`, or `npx storyreel check3d scene.mjs`, makes one picture of the scene from
+  four sides, at eight moments and close to each fault, with what is wrong and what to do: `"cup" floats 2 cm above "table"`, a hand
+  that goes into a chest from 3.1 s to 4 s. Sketched, it takes seconds. It finds much and not everything:
+  `src/render3d/sheet/README.md` says what it cannot tell.
 - **The planner decides, the renderer draws.** Every pose, blink, flight and light is settled before a frame exists, and
   `findings` says what is wrong with the scene and the fix. Two renderers draw the same scene; you can write your own.
 - **An edit costs what it changed.** A frame is kept under a name made from all it shows. Draw again and nothing is

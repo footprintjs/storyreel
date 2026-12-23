@@ -8,8 +8,11 @@ The order of work, so nothing slow runs before it is worth it:
    dials: `footprint-story/model3d`. It comes with StoryReel; an installer that hides what a package brings (pnpm) needs
    `footprint-story` added by name.
 2. **Read what the planner says.** `plan.findings` names what is wrong and the fix, before a frame exists. Fix them first.
-3. **Sketch it.** Flat faces, in seconds, nothing to install. Judge who stands where and when things move.
-4. **Draw it.** Blender 4.2 or newer: light, shadow, a lens. A small size first, the full size once it is right.
+3. **Check it.** `npx storyreel check3d scene.mjs` for a module that exports `scene`: one picture, `out/scene.check.png`, from four sides,
+   at eight moments and close to each fault, and a numbered list: `"cup" floats 2 cm above "table"`, and what to do. Mend each, or know why it is
+   meant, and check again. Then look at the sheet: it says what it found, and cannot see all (a cloth, a moment between two looks).
+4. **Sketch it.** Flat faces, in seconds, nothing to install. Judge who stands where and when things move.
+5. **Draw it.** Blender 4.2 or newer: light, shadow, a lens. A small size first, the full size once it is right.
 
 In a film with a voice, go straight to [In a film](#in-a-film): the same scene in the recipe, and the same order.
 
@@ -34,6 +37,9 @@ await renderScene3d(scene, {out: 'out/sketch', renderer: sketchRenderer(), width
 const {frames, fps, drawn, kept} = await renderScene3d(scene, {out: 'out/scene', renderer: blenderRenderer(), width: 1280, quality: 'good'});
 console.log(frames.length, fps, `${drawn} drawn, ${kept} there already`);
 ```
+
+The check in code is `const {file, text, findings} = await checkSheet3d(scene, {out: 'out'})`, from the same place. Lengths are in metres; for a scene
+written in centimetres give `metres: 0.01` (`--metres 0.01`).
 
 `frames` is a PNG for each frame, in order. Each is kept under a name made from all it shows, so drawing again costs
 nothing, and an edit draws only the frames it changed: change one thing at a time and look. `quality` is `draft`, `good` or

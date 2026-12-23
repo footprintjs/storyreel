@@ -13,7 +13,7 @@ const paints = {
   dark: {colour: '#1a1110', rough: 0.25}, eye: {colour: '#2a1408', rough: 0.05}, glint: {colour: '#ffffff', glow: 3}, wool: {colour: '#1f7a8c', rough: 0.95, fuzz: 0.7},
 };
 const limbs = softLimbs({
-  arms: {at: [8, 34.5, 0], long: [11, 9], thick: [6.4, 5.6], hand: 6.4}, legs: {at: [5, 15.5, 0], long: [7, 6], thick: [8.4, 6.4], foot: [5.4, 3, 0], size: [7.6, 5.6, 11], toes: 10},
+  arms: {at: [8, 34.5, 0], long: [13, 8], thick: [6.4, 5.6], hand: 6.4}, legs: {at: [5, 15.5, 0], long: [7, 6], thick: [8.4, 6.4], foot: [5.4, 3, 0], size: [7.6, 5.6, 11], toes: 10},
   paints: {limb: 'rust', hand: 'sock', foot: 'sock'}});
 
 const body = [{ball: [11.5, 13, 10], at: [0, 23, 0], paint: 'rust'}, {ball: [8.4, 10.6, 6], at: [0, 22, 5], paint: 'cream'}, {ball: [8.5, 7, 7.6], at: [0, 33, 0], paint: 'rust'}, {ball: [6, 6, 4.6], at: [0, 33.5, 4.4], paint: 'cream'}];

@@ -24,6 +24,9 @@ export const MOST_VANISHED = 2;
 /** The most passes one drawing takes: three times what the longest scene needs, for a renderer that keeps dying part way. */
 export const MOST_PASSES = 900;
 
+/** Whoever waits is told how far it is. What listens is not the drawing's to mind. */
+const tell = ({onProgress, kept, drawn, first}) => { try { onProgress({done: kept.size + drawn.size, of: first.size}); } catch { /* its own trouble */ } };
+
 /** A built scene as a renderer is given it: its shapes and paints, its lights worked out, the pictures it shows by their keys, and how big a unit of it is. */
 export function sceneOf(built, {shown}) {
   const {plan} = built, {lights, sky} = lightsOf(plan);
@@ -32,20 +35,20 @@ export function sceneOf(built, {shown}) {
   return Object.freeze({paints, objects: built.objects, lights, sky, bright: plan.look.bright, metres: metresOf(plan), pictures: shown});
 }
 
-/** The planned scene's shapes, built once, and the moments to draw: every frame of it, or the ones asked for. */
+/** The planned scene's shapes, built once, and the views to draw, {t, camera?, near?}: every frame of it, or the moments asked for. */
 export const buildShapes = run => s => {
   const plan = structuredClone(s.$getValue('plan')), built = buildScene3d(plan, run.intent.models ?? {});
   run.plan = built.plan; run.built = built;
   run.fps = run.asked.fps ?? plan.fps;
   const [w, h] = plan.frame, width = run.asked.width ?? w;
   run.size = [2 * Math.max(1, Math.round(width / 2)), 2 * Math.max(1, Math.round(width * h / w / 2))];
-  run.times = run.times ?? Array.from({length: Math.max(1, Math.round(plan.seconds * run.fps))}, (_, i) => i / run.fps);
-  s.objects = built.objects.length; s.shots = plan.camera.length; s.findings = plan.findings.length; s.frames = run.times.length; s.size = run.size.join(' × '); s.framesPerSecond = run.fps;
+  run.views = (run.times ?? Array.from({length: Math.max(1, Math.round(plan.seconds * run.fps))}, (_, i) => i / run.fps)).map(t => ({t}));
+  s.objects = built.objects.length; s.shots = plan.camera.length; s.findings = plan.findings.length; s.frames = run.views.length; s.size = run.size.join(' × '); s.framesPerSecond = run.fps;
 };
 
 /** The pictures its sheets show, read once, and the scene made ready for a renderer. */
 export const readPictures = run => s => {
-  run.shown = picturesOf(run.built, run.pictures, 'renderScene3d'); run.scene = sceneOf(run.built, run.shown);
+  run.shown = picturesOf(run.built, run.pictures, run.who); run.scene = sceneOf(run.built, run.shown);
   s.shows = run.built.pictures.length; s.metresPerUnit = run.scene.metres;
 };
 
@@ -63,15 +66,15 @@ export const FOUND_RULES = Object.freeze([
 ]);
 export const decideFound = () => s => decide(s, FOUND_RULES, {branch: 'missing', label: 'there is nothing to draw with'});
 /** Nothing can be drawn: said with what to do about it. */
-export const refuseMissing = () => ({stopped, why, fix}) => { throw new Error(stopped ? 'renderScene3d: stopped before a frame was drawn — run it again to draw them' : `renderScene3d: ${why} — ${fix}`); };
+export const refuseMissing = run => ({stopped, why, fix}) => { throw new Error(stopped ? `${run.who}: stopped before a frame was drawn — run it again to draw them` : `${run.who}: ${why} — ${fix}`); };
 
 /** Every frame named by what it shows, so the same picture is drawn once. A long scene has thousands: whoever waits has a turn every so often. */
 export const nameFrames = run => async s => {
   const set = setKey(run.scene, {size: run.size, quality: run.quality, renderer: run.renderer.name, fingerprint: run.found.fingerprint});
-  run.store = run.storeFor(run.size); run.first = new Map(); run.keys = []; run.missing = null;
-  for (const t of run.times) {
-    const key = frameKey(set, frameAt(run.built, run.shown, t));
-    run.keys.push(key); if (!run.first.has(key)) run.first.set(key, t);
+  run.store = run.storeFor(run.size); run.first = new Map(); run.keys = []; run.missing = null; run.drawn = new Set(); run.kept = new Set();
+  for (const view of run.views) {
+    const key = frameKey(set, frameAt(run.built, run.shown, view));
+    run.keys.push(key); if (!run.first.has(key)) run.first.set(key, view);
     if (run.keys.length % 50 === 0) await breath();
   }
   s.set = set; s.quality = run.quality; s.dryRun = run.dryRun; s.pictures = run.first.size; s.passes = 0; s.landed = 0; s.drew = 0; s.vanished = 0;
@@ -91,7 +94,7 @@ export const seeMissing = run => s => {
   for (const key of lost) { run.kept.delete(key); run.drawn.delete(key); }
   for (const key of waited) if (!without.has(key) && !run.drawn.has(key)) run.kept.add(key);
   run.missing = missing;
-  if (!begun || run.kept.size + run.drawn.size !== before) run.progress();
+  if (!begun || run.kept.size + run.drawn.size !== before) tell(run);
   s.missing = missing.length; s.kept = run.kept.size;
   if (lost.length) s.vanished += 1;
   s.stuck = s.passes > 0 && s.landed === 0;
@@ -123,7 +126,7 @@ export const drawPass = run => async s => {
       if (!isInside(dir, from)) throw new Error(`${name} gave ${file}, which is outside the folder it draws in: write each frame in ${dir} (job.dir)`);
       if (!run.store.take(key, from)) { unlike ??= path.basename(file); return; }
     } catch (e) { unkept = `a frame cannot be kept: ${e?.message ?? e}`; pass.abort(); return; }
-    waiting.delete(key); run.drawn.add(key); run.progress();
+    waiting.delete(key); run.drawn.add(key); tell(run);
   };
   if (run.signal?.aborted) stop(); else run.signal?.addEventListener('abort', stop, {once: true});
   try {
@@ -143,9 +146,9 @@ export const drawPass = run => async s => {
 /** It cannot go on: how far it came, and why. What was drawn is kept, so the next run starts from there. */
 export const refuseStuck = run => s => {
   const far = `${run.first.size - run.missing.length} of ${run.first.size} pictures are drawn and kept`;
-  if (s.stopped) throw new Error(`renderScene3d: stopped — ${far}: run it again to go on from there`);
-  if (s.vanished > MOST_VANISHED) throw new Error(`renderScene3d: frames that were drawn keep disappearing from ${run.store.dir} — something else is clearing it: draw into a folder of its own`);
-  throw new Error(`renderScene3d: ${run.renderer.name} could not draw the rest${s.trouble ? ` (${s.trouble})` : ''} — ${far}: run it again to go on from there`);
+  if (s.stopped) throw new Error(`${run.who}: stopped — ${far}: run it again to go on from there`);
+  if (s.vanished > MOST_VANISHED) throw new Error(`${run.who}: frames that were drawn keep disappearing from ${run.store.dir} — something else is clearing it: draw into a folder of its own`);
+  throw new Error(`${run.who}: ${run.renderer.name} could not draw the rest${s.trouble ? ` (${s.trouble})` : ''} — ${far}: run it again to go on from there`);
 };
 
 /** The frames in the film's order, each the file that shows its moment; then the folder held to its size (never by a look that draws none). */

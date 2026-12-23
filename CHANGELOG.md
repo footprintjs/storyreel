@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## 0.59.0 — is everything where it should be, before it is drawn
+
+- **A check sheet of a 3D scene**: `npx storyreel check3d scene.mjs`, or `checkSheet3d(scene, {out})` (`footprint-storyreel/render3d`), makes one picture
+  of a scene from four sides, at eight moments through its own camera, and close to each fault, with a numbered list of what is wrong and what to
+  do: `"cup" floats 2 cm above "table"`, a hand that goes into a chest and from when to when. What the camera sees was checked before; where
+  things are was not. It is sketched in seconds with nothing to install, or drawn by Blender (`--blender`), and its run is kept for
+  `storyreel log`. A sheet with nothing wrong on it says that nothing was found, not that nothing is wrong:
+  `src/render3d/sheet/README.md` says what it cannot tell.
+- **The sketch draws round things round.** A box with its edges rounded till it is nearly a ball, as an eye often is, was drawn as a plain box. One 40 pixels
+  wide or more is drawn as it is.
+- **For a renderer of your own**: a frame may have `near`, and is then cut open: nothing nearer to the eye than that is seen. Only a check sheet asks for it.
+- Frames drawn by an older version are drawn once more: what draws them has changed.
+- `examples/fox3d.mjs`: the fox's scene is a file of its own, `fox3d-scene.mjs`, that can be checked, and its waving paw no longer goes into its cheek, which
+  the check found.
+- Needs `footprint-story` 0.52.0.
+
 ## 0.58.0 — skin, fur and cloth in 3D
 
 - **An animal is drawn as one.** What `footprint-story/model3d` 0.51.1 can say is drawn: a `skin` melted from balls and bars, which bends

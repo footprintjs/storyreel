@@ -33,7 +33,7 @@ function planned(spec, {clock, shown, where}, models, pictures) {
   let plan;
   try { plan = planScene3d(scene); } catch (e) { throw new Error(`${where}: ${e.message}`, {cause: e}); }
   const built = buildScene3d(plan, models), sheets = picturesOf(built, pictures, where);
-  return {scene, plan: built.plan, sheets, drawing: sceneOf(built, sheets), drawnAt: t => frameAt(built, sheets, t), local: t => Math.round((t - shown.from) * 1000) / 1000};
+  return {scene, plan: built.plan, sheets, drawing: sceneOf(built, sheets), drawnAt: t => frameAt(built, sheets, {t}), local: t => Math.round((t - shown.from) * 1000) / 1000};
 }
 
 /** The world: `spec` the recipe's entry, `context` the kit context, `options` the kit's. */

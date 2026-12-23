@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 import {buildScene3d, drawScene3d, planScene3d} from 'footprint-story/scene3d';
 import {project} from 'footprint-story/shot';
 import {renderScene3d, sketchRenderer} from '../src/render3d/index.mjs';
-import {facesOf, lensOf, sidesOf} from '../src/render3d/sketch/faces.mjs';
+import {facesOf, lensOf, roundSidesOf, sidesOf} from '../src/render3d/sketch/faces.mjs';
 import {paintSketch} from '../src/render3d/sketch/index.mjs';
 import {colourOf} from '../src/render3d/sketch/raster.mjs';
 import {tempDir} from './tmp.mjs';
@@ -60,6 +60,33 @@ test('what is hidden, has no place or is behind the camera is not drawn, and wha
   assert.equal(is(seen(long, {box: moved(0, -2, 0)}, [80, 85])), 'red', 'the part in front of it is');
   const faces = facesOf({paints: {red: RED}, objects: long}, {...ahead, at: {box: moved(0, -2, 0)}, lit: {}, shown: {}}, SIZE);
   assert.ok(faces.every(f => f.points.flat().every(Number.isFinite)));
+});
+
+test('a frame with `near` is cut open there: what is nearer is not seen, and what crosses the cut is seen behind it', () => {
+  const at = {front: moved(0, 0, 3), back: moved(0, 0, -3)}, two = [cube('front', 'red'), cube('back', 'blue', 6)];   // ten back: the red one is from 6 to 8 away, the blue one from 10 on
+  assert.equal(is(seen(two, at, [80, 45])), 'red');
+  assert.equal(is(seen(two, at, [80, 45], {near: 5.9})), 'red'); assert.equal(is(seen(two, at, [80, 45], {near: 8.1})), 'blue', 'cut away'); assert.equal(is(seen(two, at, [80, 45], {near: 17})), 'sky');
+  const words = [{name: 'sign', paint: 'red', solids: [{kind: 'letters', text: 'MMMM', size: 3, align: 'middle', font: 'plain', m: HERE}]}], faces = near => facesOf({paints: {red: RED}, objects: words}, {...ahead, near, at: {sign: HERE}, lit: {}, shown: {}}, SIZE).length;
+  assert.deepEqual([faces(9), faces(11)], [1, 0], 'words too');
+});
+
+test('a block as round as a ball is drawn as one where it is big, and as a block where it is small', () => {
+  const ball = size => ({name: 'eye', paint: 'red', solids: [{kind: 'block', size: [size, size, size], round: size / 2, m: HERE}]}), near = size => seen([ball(size)], {eye: HERE}, [80 + Math.round(90 * size / 2 / 10 * 0.93), 45 - Math.round(90 * size / 2 / 10 * 0.93)]);
+  assert.equal(is(near(6)), 'sky', 'its corner is not there'); assert.equal(is(seen([ball(6)], {eye: HERE}, [80, 45])), 'red');
+  const count = (size, round) => facesOf({paints: {red: RED}, objects: [{...ball(size), solids: [{...ball(size).solids[0], round}]}]}, {...ahead, at: {eye: HERE}, lit: {}, shown: {}}, SIZE).length;
+  assert.equal(count(2, 1), 1, 'a small one costs one side'); assert.equal(count(6, 0.3), 1, 'and so does one that is hardly round'); assert.ok(count(6, 3) > 8);
+});
+
+test('a round block\'s sides are as far out as the block is, never further, and flat where it is flat', () => {
+  let seed = 3; const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 60; i++) {
+    const size = [0, 1, 2].map(() => 0.2 + random() * 3), round = Math.min(...size) / 2 * (i % 5 === 0 ? 1 : 0.6 + random() * 0.4), sides = roundSidesOf({size, round}), points = sides.flat();
+    assert.ok(points.flat().every(Number.isFinite));
+    for (const k of [0, 1, 2]) { const most = Math.max(...points.map(p => p[k])); assert.ok(Math.abs(most - size[k] / 2) < 1e-9, `as far out as it is: ${most} of ${size[k] / 2}`); }
+    // every corner is on the block's own surface: `round` from the block that is smaller by it all round
+    for (const p of points) { const out = Math.hypot(...p.map((v, k) => Math.max(0, Math.abs(v) - (size[k] / 2 - round)))); assert.ok(Math.abs(out - round) < 1e-9, `${out} of ${round}`); }
+    assert.ok(sides.every(s => s.length === 4) && sides.length <= 6 * 25);
+  }
 });
 
 test('only the sides seen from outside are kept, also of a turned solid and one seen in a mirror', () => {
