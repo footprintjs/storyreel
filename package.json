@@ -1,6 +1,6 @@
 {
   "name": "footprint-storyreel",
-  "version": "0.57.1",
+  "version": "0.57.2",
   "description": "Programmatic teaching films from storyboard text and drawing recipes, with phrase-timed animation, captions, MP4 rendering and a making-of record.",
   "keywords": [
     "video",
@@ -325,9 +325,9 @@
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.0.9",
-    "footprint-story": "^0.50.0",
-    "footprintjs": "^14.11.0 || ^15.0.0",
-    "foottrace": "^3.3.1",
+    "footprint-story": "^0.50.1",
+    "footprintjs": "^14.11.0 || ^15.0.0 || ^16.0.0",
+    "foottrace": "^3.3.1 || ^4.0.0",
     "perfect-freehand": "^1.2.3",
     "roughjs": "^4.6.6",
     "shiki": "^3.23.0"

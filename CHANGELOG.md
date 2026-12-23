@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## 0.57.2 — films record on FootPrintJS 16
+
+- **Works with FootPrintJS 16 and Foottrace 4.** FootPrintJS 14.11 and 15, and Foottrace 3.3, stay supported, so an app
+  keeps one copy of each beside StoryReel. A film's record is written and read back on 14.11.0, 15.0.0 and 16.0.0.
+- Needs `footprint-story ^0.50.1`, the first that accepts FootPrintJS 16.
+
 ## 0.57.1 — small faults round a 3D scene
 
 - **Fixed**, around a 3D scene:
