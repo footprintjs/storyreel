@@ -6,8 +6,8 @@
 
 - **An animal is drawn as one.** What `footprint-story/model3d` 0.51.1 can say is drawn: a `skin` melted from balls and bars, which bends
   with the body, its paints running into one another; `fur` on a paint; `soft` and `fuzz`; a `cloth`; and what is `loose`.
-  Blender draws all of it. The sketch draws skins and cloths, and no fur. A cloth is drawn round, through the very points it is given, so what it lies on
-  does not come out at its folds.
+  Blender draws all of it. The sketch draws skins and cloths, and no fur. A cloth is drawn round, through the very points it is given, so less of what
+  it lies on comes out at its folds. Over a hard edge or a thin bar some still does: that library's `src/model3d/README.md` says what to write instead.
 - **What it costs**: fur is most of a frame's time in Blender. `draft` draws under a third of the hairs and `good` two thirds, each wider to
   make up for it, and one skin has 500,000 at the most; past that Blender's own output says so.
 - **New**: `examples/fox3d.mjs`, a fox with a scarf that waves, walks and hops, with its model beside it to start from. The
