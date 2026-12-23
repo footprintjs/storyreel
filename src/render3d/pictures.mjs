@@ -40,8 +40,8 @@ export function picturesOf(built, given, who) {
   return Object.freeze({keys: Object.freeze(Object.fromEntries(read.map(([name, one]) => [name, one.key]))), shown: Object.freeze(Object.fromEntries(read.map(([, one]) => [one.key, one])))});
 }
 
-/** One frame as a renderer is given it: drawScene3d's, each sheet's picture by its key. */
-export function frameAt(built, {keys}, t) {
-  const drawn = drawScene3d(built, t);
-  return {...drawn, pictured: Object.fromEntries(Object.entries(drawn.pictured).map(([sheet, name]) => [sheet, keys[name]]))};
+/** One frame as a renderer is given it: drawScene3d's at `t`, each sheet's picture by its key. `camera` looks in place of the scene's own, and `near` cuts away what is nearer to it. */
+export function frameAt(built, {keys}, {t, camera, near}) {
+  const drawn = drawScene3d(built, t, camera);
+  return {...drawn, ...(near === undefined ? {} : {near}), pictured: Object.fromEntries(Object.entries(drawn.pictured).map(([sheet, name]) => [sheet, keys[name]]))};
 }

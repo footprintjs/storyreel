@@ -101,7 +101,7 @@ def building():
     scene.collection.objects.link(camera)
     scene.camera = camera
     lens.sensor_fit, lens.sensor_height = 'VERTICAL', 24
-    lens.clip_start, lens.clip_end = 0.01, 1000
+    lens.clip_end = 1000
     return things, camera, {o['name']: job['paints'][o['paint']] for o in job['objects']}, dials, bends
 
 
@@ -153,6 +153,7 @@ def pose(frame, things, camera, painted, last):
     eye, to = Vector(place(frame['eye'])), Vector(place(c['target']))
     camera.location, camera.rotation_euler = eye, (to - eye).to_track_quat('-Z', 'Y').to_euler()
     lens.lens = c['focal'] * 24
+    lens.clip_start = frame['near'] * scale if frame.get('near') else 0.01
     lens.shift_x, lens.shift_y = -c['shift'][0] * job['size'][0] / job['size'][1], -c['shift'][1]
     lens.dof.use_dof = c['aperture'] > 0
     if lens.dof.use_dof:

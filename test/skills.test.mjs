@@ -66,9 +66,9 @@ function cliCommands() {
     if (named) commands[current = named[1]] = new Set(['help', ...[...line.matchAll(/--([a-z][\w-]*)/g)].map(m => m[1])]);   // one said in its own description (log's --folder, which no MCP call may name)
     else if (flag && current) commands[current].add(flag[1]);
   }
-  for (const tool of ['mcp', 'breakdown', 'remake']) if (new RegExp(`storyreel ${tool}\\b`).test(help)) commands[tool] = new Set(['help']);
-  // breakdown and remake say their flags in their own usage
-  for (const tool of ['breakdown', 'remake']) for (const [, f] of execFileSync(process.execPath, [cli, tool, '--help'], {encoding: 'utf8'}).matchAll(/--([a-z][\w-]*)/g)) commands[tool]?.add(f);
+  for (const tool of ['mcp', 'breakdown', 'remake', 'check3d']) if (new RegExp(`storyreel ${tool}\\b`).test(help)) commands[tool] = new Set(['help']);
+  // these say their flags in their own usage
+  for (const tool of ['breakdown', 'remake', 'check3d']) for (const [, f] of execFileSync(process.execPath, [cli, tool, '--help'], {encoding: 'utf8'}).matchAll(/--([a-z][\w-]*)/g)) commands[tool]?.add(f);
   return commands;
 }
 const ANY_FLAG = new Set(['mcp']);   // its flags are fixed for every call: the project's (--config, --cwd) and the film's own (--ep ep1)

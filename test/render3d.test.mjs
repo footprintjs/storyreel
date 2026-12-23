@@ -291,6 +291,7 @@ test('a frame is named by all it shows and by nothing else', () => {
   for (const other of [{sky: '#ffffff'}, {metres: 10}, {bright: 2}, {lights: []}]) assert.notEqual(setKey({...given, ...other}, same), set, Object.keys(other)[0]);
   for (const other of [{size: [32, 18]}, {quality: 'best'}, {renderer: 'another'}, {fingerprint: 'two'}]) assert.notEqual(setKey(given, {...same, ...other}), set, Object.keys(other)[0]);
   const seen = at(0.2);
+  assert.equal(frameKey(set, {...seen, near: undefined}), frameKey(set, seen), 'one that is not cut open has the name it always had'); assert.notEqual(frameKey(set, {...seen, near: 2}), frameKey(set, seen));
   for (const part of ['camera', 'eye', 'at', 'lit', 'shown']) assert.notEqual(frameKey(set, {...seen, [part]: {other: 1}}), frameKey(set, seen), part);
 });
 

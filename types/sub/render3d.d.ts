@@ -1,6 +1,6 @@
 // footprint-storyreel/render3d — a 3D scene (footprint-story/scene3d) drawn as pictures, and only the frames that need it.
 import type {FlowChart} from 'footprintjs';
-import type {BuiltScene3d, DrawnScene3d, Scene3dIntent, Scene3dPlan} from 'footprint-story/scene3d';
+import type {BuiltScene3d, DrawnScene3d, Place3dFinding, Scene3dFinding, Scene3dIntent, Scene3dPlan} from 'footprint-story/scene3d';
 
 /** From quickest to best: a renderer decides what each means for it. */
 export type Quality3d = 'draft' | 'good' | 'best';
@@ -21,7 +21,7 @@ export interface ScenePicture { readonly key: string; readonly width: number; re
 /** What sheets show, by the names their models call them: a PNG's path, or its bytes. */
 export type Pictures3d = Readonly<Record<string, string | Uint8Array>>;
 /** What a renderer is given for each frame: its name, the camera, where everything is, the holes in things, and the picture on each sheet, by its key in `scene.pictures`. */
-export type RenderFrame = Omit<DrawnScene3d, 't'> & {readonly key: string};
+export type RenderFrame = Omit<DrawnScene3d, 't'> & {readonly key: string; /** Cut open: nothing nearer to the eye than this, straight ahead and in the scene's units, is seen, though it still throws its shadow. Left out, nothing is cut. */ readonly near?: number};
 export interface RenderJob {
   readonly scene: RenderScene;
   readonly frames: readonly RenderFrame[];
@@ -82,5 +82,45 @@ export function sketchRenderer(): Renderer3d;
 export function blenderRenderer(options?: {blender?: string; processes?: number; fonts?: {plain?: string; mono?: string}; bloom?: number}): Renderer3d;
 /** The light sets a scene's `look.light` names, in heights of its tallest person. */
 export const LIGHT_SETS: Readonly<Record<'studio' | 'day' | 'evening', {readonly sky: string; readonly lights: readonly {readonly kind: string; readonly at: Vector; readonly size: number; readonly power: number; readonly colour: string}[]}>>;
+
+export interface CheckSheet3dOptions {
+  /** The folder the sheet is written in, `<name>.check.png`, with its pictures and its run for `storyreel log`. */
+  out: string;
+  /** Its title, and its file's name ("scene"). */
+  name?: string;
+  /** How many metres a unit of the scene is, for the lengths it tells: 1, or 0.01 for one written in centimetres. */
+  metres?: number;
+  /** What draws it: the sketch when left out. */
+  renderer?: Renderer3d;
+  /** The sheet's width in pixels, even, 640 at the least (1600): four pictures across. */
+  width?: number;
+  /** `draft` when left out. */
+  quality?: Quality3d;
+  pictures?: Pictures3d;
+  signal?: AbortSignal;
+  onProgress?(progress: {done: number; of: number}): void;
+}
+/** One thing found: where something is (footprint-story's `checkScene3d`), or what the camera sees (the planner's own). `more` has the words of others like it. */
+export type Sheet3dFinding = (Omit<Place3dFinding, 'more'> | (Scene3dFinding & {readonly view?: undefined})) & {readonly more: readonly string[]};
+export interface CheckSheet3d {
+  /** The sheet, a PNG. */
+  file: string;
+  /** The verdict and the numbered list, in words. */
+  text: string;
+  /** The same list as data, the worst first: the numbers on the sheet are its places, from 1. */
+  findings: readonly Sheet3dFinding[];
+  /** The moments looked at, in the scene's seconds, and the longest stretch between two of them. */
+  looked: readonly number[]; every: number;
+  /** Its pictures drawn now, and those that were there already. */
+  drawn: number; kept: number;
+  renderer: {name: string; version: string};
+  plan: Scene3dPlan;
+  record: Record<string, unknown>[];
+  unsaved: string | null;
+}
+/** Is everything in a scene where it should be, before it is drawn: one picture of it from four sides, at eight moments and close to the first eight faults, and what is wrong in words. Resolves whatever it finds; rejects as `renderScene3d` does. */
+export function checkSheet3d(scene: Scene3dIntent, options: CheckSheet3dOptions): Promise<CheckSheet3d>;
+/** The chart of one sheet, for reading; checkSheet3d runs it. */
+export function sheetChart(run: object): FlowChart;
 /** The chart of one drawing, for reading (`describeChart(renderChart({}))`); renderScene3d runs it. */
 export function renderChart(run: object): FlowChart;

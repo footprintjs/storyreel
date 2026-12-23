@@ -26,4 +26,4 @@ export const setKey = (scene, {size, quality, renderer, fingerprint}) =>
   hashOf({format: FRAME_FORMAT, size, quality, renderer, fingerprint, metres: scene.metres, paints: scene.paints, objects: scene.objects, lights: scene.lights, sky: scene.sky, bright: scene.bright});
 
 /** One frame's name. `drawn` is what frameAt gives (pictures.mjs); its time is not part of the picture. */
-export const frameKey = (set, {camera, eye, at, lit, shown, holes, pictured}) => hashOf({set, camera, eye, at, lit, shown, holes, pictured});
+export const frameKey = (set, {camera, eye, near, at, lit, shown, holes, pictured}) => hashOf({set, camera, eye, near, at, lit, shown, holes, pictured});

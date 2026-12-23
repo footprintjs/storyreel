@@ -6,7 +6,9 @@ import {chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} f
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {saidBy} from '../src/render3d/blender/index.mjs';
-import {blenderRenderer, renderScene3d} from '../src/render3d/index.mjs';
+import {blenderRenderer, checkSheet3d, renderScene3d} from '../src/render3d/index.mjs';
+import {tileOf} from '../src/render3d/sheet/paper.mjs';
+import {inRoom, tableScene} from './fixtures/table3d.mjs';
 import {tempDir} from './tmp.mjs';
 
 const {createCanvas, loadImage} = createRequire(import.meta.url)('@napi-rs/canvas');
@@ -129,4 +131,14 @@ test('a real Blender draws what the scene says: a red box where it stands, the s
   const ctx = createCanvas(...size).getContext('2d'); ctx.drawImage(await loadImage(frames[0]), 0, 0);
   const at = (x, y) => [...ctx.getImageData(x, y, 1, 1).data], [r, g, b] = at(48, 27), sky = at(4, 4);
   assert.ok(r > 60 && r > 2 * g && r > 2 * b, `the box is red: ${[r, g, b]}`); assert.ok(sky[2] > 2 * sky[0], `the sky is blue: ${sky}`);
+});
+
+test('a real Blender cuts a room open for the sides of a check sheet, and leaves it whole for the film\'s own camera after them', {skip: real ? false : 'name one in STORYREEL_TEST_BLENDER'}, async t => {
+  // the film's camera stands just outside the room, nearer to its wall than the sides are cut open: the wall is all it may see
+  const scene = inRoom(tableScene(0.02, {frame: [160, 90], look: {light: 'studio'}, shots: [{at: 0, on: ['table', 'cup'], from: {azimuth: 0, elevation: 5}, size: 0.5}]})), {file, renderer, drawn} = await checkSheet3d(scene, {out: tempDir('sheet', t), renderer: blenderRenderer({blender: real, bloom: 0}), width: 960});
+  assert.deepEqual([renderer.name, drawn], ['blender', 7], 'four sides, one moment, and two faults: the cup floats, and the film shows only a wall');
+  const picture = await loadImage(file), ctx = createCanvas(picture.width, picture.height).getContext('2d'), wide = tileOf(960), tall = 2 * Math.round(wide * 90 / 160 / 2), top = 16 + 30 + 34, below = top + tall + 8 + 19 + 16 + 34; ctx.drawImage(picture, 0, 0);
+  const count = (x, y) => { const {data} = ctx.getImageData(x + wide * 0.25, y + tall * 0.2, wide * 0.5, tall * 0.6), n = {red: 0, blue: 0, all: data.length / 4}; for (let i = 0; i < data.length; i += 4) { const [r, g, b] = data.slice(i, i + 3); if (r > 50 && r > 2 * g && r > 2 * b) n.red++; if (b > 40 && b > 1.5 * r && b > 1.3 * g) n.blue++; } return n; };
+  for (let i = 0; i < 4; i++) { const {red} = count(16 + i * (wide + 16), top); assert.ok(red >= 4, `side ${i + 1}: the cup is seen (${red} pixels)`); }
+  const film = count(16, below); assert.ok(film.red === 0 && film.blue > film.all * 0.9, `the wall stands before it: ${JSON.stringify(film)}`);
 });

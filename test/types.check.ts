@@ -884,6 +884,19 @@ export const shows3d: Renderer3d = {name: 'shows', find: () => ({found: true, ve
   const [frame] = frames, keys = Object.values(frame?.pictured ?? {}), first = keys[0] === undefined ? undefined : scene.pictures[keys[0]], hole = Object.values(frame?.holes ?? {})[0];
   return {trouble: first && hole && first.read().data.length === first.width * first.height * 4 && hole.r > 0 ? null : first?.key ?? 'nothing shown'};
 }};
+// A check sheet of one: what is wrong with it, as words and as data, and the kinds told apart by their fields.
+import {checkSheet3d, sheetChart} from '../types/sub/render3d.js';
+import type {CheckSheet3d, Sheet3dFinding} from '../types/sub/render3d.js';
+export const checked3d = async (): Promise<string> => {
+  const scene = {seconds: 2, cast: [{name: 'ana'}], shots: [{at: 0, on: 'ana', size: 0.7}]}, {file, text, findings, looked, every}: CheckSheet3d = await checkSheet3d(scene, {out: 'out'});
+  await checkSheet3d(scene, {out: 'out', name: 'desk', metres: 0.01, renderer: blenderRenderer(), quality: 'good', width: 2400, pictures: {poster: 'poster.png'}, onProgress: ({done}) => console.log(done)});
+  const told = (f: Sheet3dFinding): string => `${f.critic} ${f.level} ${f.at} ${f.message} ${f.fix} ${f.more.length} ${f.view ? f.view.distance + f.by : f.on}`;
+  return [file, text, ...findings.map(told), String(looked.length * every), typeof sheetChart({})].join();
+};
+// @ts-expect-error a sheet is written into a folder
+export const nowhereChecked3d = checkSheet3d({seconds: 1, shots: []}, {});
+// @ts-expect-error it chooses its own moments
+export const timed3d = checkSheet3d({seconds: 1, shots: []}, {out: 'out', times: [1]});
 // @ts-expect-error a picture is a file or its bytes
 export const drawnAs3d = renderScene3d({seconds: 1, shots: []}, {out: 'out', renderer: flat, pictures: {poster: 7}});
 // @ts-expect-error a scene is drawn into a folder, by something
