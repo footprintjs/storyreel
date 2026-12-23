@@ -14,7 +14,7 @@ const {frames, fps, drawn, kept} = await renderScene3d(scene, {out: 'out', rende
 ```
 
 Before either, ask whether everything is where it should be: `checkSheet3d(scene, {out: 'out'})`, or `npx storyreel check3d scene.mjs`, draws one
-sheet of the scene from four sides, at eight moments and close to each fault, and says in words what floats, sinks in or goes through
+sheet of the scene from four sides, at eight moments and close to the first eight faults, and says in words what floats, sinks in or goes through
 something. [sheet/](sheet/README.md) has the rest.
 
 `frames` is a file for each frame, in order. A moment that looks like another shares its picture.

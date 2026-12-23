@@ -4,14 +4,14 @@
  *   side     who and what the scene is about from its front, right, back and left: a hand that is behind a chest from the front is not
  *            from the side. The view is cut open just before them, so a room's wall does not stand in the way.
  *   moment   the film's own camera at moments spread over the scene: what a viewer sees
- *   fault    close to each thing the check found, from where it can be seen
+ *   fault    close to each of the first eight things the check found, from where it can be seen
  */
 import {frameOf} from 'footprint-story/shot';
 import {sceneAt} from 'footprint-story/scene3d';
 
 /** Pictures in a row, and how many moments and faults a sheet has at the most: what a person reads at a glance. */
 export const ACROSS = 4, MOMENTS = 8, FAULTS = 8;
-/** How high the sides are seen from, in degrees, how much of the picture's height they fill, and how far before them the view is cut, in their own size. */
+/** How high the sides are seen from, in degrees, how much of the picture they fill, of its height or, when it is tall, of its width, and how far before them the view is cut, in their own size. */
 const HIGH = 10, FILLS = 0.7, CLEAR = 1.2;
 const SIDES = Object.freeze({front: 0, right: 90, back: 180, left: -90});
 
@@ -33,8 +33,9 @@ function ballAt(plan, names, t) {
 export function sidesOf(plan) {
   const t = plan.seconds / 2, ball = ballAt(plan, subjectsOf(plan), t) ?? ballAt(plan, [...plan.cast, ...plan.props].map(x => x.name), t);
   if (!ball || !(ball.r > 0)) return [];
+  const [w, h] = plan.frame, size = FILLS * Math.min(1, w / h);
   return Object.entries(SIDES).map(([side, azimuth]) => {
-    const camera = frameOf({on: 'them', from: {azimuth, elevation: HIGH}, size: FILLS, focus: 'all'}, {things: [{name: 'them', at: ball.at, r: ball.r}]});
+    const camera = frameOf({on: 'them', from: {azimuth, elevation: HIGH}, size, focus: 'all'}, {things: [{name: 'them', at: ball.at, r: ball.r}]});
     return {kind: 'side', side, t, camera, near: Math.max(camera.distance - ball.r * CLEAR, camera.distance * 0.05)};
   });
 }

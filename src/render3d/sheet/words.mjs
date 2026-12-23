@@ -3,7 +3,9 @@
  * are (footprint-story · checkScene3d) and what the camera sees (the planner's own).
  */
 const LEVELS = ['error', 'warn', 'note'];
-const secs = t => `${Math.round(t * 10) / 10} s`;
+const tenth = t => Math.round(t * 10) / 10, secs = t => `${tenth(t)} s`;
+/** Several moments in words: 0, 1 and 2 s. */
+const momentsIn = times => (times.length < 2 ? secs(times[0]) : `${times.slice(0, -1).map(tenth).join(', ')} and ${secs(times.at(-1))}`);
 
 /** Both checks' findings as one list, frozen: {level, message, fix, at, view?, more}. Of two as bad, the one with a picture of its own first. */
 export function findingsOf(plan, report) {
@@ -24,4 +26,4 @@ export function textOf(findings, report) {
   const lines = findings.flatMap((f, i) => [`${String(i + 1).padStart(3)}. ${f.level === 'note' ? '(to know) ' : ''}${f.message}`, ...(f.fix ? [`     → ${f.fix}`] : []), ...f.more.map(m => `     · ${m}`)]);
   return [verdictOf(findings, report), ...lines].join('\n');
 }
-export {secs};
+export {secs, momentsIn};

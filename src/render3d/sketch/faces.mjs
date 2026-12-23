@@ -6,7 +6,7 @@ import {BENDS, bentSides} from './bends.mjs';
 
 const NEAR = 1e-2, SIDES = 12, STEPS = 6, CORNER = 4;
 /** A block as round as this share of its least side is drawn round where it is this many pixels across. WHY not always: a scene has thousands of them, and a small one looks the same. Then where between the flat and the edge a rounding is bent once more: half way round it. */
-const ROUND = 0.3, ROUND_FROM = 40, HALF_WAY = Math.tan(Math.PI / 8);
+const ROUND = 0.3, ROUND_FROM = 16, HALF_WAY = Math.tan(Math.PI / 8);
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = v => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };

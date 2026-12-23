@@ -109,7 +109,8 @@ if (command === 'breakdown') { await breakdownCommand(given); process.exit(0); }
 // remake needs no project: a plan read from a breakdown (remake-cli.mjs).
 if (command === 'remake') { const {remakeCommand} = await import('./remake-cli.mjs'); process.exit(await remakeCommand(given)); }
 // check3d needs no project: a 3D scene's module (check3d-cli.mjs).
-if (command === 'check3d') process.exit(await check3dCommand(given));
+// Its code is set and not exited with, but for a flush: what a pipe has not read yet of a long list would be lost.
+if (command === 'check3d') { const code = await check3dCommand(given); await new Promise(done => process.stdout.write('', done)); process.exit(code); }
 // doctor needs no project: what this machine has (doctor.mjs).
 if (command === 'doctor') process.exit(await doctorCommand(given));
 // sounds needs no project: its own usage, flags and exit codes (sounds/cli.mjs; the Openverse adapter loads only for search and add).

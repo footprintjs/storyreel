@@ -9,7 +9,7 @@ import {pathToFileURL} from 'node:url';
 import {logCall} from './runlog.mjs';
 import {errorText} from './oneline.mjs';
 
-export const CHECK3D_USAGE = `storyreel check3d <scene.mjs> [--out dir] [--blender] [--quality draft] [--metres n] [--json]   is everything in a 3D scene where it should be: one picture of it from four sides, at eight moments and close to each fault, and what is wrong in words (render3d/sheet); it needs no project
+export const CHECK3D_USAGE = `storyreel check3d <scene.mjs> [--out dir] [--blender] [--quality draft] [--width 1600] [--metres n] [--json]   is everything in a 3D scene where it should be: one picture of it from four sides, at eight moments and close to the first eight faults, and what is wrong in words (render3d/sheet); it needs no project
              <scene.mjs>  a module whose \`scene\` (or its default) is what renderScene3d takes, or a function that gives it, and whose \`pictures\`, if its models show any, are their files
              --out      the folder to write in (out): <the file's name>.check.png
              --blender  drawn by Blender, with its light and shadow; left out, sketched in this process
@@ -36,11 +36,14 @@ export function readArgs(args) {
   return out.file === null ? {problem: 'name the module that gives the scene'} : out;
 }
 
+/** A sheet's name from its module's: the file's without its ending, and without what a name cannot have. */
+const nameOf = file => path.basename(file, path.extname(file)).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N} ._-]/gu, '').slice(0, 64) || 'scene';
+
 /** The scene a module gives, and the pictures its models show; a picture's path is read beside the module. */
 async function sceneIn(file) {
   const at = path.resolve(file);
   if (!existsSync(at)) throw new Error(`there is no file ${at}: name the module that gives the scene`);
-  const mod = await import(pathToFileURL(at)), from = mod.scene ?? mod.default, call = v => (typeof v === 'function' ? v() : v), scene = await call(from), pictures = await call(mod.pictures);
+  const mod = await import(pathToFileURL(at)).catch(e => { throw new Error(`${file} cannot be read as a module: ${errorText(e)}`, {cause: e}); }), from = mod.scene ?? mod.default, call = v => (typeof v === 'function' ? v() : v), scene = await call(from), pictures = await call(mod.pictures);
   if (!scene || typeof scene !== 'object') throw new Error(`${file} gives no scene: export it, as in  export const scene = {cast, props, acts, shots, models}`);
   return {scene, pictures: pictures && Object.fromEntries(Object.entries(pictures).map(([name, one]) => [name, typeof one === 'string' ? path.resolve(path.dirname(at), one) : one]))};
 }
@@ -51,11 +54,11 @@ export async function check3dCommand(args) {
   if (problem) return refuse(problem);
   try {
     const {scene, pictures} = await sceneIn(file), {checkSheet3d, blenderRenderer} = await import('./render3d/index.mjs'), out = given.out ?? 'out';
-    const {file: sheet, text, findings, looked, every, unsaved} = await checkSheet3d(scene, {out, name: path.basename(file, path.extname(file)), ...given, ...(pictures ? {pictures} : {}), ...(blender ? {renderer: blenderRenderer()} : {})});
+    const {file: sheet, text, findings, looked, every, unsaved} = await checkSheet3d(scene, {out, name: nameOf(file), ...given, ...(pictures ? {pictures} : {}), ...(blender ? {renderer: blenderRenderer()} : {})});
     console.log(json ? JSON.stringify({sheet, findings, looked, every}, null, 2) : `${text}\n${sheet}\nhow it was made: ${unsaved ?? logCall(out)}`);
     return 0;
   } catch (e) {
     console.error(`storyreel check3d: ${errorText(e)}`);
-    return e instanceof TypeError && /^checkSheet3d: (width|quality|metres|name)/.test(e.message) ? 2 : 1;
+    return e instanceof TypeError && /^checkSheet3d: (out|width|quality|metres)/.test(e.message) ? 2 : 1;
   }
 }

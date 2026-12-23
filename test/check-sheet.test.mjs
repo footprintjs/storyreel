@@ -10,7 +10,7 @@ import {buildScene3d, drawScene3d, planScene3d, sceneAt} from 'footprint-story/s
 import {project} from 'footprint-story/shot';
 import {checkSheet3d, renderScene3d, sheetChart, sketchRenderer} from '../src/render3d/index.mjs';
 import {FAULTS, MOMENTS, faultsOf, momentsOf, sidesOf} from '../src/render3d/sheet/views.mjs';
-import {sheetOf, tileOf} from '../src/render3d/sheet/paper.mjs';
+import {INK, captionOf, sheetOf, stillsOf, tileOf} from '../src/render3d/sheet/paper.mjs';
 import {findingsOf, textOf, verdictOf} from '../src/render3d/sheet/words.mjs';
 import {pngSize} from '../src/render3d/store.mjs';
 import {listRuns, logText} from '../src/runlog.mjs';
@@ -103,6 +103,43 @@ test('the sheet has its pictures in rows of four, in order, moments that look th
   assert.equal(tileOf(1600), 380); assert.equal(tileOf(1599) % 2, 0, 'a renderer takes an even width');
 });
 
+test('under each picture: which side, each moment it was seen at and no stretch between, and a fault\'s number, colour and fix', () => {
+  const at = (...files) => stillsOf(files.map((file, t) => ({kind: 'moment', t, file}))).map(cell => captionOf(cell, [])[0].text);
+  assert.deepEqual(at('a', 'a', 'b', 'b', 'b', 'a'), ['0 and 1 s: the same', '2, 3 and 4 s: the same', '5 s'], 'one that comes back is shown again');
+  assert.deepEqual(captionOf({kind: 'side', side: 'left'}, []).map(x => x.text), ['left']);
+  const found = [{level: 'error', message: 'none', fix: ''}, {level: 'warn', message: 'a floats, and 19 more like it', fix: 'move it', more: Array(12).fill('b floats')}, {level: 'note', message: 'c', fix: ''}], said = n => captionOf({kind: 'fault', n}, found).map(x => [x.text, x.ink]);
+  assert.deepEqual([said(1), said(2), said(3)], [[['1. none', INK.error]], [['2. a floats, and 19 more like it', INK.warn], ['move it', INK.dim]], [['3. c', INK.note]]], 'how many more there are is said once');
+});
+
+test('a tall film\'s sheet: who it is about is whole from every side, and the corners round a fault are in its picture', async t => {
+  const box = (name, x) => ({name, size: [0.5, 1.7, 0.5], at: [x, 0, 0]}), scene = frame => ({seconds: 1, frame, props: [box('one', -3), box('two', 3)], shots: [{at: 0, on: ['one', 'two'], from: 'front', size: 0.3}]});
+  for (const frame of [[1080, 1920], [1280, 720], [600, 600]]) for (const {side, camera} of sidesOf(planScene3d(scene(frame)))) for (const x of [-3.25, 3.25]) for (const y of [0, 1.7]) for (const z of [-0.25, 0.25]) {
+    const p = project([x, y, z], camera, frame); assert.ok(p.x > 0 && p.x < frame[0] && p.y > 0 && p.y < frame[1], `${frame} ${side}: ${[x, y, z]} is in the picture`);
+  }
+  const dir = tempDir('sheet', t), file = path.join(dir, 'p.png'), where = path.join(dir, 's.png');
+  for (const size of [[40, 100], [100, 40]]) {
+    const canvas = createCanvas(...size), c = canvas.getContext('2d'); c.fillStyle = '#0000ff'; c.fillRect(0, 0, ...size); writeFileSync(file, canvas.toBuffer('image/png'));
+    writeFileSync(where, await sheetOf({title: 'x', cells: [{kind: 'fault', n: 1, t: 0, file}], findings: [{level: 'note', message: 'm', fix: ''}], report: {looked: [0], every: 0}, size, width: 16 * 5 + size[0] * 4}));
+    const sheet = await pixelsOf(where), isMark = ([r, g, b]) => r > 200 && g > 120 && b < 120, top = 16 + 30 + 34; let inside = 0, outside = 0;
+    for (let y = top; y < top + size[1]; y++) for (let x = 0; x < sheet.width; x++) if (isMark(sheet.at(x, y))) { if (x >= 16 && x < 16 + size[0]) inside++; else outside++; }
+    assert.ok(inside > 20 && outside === 0, `${size}: ${inside} in it, ${outside} beside it`);
+  }
+});
+
+test('a sheet stays one a person can open: a long list is cut and what is left out is counted, and a long name leaves room for what is said', async t => {
+  const dir = tempDir('sheet', t), file = path.join(dir, 's.png'), draw = async (n, title = 'x', width = 640) => { writeFileSync(file, await sheetOf({title, cells: [], findings: Array.from({length: n}, (_, i) => ({level: 'warn', message: `thing ${i} floats`, fix: ''})), report: {looked: [0, 1], every: 1}, size: [100, 60], width})); return pixelsOf(file); };
+  const [sixty, more, many] = [await draw(60), await draw(61), await draw(2000)];
+  assert.equal(more.height, sixty.height + 19, 'one line that says how many more'); assert.equal(many.height, more.height);
+  const long = await draw(3, 'a scene with a really long name of about sixty characters ok'), short = await draw(3);
+  assert.ok(long.height > short.height, 'what is said goes under it');
+  for (const sheet of [long, short]) for (let y = 0; y < sheet.height; y++) for (let x = 640 - 16; x < 640; x++) assert.deepEqual(sheet.at(x, y), GROUND, 'nothing runs off its edge');
+});
+
+test('a film that shows only a wall is told so, first of all', async t => {
+  const scene = {...inRoom(tableScene()), shots: [{at: 0, on: ['table', 'cup'], from: {azimuth: 20, elevation: 5}, size: 0.1}]}, {text, findings: [first]} = await checkSheet3d(scene, {out: tempDir('sheet', t)});
+  assert.equal(first.critic, 'hidden'); assert.match(text, /^2 things look wrong .*\n {2}1\. shot 1 \(table and cup\): the camera sees nothing of them: "walls" is in the way\n/);
+});
+
 test('any scene of cups and any list of faults makes a sheet: no picture is left out and none is drawn over its neighbour', async t => {
   let seed = 7; const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
   const dir = tempDir('sheet', t), size = [40, 24], file = path.join(dir, 'p.png'), canvas = createCanvas(...size), c = canvas.getContext('2d'); c.fillStyle = '#ff0000'; c.fillRect(0, 0, ...size); writeFileSync(file, canvas.toBuffer('image/png'));
@@ -153,7 +190,7 @@ test('what a sheet of a poster shows is the picture given for it, and one with n
 
 test('every option is checked before anything is made, in the sheet\'s own name', async t => {
   const out = path.join(tempDir('sheet', t), 'none');
-  for (const [options, says] of [[undefined, /checkSheet3d\(scene, \{out: 'out'\}\)/], [[], /checkSheet3d: say where/], [{}, /checkSheet3d: out must be the folder/], [{out, width: 600}, /at least 640 pixels/], [{out, width: 641}, /even number/], [{out, name: '../x'}, /name must be a file's name/], [{out, name: ''}, /name must be/], [{out, name: 7}, /name must be/],
+  for (const [options, says] of [[undefined, /checkSheet3d\(scene, \{out: 'out'\}\)/], [[], /checkSheet3d: say where/], [{}, /checkSheet3d: out must be the folder/], [{out, width: 600}, /width must be an even number of pixels from 640 to 8192/], [{out, width: 641}, /even number/], [{out, width: 9000}, /to 8192/], [{out, name: '../x'}, /name must be a file's name/], [{out, name: ''}, /name must be/], [{out, name: 7}, /name must be/],
     [{out, metres: 0}, /metres must be how many metres/], [{out, metres: '1'}, /metres must be/], [{out, metres: Infinity}, /metres must be/], [{out, quality: 'fine'}, /checkSheet3d: quality must be one of draft, good, best/], [{out, times: [1]}, /checkSheet3d: "times" is not one of its options: use .*name, metres/], [{out, renderer: {}}, /checkSheet3d: renderer must be/], [{out, onProgress: 1}, /checkSheet3d: onProgress/]]) await assert.rejects(checkSheet3d(tableScene(), options), says);
   await assert.rejects(checkSheet3d({...tableScene(), shots: [{at: 0, on: 'nobody'}]}, {out: tempDir('sheet', t)}), /nobody/);
   assert.equal(existsSync(out), false);

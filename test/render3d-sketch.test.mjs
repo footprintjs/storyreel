@@ -74,7 +74,7 @@ test('a block as round as a ball is drawn as one where it is big, and as a block
   const ball = size => ({name: 'eye', paint: 'red', solids: [{kind: 'block', size: [size, size, size], round: size / 2, m: HERE}]}), near = size => seen([ball(size)], {eye: HERE}, [80 + Math.round(90 * size / 2 / 10 * 0.93), 45 - Math.round(90 * size / 2 / 10 * 0.93)]);
   assert.equal(is(near(6)), 'sky', 'its corner is not there'); assert.equal(is(seen([ball(6)], {eye: HERE}, [80, 45])), 'red');
   const count = (size, round) => facesOf({paints: {red: RED}, objects: [{...ball(size), solids: [{...ball(size).solids[0], round}]}]}, {...ahead, at: {eye: HERE}, lit: {}, shown: {}}, SIZE).length;
-  assert.equal(count(2, 1), 1, 'a small one costs one side'); assert.equal(count(6, 0.3), 1, 'and so does one that is hardly round'); assert.ok(count(6, 3) > 8);
+  assert.equal(count(1, 0.5), 1, 'a small one costs one side'); assert.equal(count(6, 0.3), 1, 'and so does one that is hardly round'); assert.ok(count(6, 3) > 8 && count(3, 1.5) > 8, 'one a few pixels wide is round');
 });
 
 test('a round block\'s sides are as far out as the block is, never further, and flat where it is flat', () => {

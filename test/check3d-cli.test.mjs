@@ -45,11 +45,24 @@ export const pictures = {art: 'art.png'};\n`, 'poster.mjs');
 
 test('what cannot be checked is refused with what to do: 2 for the command line, 1 for the scene', t => {
   const dir = folderWith(t, 'export const film = 1;\n', 'none.mjs'); writeFileSync(path.join(dir, 'lost.mjs'), "export const scene = {seconds: 1, props: [{name: 'box', size: [1, 1, 1]}], shots: [{at: 0, on: 'nobody'}]};\n"); writeFileSync(path.join(dir, 'broken.mjs'), 'export const scene = {\n');
-  for (const [args, status, says] of [[[], 2, /check3d: name the module/], [['none.mjs', '--loud'], 2, /not understood/], [['lost.mjs', '--width', '100'], 2, /at least 640 pixels/], [['lost.mjs', '--quality', 'fine'], 2, /quality must be one of draft/],
-    [['nowhere.mjs'], 1, /there is no file .*nowhere\.mjs: name the module that gives the scene/], [['none.mjs'], 1, /none\.mjs gives no scene: export it, as in {2}export const scene/], [['lost.mjs'], 1, /nobody/], [['broken.mjs'], 1, /Unexpected end of input/]]) {
+  for (const [args, status, says] of [[[], 2, /check3d: name the module/], [['none.mjs', '--loud'], 2, /not understood/], [['lost.mjs', '--width', '100'], 2, /pixels from 640 to 8192/], [['lost.mjs', '--out', ''], 2, /out must be the folder/], [['lost.mjs', '--quality', 'fine'], 2, /quality must be one of draft/],
+    [['nowhere.mjs'], 1, /there is no file .*nowhere\.mjs: name the module that gives the scene/], [['none.mjs'], 1, /none\.mjs gives no scene: export it, as in {2}export const scene/], [['lost.mjs'], 1, /nobody/], [['broken.mjs'], 1, /check3d: broken\.mjs cannot be read as a module: Unexpected end of input/]]) {
     const r = check3d(dir, ...args); assert.equal(r.status, status, `${args.join(' ')}: ${r.stderr}`); assert.match(r.stderr, says); assert.equal(r.stdout, '');
   }
   assert.equal(existsSync(path.join(dir, 'out', 'lost.check.png')), false);
+});
+
+test('a long list is whole when what reads it is slow, and a file\'s name that is no name for a sheet still gives one', {skip: process.platform === 'win32' && 'a shell of its own'}, t => {
+  const dir = folderWith(t, `export const scene = {seconds: 1, frame: [160, 90], props: [{name: 'floor', at: [0, -0.1, 0], size: [40, 0.1, 40]}, ...Array.from({length: 63}, (_, i) => ({name: 'a crate with a name as long as names are, number ' + i, at: [(i % 8) * 0.4, 0, Math.floor(i / 8) * 0.4], size: [0.5, 0.5, 0.5]}))], shots: [{at: 0, on: 'floor', size: 'wide', from: {azimuth: 20, elevation: 40}}]};\n`, '_heap (1).mjs');
+  const {stdout, stderr} = spawnSync('/bin/sh', ['-c', '"$0" "$1" check3d "_heap (1).mjs" --json | (sleep 1; cat)', process.execPath, cli], {cwd: dir, encoding: 'utf8', maxBuffer: 1e8});
+  assert.ok(stdout.length > 65536, `${stdout.length} characters: enough to fill a pipe; ${stderr}`);
+  const {findings, sheet} = JSON.parse(stdout); assert.ok(findings.length >= 60); assert.equal(path.basename(sheet), 'heap 1.check.png');
+});
+
+test('--blender draws with Blender, and says what to do where there is none', t => {
+  const dir = folderWith(t, `import {tableScene} from ${JSON.stringify(fixture)};\nexport const scene = tableScene();\n`), empty = tempDir('check3d', t);
+  const r = spawnSync(process.execPath, [cli, 'check3d', 'desk.mjs', '--blender'], {cwd: dir, encoding: 'utf8', env: {...process.env, STORYREEL_BLENDER: path.join(empty, 'blender')}});
+  assert.equal(r.status, 1); assert.match(r.stderr, /checkSheet3d: .*[Bb]lender/);
 });
 
 test('its usage is on its own page and among the commands', () => {

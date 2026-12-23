@@ -24,15 +24,15 @@ npx storyreel check3d scene.mjs --json         # the findings as data, for an ag
 
 | row | what it shows | why |
 |---|---|---|
-| from four sides | who and what the scene is about from its front, right, back and left, half way through it, cut open just before them | a hand that is behind a chest from the front is not from the side, and a room's wall does not stand in the way |
-| through the film's own camera | eight moments, the first and the last among them; those that look the same are one picture | what a viewer sees |
+| from four sides | who and what the scene is about from its front, right, back and left, half way through it, cut open just before them | a hand that is behind a chest from the front is not from the side, and a room's walls do not stand in the way, but for one close behind them |
+| through the film's own camera | eight moments, the first and the last among them; those that look the same are one picture, with each of them under it: between two of them nobody looked | what a viewer sees |
 | up close | each of the first eight faults that can be looked at, at the moment it was worst, marked at its corners | where to look |
-| in words | the rest of the list | nothing found is left out |
+| in words | the rest of the list, as much of it as sixty lines hold, and how many more there are | `text` and `findings` have them all; of many alike, twelve are written out and the others counted |
 
 Every fault has its number in the whole list, so a picture and its line in `text` are found by it.
 
 **What is checked** is two lists in one, the worst first: where things are (`footprint-story` · `checkScene3d`: what floats, sinks, goes
-through, flickers or has come loose) and what the camera sees (the planner's own `findings`). What the first one cannot tell is in that
+through, flickers or has come loose, and a shot that shows nothing of what it is on) and what the camera sees (the planner's own `findings`). What the first one cannot tell is in that
 library's `src/check3d/README.md`: it does not look at cloths, and it knows only the moments it looked at. **A sheet with nothing wrong on
 it says that nothing was found, not that nothing is wrong**: look at it.
 
@@ -44,7 +44,7 @@ it says that nothing was found, not that nothing is wrong**: look at it.
 | `name` | the sheet's title and file name (`scene`) |
 | `metres` | how many metres a unit of the scene is, for the lengths it tells: 1; 0.01 for a scene written in centimetres. It cannot be worked out: a scene of one phone says nothing of how big it is |
 | `renderer`, `quality` | what draws it (the sketch) and how well (`draft`) |
-| `width` | the sheet's width in pixels (1600), four pictures across |
+| `width` | the sheet's width in pixels (1600), four pictures across; 640 at the least |
 | `pictures`, `signal`, `onProgress` | as `renderScene3d` takes them |
 
 It gives `{file, text, findings, looked, every, drawn, kept, renderer, plan, record, unsaved}`: `findings` as data, `looked` the moments it
@@ -108,7 +108,7 @@ sheet["lay it on one sheet"]
 
 - **what was asked** (`asked`, stage) — The size, the frames a second and the quality asked for
 - **build its shapes** (`shapes`, stage) — The scene as solids and paints, and how many frames
-- **choose what to show** (`views`, stage) — Four sides, moments through the film’s own camera, and each fault from close by
+- **choose what to show** (`views`, stage) — Four sides, moments through the film’s own camera, and the first eight faults from close by
 - **read its pictures** (`pictures`, stage) — What its screens and posters show, each known by what it holds
 - **find what draws** (`find`, stage) — Whether the renderer is here, and which version
 - **is it here** (`here`, decision) — Go on, or say what to install

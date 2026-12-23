@@ -2086,7 +2086,7 @@ const {frames, fps, drawn, kept} = await renderScene3d(scene, {out: 'out', rende
 ```
 
 - **Look before you draw.** `checkSheet3d(scene, {out: 'out'})`, or `npx storyreel check3d scene.mjs`, makes one picture of the scene from
-  four sides, at eight moments and close to each fault, with what is wrong and what to do: `"cup" floats 2 cm above "table"`, a hand
+  four sides, at eight moments and close to the first eight faults, with what is wrong and what to do: `"cup" floats 2 cm above "table"`, a hand
   that goes into a chest from 3.1 s to 4 s. Sketched, it takes seconds. It finds much and not everything:
   `src/render3d/sheet/README.md` says what it cannot tell.
 - **The planner decides, the renderer draws.** Every pose, blink, flight and light is settled before a frame exists, and

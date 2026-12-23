@@ -118,7 +118,7 @@ export interface CheckSheet3d {
   record: Record<string, unknown>[];
   unsaved: string | null;
 }
-/** Is everything in a scene where it should be, before it is drawn: one picture of it from four sides, at eight moments and close to each fault, and what is wrong in words. Resolves whatever it finds; rejects as `renderScene3d` does. */
+/** Is everything in a scene where it should be, before it is drawn: one picture of it from four sides, at eight moments and close to the first eight faults, and what is wrong in words. Resolves whatever it finds; rejects as `renderScene3d` does. */
 export function checkSheet3d(scene: Scene3dIntent, options: CheckSheet3dOptions): Promise<CheckSheet3d>;
 /** The chart of one sheet, for reading; checkSheet3d runs it. */
 export function sheetChart(run: object): FlowChart;
