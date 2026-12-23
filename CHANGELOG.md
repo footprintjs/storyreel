@@ -4,9 +4,10 @@
 
 ## 0.58.0 — skin, fur and cloth in 3D
 
-- **An animal is drawn as one.** What `footprint-story/model3d` 0.51.0 can say is drawn: a `skin` melted from balls and bars, which bends
+- **An animal is drawn as one.** What `footprint-story/model3d` 0.51.1 can say is drawn: a `skin` melted from balls and bars, which bends
   with the body, its paints running into one another; `fur` on a paint; `soft` and `fuzz`; a `cloth`; and what is `loose`.
-  Blender draws all of it. The sketch draws skins and cloths, and no fur.
+  Blender draws all of it. The sketch draws skins and cloths, and no fur. A cloth is drawn round, through the very points it is given, so what it lies on
+  does not come out at its folds.
 - **What it costs**: fur is most of a frame's time in Blender. `draft` draws under a third of the hairs and `good` two thirds, each wider to
   make up for it, and one skin has 500,000 at the most; past that Blender's own output says so.
 - **New**: `examples/fox3d.mjs`, a fox with a scarf that waves, walks and hops, with its model beside it to start from. The
@@ -14,7 +15,7 @@
 - **For a renderer of your own**: a scene's objects may have the solid `skin` or `cloth`, each alone in its object, and `at` holds a skin's bones
   or a cloth's points (`src/render3d/port.mjs`). A scene with none of these is given to it as before.
 - Frames drawn by an older version are drawn once more: what draws them has changed.
-- Needs `footprint-story` 0.51.0.
+- Needs `footprint-story` 0.51.1.
 
 ## 0.57.1 — small faults round a 3D scene
 

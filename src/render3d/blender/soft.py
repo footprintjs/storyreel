@@ -152,8 +152,19 @@ class Fur:
         self.hairs.update_tag()
 
 
+def _through(n):
+    """What makes of n points in a row those whose smooth line goes through them: a smoothed line is a sixth of each neighbour and
+    two thirds of the point itself, and its ends are where they are."""
+    line = np.eye(n)
+    for i in range(1, n - 1):
+        line[i, i - 1:i + 2] = 1 / 6, 2 / 3, 1 / 6
+    return np.linalg.inv(line)
+
+
 class Cloth:
-    """A sheet whose points a frame gives. Drawn smooth between them, and as thick as it is said to be."""
+    """A sheet whose points a frame gives. Drawn smooth between them, and as thick as it is said to be. The smooth sheet goes
+    through the points, after Halstead and others, "Efficient, Fair Interpolation using Catmull-Clark Surfaces" (1993). WHY: it
+    would else cut the corner at every fold, and the edge of a table comes out of a thin cloth."""
 
     def __init__(self, scene, name, solid, paint, scale, hole=None, paints=None):
         self.scale = scale
@@ -169,13 +180,17 @@ class Cloth:
         scene.collection.objects.link(thing)
         smooth, body = thing.modifiers.new('smooth', 'SUBSURF'), thing.modifiers.new('body', 'SOLIDIFY')
         smooth.levels = smooth.render_levels = 2
-        body.offset, self.body, self.wide, self.thick, self.across = 0, body, wide, solid['thick'], across
+        smooth.boundary_smooth = 'PRESERVE_CORNERS'
+        self.over, self.up = _through(across), _through(down)
+        body.offset, self.body, self.wide, self.high, self.thick, self.across = 0, body, wide, high, solid['thick'], across
         self.things, self.dials = [thing], [dials]
 
     def pose(self, numbers):
         points = np.array(numbers, dtype=np.float64).reshape(-1, 3)
-        # as thick in the scene as its top edge is wide there
-        edge = np.linalg.norm(np.diff(points[:self.across], axis=0), axis=1).sum()
-        self.body.thickness = self.thick * edge / self.wide * self.scale
+        rows = points.reshape(-1, self.across, 3)
+        # as thick in the scene as it is big there, and nothing at all when it is shut to a line
+        long = lambda line: np.linalg.norm(np.diff(line, axis=0), axis=1).sum()   # noqa: E731
+        self.body.thickness = self.thick * min(long(rows[0]) / self.wide, long(rows[:, 0]) / self.high) * self.scale
+        points = np.einsum('ij,jkr,lk->ilr', self.up, rows, self.over).reshape(-1, 3)
         self.mesh.vertices.foreach_set('co', (turned_up(points) * self.scale).astype(np.float32).ravel())
         self.mesh.update()

@@ -103,3 +103,17 @@ test('a real Blender draws a skin, its hole and a cloth where the sketch does, a
   assert.ok(same > 0.95, `what the sketch shows is what Blender shows: ${same}`); for (const colour of ['red', 'blue', 'yellow', 'black']) assert.ok(many(b, colour) > 0, colour);
   assert.ok(many(c, 'red') > many(b, 'red') * 1.1, `fur stands out round it: ${many(c, 'red')} against ${many(b, 'red')}`);
 });
+
+test('a real Blender draws a thin cloth whole over the edges it lies on, and one that is shut not at all', {skip: real && !spawnSync(real, ['--version']).error ? false : 'name one in STORYREEL_TEST_BLENDER'}, async t => {
+  const flat = colour => ({colour, glow: 0.4}), crate = {box: [0.5, 0.5, 0.5], at: [0, 0.25, 0], paint: 'a'};
+  const count = async (parts, size) => {
+    const scene = {seconds: 0.1, fps: 10, frame: [320, 180], models: {m: {paints: {a: flat('#ff0000'), b: flat('#0000ff')}, parts}}, props: [{name: 'm', model: 'm'}], look: {sky: '#000000'}, shots: [{at: 0, on: 'm', from: {azimuth: 35, elevation: 50}, size, blur: 0}]};
+    const {data} = readPicture((await renderScene3d(scene, {out: tempDir('soft', t), renderer: blenderRenderer({blender: real, bloom: 0}), quality: 'draft'})).frames[0]), seen = {red: 0, blue: 0};
+    for (let i = 0; i < data.length; i += 4) { const [r, g, b] = data.slice(i, i + 3); if (r > 40 && r > 1.5 * b && r > 1.5 * g) seen.red++; if (b > 40 && b > 1.5 * r) seen.blue++; }
+    return seen;
+  };
+  // the cloth hangs below the crate's foot all round, so any red there is comes through it
+  const laid = {cloth: [1.7, 1.7], held: 'none', at: [0.013, 0.53, 0.021], turn: [-90, 0, 0], thick: 0.004, fine: 28, paint: 'b'};
+  const [bare, covered, shut] = [await count([crate], 0.7), await count([crate, laid], 0.7), await count([crate, {grow: [1, 0, 1], at: [0, 0.8, 0], parts: [{cloth: [0.6, 0.4], held: 'top', at: [0, -0.2, 0], paint: 'b'}]}], 0.7)];
+  assert.ok(bare.red > 2000, `${bare.red} red`); assert.ok(covered.blue > 4000 && covered.red < 5, `${covered.red} pixels of the crate come through ${covered.blue} of cloth`); assert.equal(shut.blue, 0);
+});
