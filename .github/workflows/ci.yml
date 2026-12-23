@@ -79,22 +79,24 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts --strict-peer-deps
       - run: npm run test:temp -- test/record.test.mjs
-      - name: Read recordings in clean hosts on both supported engines
+      - name: Read recordings in clean hosts on every supported engine line
         shell: bash
         run: |
           trial=$(mktemp -d "$RUNNER_TEMP/recorded-host.XXXXXX")
           trap 'rm -rf -- "$trial"' EXIT
           packed=$(npm pack --silent --ignore-scripts --pack-destination "$trial")
-          for engine in 14.11.0 15.0.0; do
+          # The engine, and the Foottrace that reads its record.
+          for pair in '14.11.0 3.3.1' '15.0.0 3.3.1' '16.0.0 4.6.2'; do
+            read -r engine reader <<< "$pair"
             mkdir "$trial/$engine"
             cp scripts/recorded-host.mjs test/fonts.mjs "$trial/$engine/"
             (
               cd "$trial/$engine"
               echo '{"private":true}' > package.json
               npm install --strict-peer-deps --ignore-scripts --no-audit --no-fund "$trial/$packed" \
-                "footprintjs@$engine" footprint-story@0.51.1 foottrace@3.3.1
+                "footprintjs@$engine" footprint-story@0.51.1 "foottrace@$reader"
               npm ls footprint-story footprintjs foottrace --all
               npm query '[name=footprint-story], [name=footprintjs], [name=foottrace]' > owners.json
-              node --import ./fonts.mjs recorded-host.mjs "$engine"
+              node --import ./fonts.mjs recorded-host.mjs "$engine" "$reader"
             )
           done

@@ -5,8 +5,10 @@ import {readFileSync, realpathSync} from 'node:fs';
 
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
 const {packages} = read('package-lock.json');
-const versions = {'footprint-story': '0.51.1', footprintjs: process.argv[2], foottrace: '3.3.1'};
-assert.ok(['14.11.0', '15.0.0'].includes(versions.footprintjs));
+const [engine, reader] = process.argv.slice(2);
+const versions = {'footprint-story': '0.51.1', footprintjs: engine, foottrace: reader};
+// Every pair the workflow installs, and no other.
+assert.ok(['14.11.0 3.3.1', '15.0.0 3.3.1', '16.0.0 4.6.2'].includes(`${engine} ${reader}`));
 assert.deepEqual(read('owners.json').map(p => p.location).sort(), Object.keys(versions).map(name => 'node_modules/' + name));
 for (const [name, version] of Object.entries(versions)) {
   const root = 'node_modules/' + name;
