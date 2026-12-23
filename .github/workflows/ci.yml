@@ -94,7 +94,7 @@ jobs:
               cd "$trial/$engine"
               echo '{"private":true}' > package.json
               npm install --strict-peer-deps --ignore-scripts --no-audit --no-fund "$trial/$packed" \
-                "footprintjs@$engine" footprint-story@0.50.1 "foottrace@$reader"
+                "footprintjs@$engine" footprint-story@0.51.1 "foottrace@$reader"
               npm ls footprint-story footprintjs foottrace --all
               npm query '[name=footprint-story], [name=footprintjs], [name=foottrace]' > owners.json
               node --import ./fonts.mjs recorded-host.mjs "$engine" "$reader"

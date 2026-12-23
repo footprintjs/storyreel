@@ -52,19 +52,25 @@ so is a picture that cannot be shown whole. Each is read once, when the scene is
 | `store.mjs` | where frames are kept, whole or not at all |
 | `png.mjs` | a PNG read at once, checked as it is read |
 | `lights.mjs` | the light sets: `studio`, `day`, `evening` |
-| `blender/` | Blender as a renderer: finds it, runs `scene.py` in it, passes frames on |
-| `sketch/` | flat faces, the nearest at every pixel, in this process |
+| `blender/` | Blender as a renderer: finds it, runs `scene.py` in it, passes frames on; `soft.py` is what bends: skins, fur, cloths |
+| `sketch/` | flat faces, the nearest at every pixel, in this process; `bends.mjs` is what bends |
 
 A renderer of your own is an object of that shape. It is given shapes, paints, lights and pictures and, for each frame,
 where everything is, which picture is on which sheet (`pictured`) and which holes are open (`holes`: a ball with nothing in
 it, `{at, r}`, and round it a rim `wide` in the paint `object.hole.edge`). It writes one PNG per frame, 8-bit RGB or RGBA,
 not interlaced. `port.mjs` says exactly what it is given and what it gives back.
 
+A skin is given once, as points, faces, bones and paints, and each frame says where its bones have gone; a cloth's points come
+with each frame. The sketch draws both, and no fur: it shows where a body is, and Blender how it feels.
+
 ## Blender
 
 Blender 4.2 or newer, installed by you (blender.org). It is looked for on the PATH and in its usual place; or name it with
 `blenderRenderer({blender: '…'})` or `STORYREEL_BLENDER`. It runs with its factory settings, so your own preferences and
 add-ons never change a frame. `quality`: `draft` and `good` use its real-time engine, `best` its path tracer.
+
+Fur is grown there, hair by hair, and is most of a frame's time. `draft` draws under a third of the hairs and `good` two
+thirds, each wider to make up for it; one skin has 500,000 at the most.
 
 ## The chart
 

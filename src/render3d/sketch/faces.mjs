@@ -2,6 +2,8 @@
  * A scene as flat faces, as the camera sees them: what the sketch renderer paints (raster.mjs). Each solid becomes its
  * sides, each side seen from outside is put where it lands on the frame, with how near it is at every point of it.
  */
+import {BENDS, bentSides} from './bends.mjs';
+
 const NEAR = 1e-2, SIDES = 12, STEPS = 6, CORNER = 4;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -69,6 +71,16 @@ export function facesOf(scene, frame, size, sides = new Map()) {
     const place = frame.at[o.name], paint = scene.paints[o.paint], show = (frame.shown[o.name] ?? 1) * paint.show, open = frame.holes?.[o.name];
     if (!place || show <= 0) continue;
     const hole = open ? {at: lens.seen(open.at), r: open.r, wide: open.wide, glow: open.glow, paint: scene.paints[o.hole.edge] ?? paint} : null, same = {paint, glow: frame.lit[o.name] ?? paint.glow, show, hole};
+    if (BENDS.includes(o.solids[0].kind)) {
+      bentSides(o.solids[0], place, paint, scene.paints, sides, (world, own) => {
+        const way = cross(sub(world[2], world[0]), sub(world[3], world[1])), toEye = sub(lens.eye, world[0]), away = dot(way, toEye) <= 0;
+        // a cloth has two sides; a skin is seen from outside, and through a hole in it from inside
+        if (dot(way, way) < 1e-18 || (away && !hole && o.solids[0].kind === 'skin')) return;
+        const face = faceOn(lens, world.map(lens.seen));
+        if (face) out.push({...same, ...face, paint: own, glow: own === paint ? same.glow : own.glow, light: lightOf(unit(away ? way.map(v => -v) : way))});
+      });
+      continue;
+    }
     for (const s of o.solids) {
       const m = inside(place, s.m), spread = (a, b) => { const [origin, x, y] = [[0, 0, 0], [a, 0, 0], [0, b, 0]].map(p => lens.seen(through(m, p))); return {origin, right: sub(x, origin), up: sub(y, origin), ends: [origin, x, y]}; };
       if (s.kind === 'letters') {

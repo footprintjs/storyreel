@@ -19,7 +19,7 @@ import {writeOutput} from '../../files.mjs';
 import {hashOf, hashBytes} from '../../hash.mjs';
 import {spawned, startError, stopProgram} from '../../spawned.mjs';
 
-const SCENE = new URL('scene.py', import.meta.url), CODE = [SCENE, new URL('shapes.py', import.meta.url), new URL('look.py', import.meta.url)];
+const SCENE = new URL('scene.py', import.meta.url), CODE = [SCENE, new URL('shapes.py', import.meta.url), new URL('look.py', import.meta.url), new URL('soft.py', import.meta.url)];
 /** The oldest Blender whose drawing engine and mesh calls the Python uses. */
 export const OLDEST = Object.freeze([4, 2]);
 /** Where Blender is when it is not on the PATH. */
@@ -103,7 +103,7 @@ export function blenderRenderer({blender, processes = 1, fonts = {}, bloom = 0.1
     },
     async draw({scene, frames, dir, size, quality, signal, landed}) {
       if (command === null) throw new Error('blenderRenderer: find() comes before draw(): it says which Blender this is');
-      const same = {dir, size, scale: scene.metres, quality: QUALITY[quality], bright: scene.bright, sky: scene.sky, lights: scene.lights, bloom, fonts: faces, paints: scene.paints, objects: scene.objects};
+      const same = {dir, size, scale: scene.metres, quality: {name: quality, ...QUALITY[quality]}, bright: scene.bright, sky: scene.sky, lights: scene.lights, bloom, fonts: faces, paints: scene.paints, objects: scene.objects};
       const shown = new Set(frames.flatMap(f => Object.values(f.pictured))), pictures = {};
       for (const key of shown) { pictures[key] = path.join(dir, `picture-${key}.png`); writeOutput(pictures[key], scene.pictures[key].bytes); }
       const stopped = await Promise.all(split(frames, processes).map((own, k) => {

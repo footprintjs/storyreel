@@ -14,10 +14,11 @@ def linear(colour):
 
 
 def _where(nodes, links, paint):
-    """Where a point is on its object, seen with the pattern's own turn: degrees, to the left as the front is looked at."""
-    where, turned = nodes.new('ShaderNodeTexCoord'), nodes.new('ShaderNodeMapping')
+    """Where a point is on its object, seen with the pattern's own turn: degrees, to the left as the front is looked at. On a
+    cloth, where it was when the cloth lay flat: a pattern goes with it."""
+    turned = nodes.new('ShaderNodeMapping')
     turned.inputs['Rotation'].default_value = (0, math.radians(paint['pattern'].get('turn') or 0), 0)
-    links.new(where.outputs['Object'], turned.inputs['Vector'])
+    links.new(_by_point(nodes, 'flat').outputs['Vector'] if paint.get('bends') else nodes.new('ShaderNodeTexCoord').outputs['Object'], turned.inputs['Vector'])
     return turned.outputs['Vector']
 
 
@@ -133,6 +134,11 @@ def material(name, paint, scale, hole=None, paints=None):
     face.inputs['Metallic'].default_value, face.inputs['Roughness'].default_value = paint['metal'], paint['rough']
     face.inputs['Emission Color'].default_value = colour
     links.new(own.outputs['Color'], split.inputs['Color']); links.new(split.outputs['Red'], face.inputs['Emission Strength']); links.new(own.outputs['Alpha'], face.inputs['Alpha'])
+    if paint.get('soft'):
+        _soft(face, scale, paint['soft'])
+    if paint.get('fuzz'):
+        face.inputs['Sheen Weight'].default_value, face.inputs['Sheen Roughness'].default_value = paint['fuzz'], 0.4
+        face.inputs['Sheen Tint'].default_value = colour
     if paint.get('glass'):
         face.inputs['Transmission Weight'].default_value, face.inputs['IOR'].default_value = 1, 1.3
     if paint.get('pattern'):
@@ -151,6 +157,57 @@ def material(name, paint, scale, hole=None, paints=None):
         links.new(seen, face.inputs['Base Color']); links.new(seen, face.inputs['Emission Color'])
     if hole:
         _hole(nodes, links, dials, (paints or {}).get(hole['edge']), face)
+    return made, dials
+
+
+def _soft(face, scale, weight=None):
+    """Light goes in and comes out near by, red the furthest, as it does in skin."""
+    if weight is not None:
+        face.inputs['Subsurface Weight'].default_value = weight
+    face.inputs['Subsurface Radius'].default_value, face.inputs['Subsurface Scale'].default_value = (1, 0.35, 0.2), 0.03
+
+
+def _by_point(nodes, name):
+    told = nodes.new('ShaderNodeAttribute')
+    told.attribute_name = name
+    return told
+
+
+def skin_material(name, scale, hole=None, paints=None):
+    """A skin's: its paints run into one another, so each point says its own colour and how light takes to it (soft.py)."""
+    made, dials = bpy.data.materials.new(name), Dials()
+    made.use_nodes = True
+    nodes, links = made.node_tree.nodes, made.node_tree.links
+    face, own, split = nodes['Principled BSDF'], nodes.new('ShaderNodeObjectInfo'), nodes.new('ShaderNodeSeparateColor')
+    colour, feel = _by_point(nodes, 'colour'), _by_point(nodes, 'feel')
+    for name in ('Base Color', 'Sheen Tint', 'Emission Color'):
+        links.new(colour.outputs['Color'], face.inputs[name])
+    links.new(own.outputs['Alpha'], face.inputs['Alpha'])
+    links.new(feel.outputs['Color'], split.inputs['Color'])
+    links.new(split.outputs['Red'], face.inputs['Roughness']); links.new(split.outputs['Green'], face.inputs['Metallic']); links.new(split.outputs['Blue'], face.inputs['Subsurface Weight'])
+    links.new(_by_point(nodes, 'fuzz').outputs['Fac'], face.inputs['Sheen Weight']); links.new(_by_point(nodes, 'glow').outputs['Fac'], face.inputs['Emission Strength'])
+    _soft(face, scale)
+    if hole:
+        _hole(nodes, links, dials, paints.get(hole['edge']), face)
+    return made, dials
+
+
+def fur_material(name, hole=None, paints=None):
+    """Each hair says its colour; it is darker at the root, where less light comes."""
+    made, dials = bpy.data.materials.new(f'{name} fur'), Dials()
+    made.use_nodes = True
+    nodes, links = made.node_tree.nodes, made.node_tree.links
+    face, hair, along, tinted = nodes['Principled BSDF'], nodes.new('ShaderNodeHairInfo'), nodes.new('ShaderNodeMapRange'), nodes.new('ShaderNodeVectorMath')
+    own = nodes.new('ShaderNodeObjectInfo')
+    along.inputs['To Min'].default_value, along.inputs['To Max'].default_value, tinted.operation = 0.5, 1.1, 'SCALE'
+    links.new(hair.outputs['Intercept'], along.inputs['Value']); links.new(_by_point(nodes, 'colour').outputs['Color'], tinted.inputs[0])
+    links.new(along.outputs['Result'], tinted.inputs['Scale']); links.new(own.outputs['Alpha'], face.inputs['Alpha'])
+    for name in ('Base Color', 'Emission Color'):
+        links.new(tinted.outputs[0], face.inputs[name])
+    links.new(_by_point(nodes, 'glow').outputs['Fac'], face.inputs['Emission Strength'])
+    face.inputs['Roughness'].default_value, face.inputs['Specular IOR Level'].default_value, face.inputs['Sheen Weight'].default_value = 0.6, 0.35, 0.2
+    if hole:
+        _hole(nodes, links, dials, paints.get(hole['edge']), face)
     return made, dials
 
 
