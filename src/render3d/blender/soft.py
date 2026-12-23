@@ -21,6 +21,8 @@ def _mesh(name, points, faces):
     mesh.vertices.add(len(points)); mesh.loops.add(faces.size); mesh.loops.foreach_set('vertex_index', faces.ravel())
     mesh.polygons.add(len(faces)); mesh.polygons.foreach_set('loop_start', np.arange(0, faces.size, 4)); mesh.polygons.foreach_set('loop_total', np.full(len(faces), 4))
     mesh.polygons.foreach_set('use_smooth', np.ones(len(faces), dtype=bool))
+    # WHY: this works out its edges. A cloth that is not there in the first frame drawn is smoothed before it was ever posed, and Blender dies of one without
+    mesh.update()
     return mesh
 
 

@@ -66,6 +66,12 @@ test('an animal is sketched through the door, and drawn again only where it move
   assert.equal((await renderScene3d(scene, {out, renderer: sketchRenderer()})).drawn, 0);
 });
 
+test('a skin as fine as it is when nobody says how fine is sketched: some 240,000 corners', async t => {
+  const model = {paints: {a: {colour: '#c06020', glow: 1}}, parts: [{skin: [{ball: 0.5, at: [0, 0.5, 0], paint: 'a'}]}]}, one = {seconds: 0.1, fps: 10, frame: SIZE, models: {m: model}, props: [{name: 'it', model: 'm'}], look: {sky: '#000000'}, shots: [{at: 0, on: 'it', size: 0.8}]};
+  const {faces} = buildScene3d(planScene3d(one), one.models).objects.find(o => o.solids[0].kind === 'skin').solids[0]; assert.ok(faces.length > 150000, `${faces.length} corners are too few to tell`);
+  const {data} = readPicture((await renderScene3d(one, {out: tempDir('soft', t), renderer: sketchRenderer()})).frames[0]), middle = (SIZE[1] / 2 * SIZE[0] + SIZE[0] / 2) * 4; assert.ok(data[middle] > 100, 'it is there');
+});
+
 test('Blender is given a skin once and its bones frame by frame, a cloth as points, and the quality by its name', {skip: process.platform === 'win32' ? 'the stand-in is a script with a #! line' : false}, async t => {
   const file = path.join(tempDir('blender', t), 'blender'), blank = createCanvas(...SIZE).toBuffer('image/png').toString('base64');
   writeFileSync(file, `#!${process.execPath}
@@ -99,7 +105,8 @@ test('a real Blender draws a skin, its hole and a cloth where the sketch does, a
   const look = async (m, renderer) => { const {data, width} = readPicture((await renderScene3d(of(m), {out: tempDir('soft', t), renderer, quality: 'draft'})).frames[0]); return (x, y) => hue([...data.slice((y * width + x) * 4, (y * width + x) * 4 + 3)]); };
   const furry = {...model, paints: {...model.paints, a: {...model.paints.a, fur: {long: 0.4, thick: 0.02}}}}, blender = blenderRenderer({blender: real, bloom: 0});
   const [a, b, c] = [await look(model, sketchRenderer()), await look(model, blender), await look(furry, blender)], grid = Array.from({length: 40 * 22}, (_, i) => [4 + (i % 40) * 8, 4 + Math.floor(i / 40) * 8]), many = (at, colour) => grid.filter(([x, y]) => at(x, y) === colour).length;
-  const same = grid.filter(([x, y]) => a(x, y) === b(x, y)).length / grid.length;
+  const same = grid.filter(([x, y]) => a(x, y) === b(x, y)).length / grid.length, rims = [([x]) => x < 160, ([x]) => x >= 160].map(side => grid.filter(p => side(p) && b(...p) === 'yellow').length);
+  assert.ok(rims[0] > 0 && rims[1] > 0, `the skin has its hole and the cloth its own: ${rims} of their rims`);
   assert.ok(same > 0.95, `what the sketch shows is what Blender shows: ${same}`); for (const colour of ['red', 'blue', 'yellow', 'black']) assert.ok(many(b, colour) > 0, colour);
   assert.ok(many(c, 'red') > many(b, 'red') * 1.1, `fur stands out round it: ${many(c, 'red')} against ${many(b, 'red')}`);
 });
@@ -116,4 +123,19 @@ test('a real Blender draws a cloth whole over the round edge it lies on, and one
   const laid = {cloth: [1.26, 0.84], held: 'none', at: [0.013, 0.77, 0.021], turn: [-90, 0, 0], paint: 'b'};
   const [bare, covered, shut] = [await count([top], 0.7), await count([top, laid], 0.7), await count([top, {grow: [1, 0, 1], at: [0, 0.8, 0], parts: [{cloth: [0.6, 0.4], held: 'top', at: [0, -0.2, 0], paint: 'b'}]}], 0.7)];
   assert.ok(bare.red > 2000, `${bare.red} red`); assert.ok(covered.blue > 4000 && covered.red < 5, `${covered.red} pixels of the table come through ${covered.blue} of cloth`); assert.equal(shut.blue, 0);
+});
+
+test('a real Blender draws moment after moment as it is: a skin that bends, one that goes away, and a cloth that comes late', {skip: real && !spawnSync(real, ['--version']).error ? false : 'name one in STORYREEL_TEST_BLENDER'}, async t => {
+  const flat = colour => ({colour, glow: 0.4}), of = (paint, more) => ({dials: {far: 0}, paints: {a: flat(paint)}, parts: [more]}), at = x => [x, 0, 0];
+  const models = {
+    bends: of('#ff0000', {skin: [{ball: 0.4, at: [0, 0.5, 0], paint: 'a'}, {moves: [{by: 'far', at: [0, 1, 0]}], parts: [{ball: 0.3, at: [0.5, 0.5, 0], paint: 'a'}]}], fine: 40}),
+    goes: of('#ffff00', {skin: [{ball: 0.5, at: [0, 0.6, 0], paint: 'a'}], fine: 40}), rag: of('#0000ff', {cloth: [0.9, 0.9], held: 'top', at: [0, 1, 0], paint: 'a'})};
+  const scene = {seconds: 2, fps: 10, frame: [320, 180], models, props: [{name: 'bends', model: 'bends', at: at(-1.6)}, {name: 'goes', model: 'goes', at: at(0.1)}, {name: 'rag', model: 'rag', at: at(1.5)}], look: {sky: '#000000'},
+    acts: [{who: 'bends', at: 0.3, set: {far: 1}, seconds: 0.4}, {who: 'goes', at: 0.2, show: false}, {who: 'rag', at: 1, show: true}], shots: [{at: 0, on: ['bends', 'goes', 'rag'], from: {azimuth: 0, elevation: 0}, size: 0.8, blur: 0}]};
+  const hue = ([r, g, b]) => (Math.max(r, g, b) < 40 ? 'black' : b > 1.5 * r ? 'blue' : g > 0.6 * r ? 'yellow' : 'red'), times = [0, 0.9, 1.8];
+  const drawn = async renderer => (await renderScene3d(scene, {out: tempDir('soft', t), renderer, quality: 'draft', times})).frames.map(file => { const {data, width} = readPicture(file); return Array.from({length: 40 * 22}, (_, i) => { const p = ((4 + Math.floor(i / 40) * 8) * width + 4 + (i % 40) * 8) * 4; return hue(data.slice(p, p + 3)); }); });
+  const [sketched, blended] = [await drawn(sketchRenderer()), await drawn(blenderRenderer({blender: real, bloom: 0}))], many = (picture, colour) => picture.filter(c => c === colour).length;
+  assert.deepEqual(sketched.map(f => [many(f, 'yellow') > 0, many(f, 'blue') > 0]), [[true, false], [false, false], [false, true]], 'the sketch has them come and go');
+  const top = f => f.findIndex(c => c === 'red'); assert.ok(top(sketched[1]) < top(sketched[0]), 'and one bends');
+  sketched.forEach((f, k) => { const other = f.filter((c, i) => c !== blended[k][i]).length; assert.ok(other <= 4, `at ${times[k]}: ${other} of ${f.length} places are not as sketched`); });
 });

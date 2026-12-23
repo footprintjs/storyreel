@@ -8,8 +8,8 @@ export const BENDS = Object.freeze(['skin', 'cloth']);
 const LEVELS = 24, parts = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), hexOf = rgb => `#${rgb.map(v => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
 
 /** A skin's paint at each of its faces, by its first corner. In steps, so that a skin has tens of colours and not thousands. */
-function tintsOf({faces, paints, painted}, paintsBy) {
-  const own = paints.map(name => paintsBy[name]), rgb = own.map(p => parts(p.colour)), many = painted.of.length / (Math.max(...faces) + 1), made = new Map();
+function tintsOf({points, faces, paints, painted}, paintsBy) {
+  const own = paints.map(name => paintsBy[name]), rgb = own.map(p => parts(p.colour)), many = painted.of.length / (points.length / 3), made = new Map();
   return Array.from({length: faces.length / 4}, (_, f) => {
     const from = faces[f * 4] * many, shares = Array.from({length: many}, (_, k) => [painted.of[from + k], Math.round(painted.share[from + k] * LEVELS)]).filter(s => s[1] > 0), key = shares.join(' ');
     if (!made.has(key)) { const all = shares.reduce((n, s) => n + s[1], 0), mixed = of => shares.reduce((n, [p, much]) => n + of(p) * much, 0) / all; made.set(key, {...own[shares[0][0]], colour: hexOf([0, 1, 2].map(c => mixed(p => rgb[p][c]))), glow: mixed(p => own[p].glow)}); }

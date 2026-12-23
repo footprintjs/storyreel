@@ -7,13 +7,15 @@
 - **An animal is drawn as one.** What `footprint-story/model3d` 0.51.1 can say is drawn: a `skin` melted from balls and bars, which bends
   with the body, its paints running into one another; `fur` on a paint; `soft` and `fuzz`; a `cloth`; and what is `loose`.
   Blender draws all of it. The sketch draws skins and cloths, and no fur. A cloth is drawn round, through the very points it is given, so less of what
-  it lies on comes out at its folds. Over a hard edge or a thin bar some still does: that library's `src/model3d/README.md` says what to write instead.
+  it lies on comes out at its folds, but for a very thin and fine one, a `thick` of a few millimetres on a thing a metre big, where a little more may. Over a
+  hard edge or a thin bar some still does: that library's `src/model3d/README.md` says what to write instead.
 - **What it costs**: fur is most of a frame's time in Blender. `draft` draws under a third of the hairs and `good` two thirds, each wider to
-  make up for it, and one skin has 500,000 at the most; past that Blender's own output says so.
+  make up for it, and one skin has 500,000 at the most.
 - **New**: `examples/fox3d.mjs`, a fox with a scarf that waves, walks and hops, with its model beside it to start from. The
   `storyreel-cartoon` skill's 3D page has an animal too.
 - **For a renderer of your own**: a scene's objects may have the solid `skin` or `cloth`, each alone in its object, and `at` holds a skin's bones
-  or a cloth's points (`src/render3d/port.mjs`). A scene with none of these is given to it as before.
+  or a cloth's points (`src/render3d/port.mjs`). A scene with none of these is given to it as before, but
+  that each paint also says `soft: 0`, `fuzz: 0` and `fur: null`.
 - Frames drawn by an older version are drawn once more: what draws them has changed.
 - Needs `footprint-story` 0.51.1.
 
