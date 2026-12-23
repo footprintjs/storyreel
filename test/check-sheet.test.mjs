@@ -10,7 +10,7 @@ import {buildScene3d, drawScene3d, planScene3d, sceneAt} from 'footprint-story/s
 import {project} from 'footprint-story/shot';
 import {checkSheet3d, renderScene3d, sheetChart, sketchRenderer} from '../src/render3d/index.mjs';
 import {FAULTS, MOMENTS, faultsOf, momentsOf, sidesOf} from '../src/render3d/sheet/views.mjs';
-import {INK, captionOf, sheetOf, stillsOf, tileOf} from '../src/render3d/sheet/paper.mjs';
+import {INK, captionOf, footOf, sheetOf, stillsOf, tileOf, wrap} from '../src/render3d/sheet/paper.mjs';
 import {findingsOf, textOf, verdictOf} from '../src/render3d/sheet/words.mjs';
 import {pngSize} from '../src/render3d/store.mjs';
 import {listRuns, logText} from '../src/runlog.mjs';
@@ -73,6 +73,7 @@ test('the moments run from the scene\'s first to its last, and each fault keeps 
   const moments = momentsOf({seconds: 7});
   assert.equal(moments.length, MOMENTS); assert.deepEqual([moments[0].t, moments.at(-1).t], [0, 7]);
   assert.ok(moments.every((m, i) => i === 0 || Math.abs(m.t - moments[i - 1].t - 1) < 1e-9) && moments.every(m => m.camera === undefined), 'spread evenly, through the scene\'s own camera');
+  assert.deepEqual([0.04, 0.3, 0.7].map(seconds => momentsOf({seconds}).map(m => m.t)), [[0, 0.04], [0, 0.1, 0.2, 0.3], [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7]], 'no moment twice in a short one');
   const view = {target: [0, 0, 0]}, found = Array.from({length: 12}, (_, i) => (i % 5 === 1 ? {at: i} : {at: i, view})), faults = faultsOf(found);
   assert.deepEqual(faults.map(f => f.n), [1, 3, 4, 5, 6, 8, 9, 10]); assert.equal(faults.length, FAULTS);
   assert.ok(faults.every(f => f.t === f.n - 1 && f.camera === view));
@@ -133,6 +134,23 @@ test('a sheet stays one a person can open: a long list is cut and what is left o
   const long = await draw(3, 'a scene with a really long name of about sixty characters ok'), short = await draw(3);
   assert.ok(long.height > short.height, 'what is said goes under it');
   for (const sheet of [long, short]) for (let y = 0; y < sheet.height; y++) for (let x = 640 - 16; x < 640; x++) assert.deepEqual(sheet.at(x, y), GROUND, 'nothing runs off its edge');
+});
+
+test('the list at the foot is cut before a finding that would not be whole, and says how many it leaves out, those with a picture not among them', () => {
+  const found = n => Array.from({length: n}, (_, i) => ({level: 'warn', message: `m${i + 1}`, fix: i % 2 ? '' : 'f'})), foot = (n, fold, pictured = []) => footOf(found(n), new Set(pictured), fold), three = text => [text, 'b', 'c'];
+  assert.deepEqual(foot(3, text => [text], [2]).map(x => [x.n, x.line]), [[1, '1. m1 → f'], [3, '3. m3 → f']]);
+  assert.deepEqual([foot(20, three).length, foot(20, three).at(-1).line], [60, '    c'], 'all of it fits');
+  const cut = foot(25, text => (text.startsWith('20.') ? [...three(text), 'd'] : three(text)), [1, 25]);
+  assert.deepEqual([cut.length, cut.at(-2).n, cut.at(-1).line], [59, 20, '… and 4 more: the list in words has them all'], '2 to 20, one of four lines among them; 21 would be cut in the middle');
+});
+
+test('no line is wider than its picture: a word that is, or a writing with no spaces, goes on in the next, no letter lost or cut in two', () => {
+  const c = {measureText: text => ({width: [...text].length * 10})};
+  assert.deepEqual(wrap(c, 'a cup', 40), ['a', 'cup']); assert.deepEqual(wrap(c, 'the superlongname floats', 80), ['the', 'superlon', 'gname', 'floats']);
+  assert.deepEqual(wrap(c, '机の上のカップ', 30), ['机の上', 'のカッ', 'プ']);
+  const joined = 'नि'.repeat(5), lines = wrap(c, joined, 50);
+  assert.equal(lines.join(''), joined); assert.ok(lines.length > 1 && lines.every(line => line.startsWith('न')), 'a letter and its sign stay together');
+  assert.deepEqual(wrap(c, 'ab', 5), ['a', 'b'], 'nor does it go on for ever where nothing fits');
 });
 
 test('a film that shows only a wall is told so, first of all', async t => {

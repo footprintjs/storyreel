@@ -5,7 +5,9 @@ import {ACROSS} from './views.mjs';
 import {momentsIn, secs, verdictOf} from './words.mjs';
 
 const {createCanvas, loadImage} = createRequire(import.meta.url)('@napi-rs/canvas');
-const PAD = 16, LINE = 19, HEAD = 34, TITLE = 26, MOST_LINES = 60, SANS = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+const PAD = 16, LINE = 19, HEAD = 34, TITLE = 26, MOST_LINES = 60;
+// a thing may be named in any writing: after the first, faces for those the first has no letters of
+const SANS = '"Helvetica Neue", Helvetica, Arial, "Hiragino Sans", "PingFang SC", "Apple SD Gothic Neo", "Noto Sans CJK SC", "Kohinoor Devanagari", Thonburi, "Arial Unicode MS", sans-serif';
 /** The colours a sheet writes in, those of how bad a finding is among them. */
 export const INK = Object.freeze({ground: '#20232a', plain: '#eceef1', dim: '#a9afb9', warn: '#ffb84a', error: '#ff7a6b', note: '#8fc7ff'});
 const FONT = Object.freeze({title: `600 21px ${SANS}`, head: `600 16px ${SANS}`, text: `14px ${SANS}`, strong: `600 14px ${SANS}`});
@@ -13,7 +15,16 @@ const FONT = Object.freeze({title: `600 21px ${SANS}`, head: `600 16px ${SANS}`,
 /** How wide a picture on a sheet of `width` is, even as a renderer needs it. */
 export const tileOf = width => Math.max(16, Math.floor((width - PAD * (ACROSS + 1)) / ACROSS / 2) * 2);
 
-const wrap = (c, text, width) => wrapWords(text.split(/\s+/).filter(Boolean), width, line => c.measureText(line).width);
+const LETTERS = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
+/** A word in pieces no wider than `width`: itself when it fits. WHY: a long name, or a writing with no spaces, would run into the next picture's words. */
+function piecesOf(word, width, wide) {
+  if (wide(word) <= width) return [word];
+  const out = [''];
+  for (const {segment} of LETTERS.segment(word)) if (out.at(-1) === '' || wide(out.at(-1) + segment) <= width) out[out.length - 1] += segment; else out.push(segment);
+  return out;
+}
+/** Text in lines no wider than `width`, as `c` measures it. */
+export function wrap(c, text, width) { const wide = line => c.measureText(line).width; return wrapWords(text.split(/\s+/).filter(Boolean).flatMap(word => piecesOf(word, width, wide)), width, wide); }
 
 /** Moments that show the same picture as the one before them told as one, with each of them. WHY not "from when to when": what is between two of them was not looked at. */
 export function stillsOf(cells) {
@@ -28,6 +39,15 @@ export function captionOf(cell, findings) {
   if (cell.kind === 'moment') return [{text: `${momentsIn(cell.times)}${cell.times.length > 1 ? ': the same' : ''}`, ink: INK.dim, font: FONT.text}];
   const f = findings[cell.n - 1];
   return [{text: `${cell.n}. ${f.message}`, ink: INK[f.level], font: FONT.strong}, ...(f.fix ? [{text: f.fix, ink: INK.dim, font: FONT.text}] : [])];
+}
+
+/** The findings with no picture of their own, `pictured` the numbers of those with one, as lines for the foot of the sheet: [{n, line, ink}]. MOST_LINES of them at the most, cut off before a
+ *  finding that would not be whole, and a last line that says how many are left out. `fold` sets a text in lines. */
+export function footOf(findings, pictured, fold) {
+  const all = findings.flatMap((f, i) => pictured.has(i + 1) ? [] : fold(`${i + 1}. ${f.message}${f.fix ? ` → ${f.fix}` : ''}`).map((line, k) => ({n: i + 1, line: k ? `    ${line}` : line, ink: INK[f.level]})));
+  if (all.length <= MOST_LINES) return all;
+  const cut = all[MOST_LINES].n, left = new Set(all.filter(x => x.n >= cut).map(x => x.n)).size;
+  return [...all.filter(x => x.n < cut), {n: null, line: `… and ${left} more: the list in words has them all`, ink: INK.dim}];
 }
 
 /** Corners round the middle of a close picture, where the fault is. */
@@ -60,9 +80,7 @@ export async function sheetOf({title, cells, findings, report, size: [w, h], wid
     }
   }
   ruler.font = FONT.text;
-  const all = findings.flatMap((f, i) => pictured.has(i + 1) ? [] : wrap(ruler, `${i + 1}. ${f.message}${f.fix ? ` → ${f.fix}` : ''}`, width - PAD * 2).map((line, k) => ({n: i + 1, line: k ? `    ${line}` : line, ink: INK[f.level]})));
-  // cut off before one that is not whole, and how many are left out is said
-  const cut = all.length > MOST_LINES ? all[MOST_LINES].n : Infinity, left = new Set(all.filter(x => x.n >= cut).map(x => x.n)).size, rest = left ? [...all.filter(x => x.n < cut), {line: `… and ${left} more: the list in words has them all`, ink: INK.dim}] : all;
+  const rest = footOf(findings, pictured, text => wrap(ruler, text, width - PAD * 2));
   if (rest.length) { rows.push({head: 'And in words', y}, {rest, y: y + HEAD}); y += HEAD + rest.length * LINE + PAD; }
   const canvas = createCanvas(width, Math.ceil(y)), c = canvas.getContext('2d'), write = (text, x, at, ink, font) => { c.fillStyle = ink; c.font = font; c.fillText(text, x, at); };
   c.fillStyle = INK.ground; c.fillRect(0, 0, width, canvas.height); c.textBaseline = 'top';

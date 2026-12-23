@@ -40,8 +40,11 @@ export function sidesOf(plan) {
   });
 }
 
-/** Moments spread evenly over the scene, its first and its last among them, through its own camera. */
-export const momentsOf = ({seconds}) => Array.from({length: MOMENTS}, (_, i) => ({kind: 'moment', t: Math.round(seconds * i / (MOMENTS - 1) * 1000) / 1000}));
+/** Moments spread evenly over the scene, its first and its last among them, through its own camera; fewer in a scene so short that two would be the same tenth of a second. */
+export function momentsOf({seconds}) {
+  const last = Math.max(1, Math.min(MOMENTS - 1, Math.floor(seconds * 10 + 1e-6)));
+  return Array.from({length: last + 1}, (_, i) => ({kind: 'moment', t: Math.round(seconds * i / last * 1000) / 1000}));
+}
 
 /** The first of what was found that can be looked at, each from close by at the moment it was worst. `n` is its number in the whole list, which has others between them. */
 export const faultsOf = findings => findings.flatMap((f, i) => (f.view ? [{kind: 'fault', n: i + 1, t: f.at, camera: f.view}] : [])).slice(0, FAULTS);

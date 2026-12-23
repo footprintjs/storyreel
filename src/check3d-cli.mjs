@@ -37,13 +37,13 @@ export function readArgs(args) {
 }
 
 /** A sheet's name from its module's: the file's without its ending, and without what a name cannot have. */
-const nameOf = file => path.basename(file, path.extname(file)).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N} ._-]/gu, '').slice(0, 64) || 'scene';
+const nameOf = file => path.basename(file, path.extname(file)).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N} ._-]/gu, '').slice(0, 64) || 'scene';
 
 /** The scene a module gives, and the pictures its models show; a picture's path is read beside the module. */
 async function sceneIn(file) {
   const at = path.resolve(file);
   if (!existsSync(at)) throw new Error(`there is no file ${at}: name the module that gives the scene`);
-  const mod = await import(pathToFileURL(at)).catch(e => { throw new Error(`${file} cannot be read as a module: ${errorText(e)}`, {cause: e}); }), from = mod.scene ?? mod.default, call = v => (typeof v === 'function' ? v() : v), scene = await call(from), pictures = await call(mod.pictures);
+  const mod = await import(pathToFileURL(at)).catch(e => { throw new Error(`${file}, or a file it brings in, cannot be read as a module: ${errorText(e)}`, {cause: e}); }), from = mod.scene ?? mod.default, call = v => (typeof v === 'function' ? v() : v), scene = await call(from), pictures = await call(mod.pictures);
   if (!scene || typeof scene !== 'object') throw new Error(`${file} gives no scene: export it, as in  export const scene = {cast, props, acts, shots, models}`);
   return {scene, pictures: pictures && Object.fromEntries(Object.entries(pictures).map(([name, one]) => [name, typeof one === 'string' ? path.resolve(path.dirname(at), one) : one]))};
 }

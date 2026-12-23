@@ -21,7 +21,7 @@ export {sheetChart} from './chart.mjs';
 
 /** The narrowest sheet: four pictures across, each wide enough to see something in. */
 const LEAST = 640;
-const WHO = 'checkSheet3d', USUAL = Object.freeze({name: 'scene', width: 1600, quality: 'draft', metres: 1}), NAME = /^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,63}$/u;
+const WHO = 'checkSheet3d', USUAL = Object.freeze({name: 'scene', width: 1600, quality: 'draft', metres: 1}), NAME = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._-]{0,63}$/u;
 
 /**
  * Check a scene and draw its sheet, `<out>/<name>.check.png`. Gives {file, text, findings, looked, every, drawn, kept, renderer, plan, record, unsaved}:
