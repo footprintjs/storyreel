@@ -33,7 +33,9 @@ Every fault has its number in the whole list, so a picture and its line in `text
 
 **What is checked** is two lists in one, the worst first: where things are (`footprint-story` · `checkScene3d`: what floats, sinks, goes
 through, flickers or has come loose, and a shot that shows nothing of what it is on) and what the camera sees (the planner's own `findings`). What the first one cannot tell is in that
-library's `src/check3d/README.md`: it does not look at cloths, and it knows only the moments it looked at. **A sheet with nothing wrong on
+library's `src/check3d/README.md`: it does not look at cloths, it knows only the moments it looked at, and
+of two things that stand on one ground, an apple in its bowl or someone on a chair, it can tell the wrong way out ("goes 38 cm into", where 2 cm up is enough): look at the
+picture before doing what it says. **A sheet with nothing wrong on
 it says that nothing was found, not that nothing is wrong**: look at it.
 
 ## Options

@@ -10,7 +10,8 @@ The order of work, so nothing slow runs before it is worth it:
 2. **Read what the planner says.** `plan.findings` names what is wrong and the fix, before a frame exists. Fix them first.
 3. **Check it.** `npx storyreel check3d scene.mjs` for a module that exports `scene`: one picture, `out/scene.check.png`, from four sides,
    at eight moments and close to the first eight faults, and a numbered list: `"cup" floats 2 cm above "table"`, and what to do. Mend each, or know why it is
-   meant, and check again. Then look at the sheet: it says what it found, and cannot see all (a cloth, a moment between two looks).
+   meant, and check again. Of two things that stand on one ground, an apple in its bowl or someone on a chair, the way out it names can be the wrong one: look at
+   the close picture first. Then look at the whole sheet: it says what it found, and cannot see all (a cloth, a moment between two looks).
 4. **Sketch it.** Flat faces, in seconds, nothing to install. Judge who stands where and when things move.
 5. **Draw it.** Blender 4.2 or newer: light, shadow, a lens. A small size first, the full size once it is right.
 
