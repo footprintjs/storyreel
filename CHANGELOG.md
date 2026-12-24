@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- **3D scenes take places in words, and a person by name**, with footprint-story 0.55: a prop stands `{on: 'table'}` or `{beside: 'book'}` and goes along with what it is on,
+  and `person()` of `footprint-story/kits3d` is someone who walks, talks and feels, from the eyes down to the back. The camera is sharp at the eyes. The cartoon skill has
+  a section on each, with what makes a feeling read.
+- `examples/person3d.mjs`: Ana waits for a message, hopes, and makes up her mind.
 - **Fixed: a thin line down the middle of a glossy ball**, drawn by Blender: an eye with a wet shine showed it most.
 - **Fixed: what is looked at from close by was not drawn when the scene has a very wide floor** (200 metres, say), by Blender: it was nearer than the
   nearest thing the camera could see.

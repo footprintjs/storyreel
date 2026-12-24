@@ -2100,10 +2100,14 @@ const {frames, fps, drawn, kept} = await renderScene3d(scene, {out: 'out', rende
   model says `{picture: 'desktop'}`. A part with a `hole` that a dial opens shows what is behind it, in a glowing rim.
 - **An animal looks like one.** A model's `skin` bends, its fur grows, its tail and ears come late, and a scarf hangs and
   blows. Blender draws the fur; a sketch shows the shape without it.
+- **Things stand where words put them.** `at: {on: 'table'}`, `{beside: 'book', side: 'left'}`: each is let down until it touches, and what
+  stands on a thing goes along with it.
+- **Someone feels, by name.** `person()` of `footprint-story/kits3d` walks, talks and goes from hope to sadness with the whole body.
 
 Blender 4.2 or newer is yours to install; it is found on the PATH, in its usual place, or where `blenderRenderer({blender})`
 or `STORYREEL_BLENDER` says. `times: [1.2, 3]` draws those moments and no others; `dryRun: true` draws nothing and says how
-many are `missing`. `examples/robot3d.mjs` goes from a scene to a video, and `examples/fox3d.mjs` does with a fox;
+many are `missing`. `examples/robot3d.mjs` goes from a scene to a video, `examples/fox3d.mjs` with a fox, and `examples/person3d.mjs` with
+someone who waits for news;
 `src/render3d/README.md` has the chart, the parts and what a renderer is given.
 
 ### A 3D scene in a film
