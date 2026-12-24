@@ -60,16 +60,19 @@ import {planScene3d, poseAt} from 'footprint-story/scene3d';
 const paints = {p: {colour: '#8a6242'}}, box = (w, h, d) => ({paints, parts: [{box: [w, h, d], at: [0, h / 2, 0], paint: 'p'}]});
 const scene = {seconds: 5, models: {table: box(1.2, 0.74, 0.6), book: box(0.24, 0.04, 0.17), phone: box(0.08, 0.01, 0.16), mug: box(0.08, 0.1, 0.08)},
   props: [{name: 'table', model: 'table'}, {name: 'book', model: 'book', at: {on: 'table', off: [0.2, 0]}, turn: 12}, {name: 'phone', model: 'phone', at: {on: 'book'}},
-    {name: 'mug', model: 'mug', at: {beside: 'book', side: 'left', gap: 0.05}}],
+    {name: 'mug', model: 'mug', at: {beside: 'book', side: 'right', gap: 0.05}}],
   acts: [{who: 'book', at: 1, to: {on: 'table', off: [-0.3, 0.1]}, seconds: 1}],   // the phone goes with it
   shots: [{at: 0, on: 'table', from: {azimuth: 20, elevation: 25}}]};
 const plan = planScene3d(scene), high = t => poseAt(plan, t).props.phone.at;
 assert.ok(Math.abs(high(0)[1] - 0.78) < 1e-3 && Math.abs(high(4)[0] + 0.3) < 1e-3);
 ```
 
-- **`{on: 'table', off: [right, forward]}`** lets it down until it touches: on a flat top, a glass's thin rim, a cheek. **`{beside: 'book', side: 'left', gap: 0.05}`**
-  stands it next to that one, on the same ground. With `part` and `side` it goes on one part of a thing: `{on: 'ana', part: 'head', side: 'front', off: [0.06, -0.06]}` is a cheek.
+- **`{on: 'table', off: [right, forward]}`** lets it down until it touches: on a flat top, or a glass's thin rim. **`{beside: 'book', side: 'right', gap: 0.05}`**
+  stands it next to that one, on the same ground.
+- **On one part**, by the name its model gives it: `{on: 'shelf', part: 'low board'}`. **On a side**: `{on: 'wall', side: 'front', off: [0.5, 0.3]}` hangs it there, half a metre to the right of its middle and 0.3 above.
+- A hat is `{on: 'ana'}`: it sits on the hair and goes with the head.
 - **What stands on a thing goes along with it**, moved, turned or tipped, until an act sends it elsewhere. So move the tray, and not each cup.
+- **It goes straight there, through what stands between.** Say `by: 'leap'`, or go round in two acts.
 - **What cannot be is told in words**: past the edge, and where the edge is; a part it does not have, and those it has.
 - Two things put `on` the middle of one table are in one place. Give each an `off`, and look at the check.
 
@@ -89,7 +92,7 @@ assert.ok(['worried', 'relieved', 'determined'].every(name => PERSON_MOODS.inclu
 ```
 
 - **A feeling needs a cause the viewer sees.** Show the message, then the face. Without it hope looks like a smirk, and holding back looks like being tired.
-- **Give each feeling a second and a half or more** before the next: the eyes go first, then the brows, the mouth, the head, and the back last.
+- **Give each feeling a second and a half or more** before the next: the eyes go first, and the rest of the face and the body come after them.
 - **Close, and turned to the camera.** A face is read from the front or a little aside; for one who looks at a thing, put the camera on that side, `follow: true`.
 - **Turn the feeling down with `much`**, `{mood: 'bored', much: 0.6}`: held back is often stronger.
 - **Judge the face in Blender**, one picture for each feeling: `renderScene3d(scene, {out, renderer: blenderRenderer(), quality: 'draft', width: 960, times: [3, 6]})`.
