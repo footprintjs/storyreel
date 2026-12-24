@@ -24,8 +24,9 @@ const SCENE = new URL('scene.py', import.meta.url), CODE = [SCENE, new URL('shap
 export const OLDEST = Object.freeze([4, 2]);
 /** Where Blender is when it is not on the PATH. */
 const USUAL = {darwin: ['/Applications/Blender.app/Contents/MacOS/Blender'], linux: ['/snap/bin/blender', '/usr/local/blender/blender'], win32: []};
-/** What each quality means here: `quick` is Blender's real-time engine, `traced` its path tracer. */
-const QUALITY = Object.freeze({draft: {engine: 'quick', samples: 24}, good: {engine: 'quick', samples: 64}, best: {engine: 'traced', samples: 96}});
+/** What each quality means here: `quick` is Blender's real-time engine, `traced` its path tracer. WHY so few samples for a draft: the shadows are
+ *  worked out again for each one, and they are most of a picture's time. A draft shows a little grain for it. */
+const QUALITY = Object.freeze({draft: {engine: 'quick', samples: 12}, good: {engine: 'quick', samples: 64}, best: {engine: 'traced', samples: 96}});
 const SAID = 12, LINE = 300, GRACE = 3000;
 /** The longest Blender may take to say its version (ms). A first start is slow: macOS reads the whole program over. */
 const ANSWER = 60_000;

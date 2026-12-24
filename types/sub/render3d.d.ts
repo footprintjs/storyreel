@@ -7,7 +7,7 @@ export type Quality3d = 'draft' | 'good' | 'best';
 export const QUALITIES: readonly Quality3d[];
 
 type Vector = readonly [number, number, number];
-export interface SceneLight { readonly kind: string; readonly at: readonly number[]; readonly to?: readonly number[] | null; readonly size: number; readonly power: number; readonly colour: string; readonly cone?: number }
+export interface SceneLight { readonly kind: string; readonly at: readonly number[]; readonly to?: readonly number[] | null; readonly size: number; readonly power: number; readonly colour: string; readonly cone?: number; /** `false`: it throws none. */ readonly shadow?: boolean }
 /** What a renderer is given once: every shape and how it is painted, the lights, and how many metres a unit is drawn as. */
 export interface RenderScene {
   /** A paint with a `picture` (true) is a sheet's: which one it shows is told frame by frame (`pictured`), and its own colour shows where the picture is clear. */
