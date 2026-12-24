@@ -153,7 +153,8 @@ def pose(frame, things, camera, painted, last):
     eye, to = Vector(place(frame['eye'])), Vector(place(c['target']))
     camera.location, camera.rotation_euler = eye, (to - eye).to_track_quat('-Z', 'Y').to_euler()
     lens.lens = c['focal'] * 24
-    lens.clip_start = frame['near'] * scale if frame.get('near') else 0.01
+    # a scene with a very wide floor is drawn small, and what is looked at from close by is nearer than a centimetre there
+    lens.clip_start = frame['near'] * scale if frame.get('near') else min(0.01, (to - eye).length / 20)
     lens.shift_x, lens.shift_y = -c['shift'][0] * job['size'][0] / job['size'][1], -c['shift'][1]
     lens.dof.use_dof = c['aperture'] > 0
     if lens.dof.use_dof:

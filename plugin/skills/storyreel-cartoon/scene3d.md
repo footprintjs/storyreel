@@ -50,6 +50,56 @@ A character with legs walks there on them: `{who: 'robo', at: 1, to: [2, 0, 0], 
 legs say how long it takes, and its feet stay where they stand. Its model says where they start (`body.legs`; `robotLimbs`
 of `footprint-story/model3d` makes some). `follow: true` on the shot keeps the camera with it.
 
+## Places in words
+
+Say what a thing stands on, and leave the height to the planner, which knows the shapes:
+
+```js run file=desk.mjs
+import assert from 'node:assert/strict';
+import {planScene3d, poseAt} from 'footprint-story/scene3d';
+const paints = {p: {colour: '#8a6242'}}, box = (w, h, d) => ({paints, parts: [{box: [w, h, d], at: [0, h / 2, 0], paint: 'p'}]});
+const scene = {seconds: 5, models: {table: box(1.2, 0.74, 0.6), book: box(0.24, 0.04, 0.17), phone: box(0.08, 0.01, 0.16), mug: box(0.08, 0.1, 0.08)},
+  props: [{name: 'table', model: 'table'}, {name: 'book', model: 'book', at: {on: 'table', off: [0.2, 0]}, turn: 12}, {name: 'phone', model: 'phone', at: {on: 'book'}},
+    {name: 'mug', model: 'mug', at: {beside: 'book', side: 'right', gap: 0.05}}],
+  acts: [{who: 'book', at: 1, to: {on: 'table', off: [-0.3, 0.1]}, seconds: 1}],   // the phone goes with it
+  shots: [{at: 0, on: 'table', from: {azimuth: 20, elevation: 25}}]};
+const plan = planScene3d(scene), high = t => poseAt(plan, t).props.phone.at;
+assert.ok(Math.abs(high(0)[1] - 0.78) < 1e-3 && Math.abs(high(4)[0] + 0.3) < 1e-3);
+```
+
+- **`{on: 'table', off: [right, forward]}`** lets it down until it touches: on a flat top, or a glass's thin rim. **`{beside: 'book', side: 'right', gap: 0.05}`**
+  stands it next to that one, on the same ground.
+- **On one part**, by the name its model gives it: `{on: 'shelf', part: 'low board'}`. **On a side**: `{on: 'wall', side: 'front', off: [0.5, 0.3]}` hangs it there, half a metre to the right of its middle and 0.3 above.
+- A hat is `{on: 'ana'}`: it sits on the hair and goes with the head.
+- **What stands on a thing goes along with it**, moved, turned or tipped, until an act sends it elsewhere. So move the tray, and not each cup.
+- **It goes straight there, through what stands between.** Say `by: 'leap'`, or go round in two acts.
+- **What cannot be is told in words**: past the edge, and where the edge is; a part it does not have, and those it has.
+- Two things put `on` the middle of one table are in one place. Give each an `off`, and look at the check.
+
+## Someone who feels
+
+A person by name, plain on purpose, who can walk, wave, talk and feel. Start here before you build a body of your own:
+
+```js run file=waits.mjs
+import assert from 'node:assert/strict';
+import {person, PERSON_MOODS} from 'footprint-story/kits3d';
+import {planScene3d} from 'footprint-story/scene3d';
+export const scene = {seconds: 8, models: {ana: person({hair: 'bun', colours: {skin: '#8d5a3b', top: '#c4703f'}})}, cast: [{name: 'ana', model: 'ana'}],
+  acts: [{who: 'ana', at: 0.4, mood: 'hopeful'}, {who: 'ana', at: 4, mood: 'sad'}],
+  shots: [{at: 0, on: 'ana', size: 0.8}, {at: 2, do: 'cut', on: 'ana.face', size: 'close', from: {azimuth: 20, elevation: 2}, follow: true}]};
+assert.deepEqual(planScene3d(scene).findings.filter(f => f.level !== 'note'), []);
+assert.ok(['worried', 'relieved', 'determined'].every(name => PERSON_MOODS.includes(name)));
+```
+
+- **A feeling needs a cause the viewer sees.** Show the message, then the face. Without it hope looks like a smirk, and holding back looks like being tired.
+- **Give each feeling a second and a half or more** before the next: the eyes go first, and the rest of the face and the body come after them.
+- **Close, and turned to the camera.** A face is read from the front or a little aside; for one who looks at a thing, put the camera on that side, `follow: true`.
+- **Turn the feeling down with `much`**, `{mood: 'bored', much: 0.6}`: held back is often stronger.
+- **Judge the face in Blender**, one picture for each feeling: `renderScene3d(scene, {out, renderer: blenderRenderer(), quality: 'draft', width: 960, times: [3, 6]})`.
+  The sketch shows where the brows are, and not how it feels.
+- It has one build and one set of clothes. The rest of what it can and cannot do is in `footprint-story`'s `src/kits3d/README.md`.
+- `node_modules/footprint-storyreel/examples/person3d.mjs` is a whole one: Ana waits for a message, with a phone on a book and a mug beside it.
+
 ## An animal: skin, fur and cloth
 
 Hard parts make a robot. For an animal, melt balls and bars into one `skin`: it bends at the elbows with no gap, its paints run

@@ -1,6 +1,17 @@
 # Changelog
 
-## [Unreleased]
+## 0.60.0 — places in words, and someone who feels
+
+- **A 3D scene takes places in words.** A prop stands `{on: 'table'}` or `{beside: 'book', side: 'right'}`, is let down until it touches, and goes along with what it stands on.
+- **A person by name**: `person()` of `footprint-story/kits3d` is someone who walks, waves, talks and feels, the eyes first and the body after them.
+- The cartoon skill has a section on each, with what makes a feeling read. `examples/person3d.mjs`: Ana waits for a message, hopes, and makes up her mind.
+- **A 3D scene you have, with someone in it, may look a little different**: a shot of someone is sharp at the eyes now, and one that names no `from` may be taken from another side.
+  Name a `from` to keep a view. What else changed is in the changelog of `footprint-story`, 0.53.0 to 0.55.0.
+- **Fixed: a thin line down the middle of a glossy ball**, drawn by Blender: an eye with a wet shine showed it most.
+- **Fixed: what is looked at from close by was not drawn when the scene has a very wide floor** (200 metres, say), by Blender: it was nearer than the
+  nearest thing the camera could see.
+- Frames drawn by Blender with an older version are drawn once more: what draws them has changed.
+- Needs `footprint-story` 0.55.0.
 
 ## 0.59.0 — is everything where it should be, before it is drawn
 
