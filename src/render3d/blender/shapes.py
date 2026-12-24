@@ -57,7 +57,10 @@ def block(s):
     whole = r >= half.min() * 0.98
     n = 0 if r <= 0 else 8 if whole and r > 0.2 else 5 if whole else 1 if r < 0.03 else 2 if r < 0.08 else 4
     ways, signs, faces = _block(n)
-    return signs * (half - r) + ways * r, ways, faces
+    # a side that is all round has no flat strip down its middle: faces of no width there draw a line on a glossy ball
+    flat = half - r > half * 1e-6
+    kept = (np.ptp(signs[faces], axis=1) == 0) | flat
+    return signs * (half - r) + ways * r, ways, faces[kept.all(axis=1)]
 
 
 def turned(s):

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- **Fixed: a thin line down the middle of a glossy ball**, drawn by Blender: an eye with a wet shine showed it most.
+- **Fixed: what is looked at from close by was not drawn when the scene has a very wide floor** (200 metres, say), by Blender: it was nearer than the
+  nearest thing the camera could see.
+
 ## 0.59.0 — is everything where it should be, before it is drawn
 
 - **A check sheet of a 3D scene**: `npx storyreel check3d scene.mjs`, or `checkSheet3d(scene, {out})` (`footprint-storyreel/render3d`), makes one picture

@@ -133,6 +133,24 @@ test('a real Blender draws what the scene says: a red box where it stands, the s
   assert.ok(r > 60 && r > 2 * g && r > 2 * b, `the box is red: ${[r, g, b]}`); assert.ok(sky[2] > 2 * sky[0], `the sky is blue: ${sky}`);
 });
 
+/** One frame of a real Blender: how light a pixel is, 0 to 765, and the picture's size. */
+async function drawnBy(intent, t) {
+  const {frames, size} = await renderScene3d({seconds: 0.1, fps: 10, frame: [240, 240], ...intent}, {out: tempDir('r3d', t), renderer: blenderRenderer({blender: real, bloom: 0}), quality: 'draft'});
+  const ctx = createCanvas(...size).getContext('2d'); ctx.drawImage(await loadImage(frames[0]), 0, 0);
+  const {data} = ctx.getImageData(0, 0, ...size); return {size, light: (x, y) => { const i = (y * size[0] + x) * 4; return data[i] + data[i + 1] + data[i + 2]; }};
+}
+const ball = {paints: {dark: {colour: '#5b4030', rough: 0.1}}, parts: [{ball: 0.1, at: [0, 0.1, 0], paint: 'dark'}]};
+test('a real Blender draws a glossy ball with no line down its middle', {skip: real ? false : 'name one in STORYREEL_TEST_BLENDER'}, async t => {
+  const big = {...ball, parts: [{ball: 1, at: [0, 0, 0], paint: 'dark'}]};
+  const {light, size: [w, h]} = await drawnBy({models: {ball: big}, props: [{name: 'ball', model: 'ball', at: [0, 0, 0]}], look: {light: 'studio'}, shots: [{at: 0, on: 'ball', size: 0.9, from: {azimuth: 14, elevation: 4}, blur: 0}]}, t);
+  // below its middle, where no lamp shines back: what is lighter than a few pixels to both sides of it is a line
+  let line = 0; for (let y = Math.round(h * 0.55); y < h * 0.9; y++) for (let x = Math.round(w * 0.25); x < w * 0.75; x++) if (light(x, y) - Math.max(light(x - 4, y), light(x + 4, y)) > 3) line++;
+  assert.ok(line < 60, `${line} pixels of a line`);
+});
+test('a real Blender draws what is looked at from close by on a very wide floor', {skip: real ? false : 'name one in STORYREEL_TEST_BLENDER'}, async t => {
+  const {light, size: [w, h]} = await drawnBy({models: {ball}, props: [{name: 'ball', model: 'ball', at: [0, 0, 0]}, {name: 'floor', size: [200, 0.02, 200], at: [0, -0.02, 0]}], look: {light: 'studio', sky: '#dfe6ea'}, shots: [{at: 0, on: 'ball', size: 0.9, lens: 'long', from: {azimuth: 14, elevation: 4}}]}, t);
+  assert.ok(light(w / 2, Math.round(h * 0.6)) < light(4, 4) * 0.6, `the dark ball is there: ${light(w / 2, Math.round(h * 0.6))} against ${light(4, 4)} beside it`);
+});
 test('a real Blender cuts a room open for the sides of a check sheet, and leaves it whole for the film\'s own camera after them', {skip: real ? false : 'name one in STORYREEL_TEST_BLENDER'}, async t => {
   // the film's camera stands just outside the room, nearer to its wall than the sides are cut open: the wall is all it may see
   const scene = inRoom(tableScene(0.02, {frame: [160, 90], look: {light: 'studio'}, shots: [{at: 0, on: ['table', 'cup'], from: {azimuth: 0, elevation: 5}, size: 0.5}]})), {file, renderer, drawn} = await checkSheet3d(scene, {out: tempDir('sheet', t), renderer: blenderRenderer({blender: real, bloom: 0}), width: 960});
