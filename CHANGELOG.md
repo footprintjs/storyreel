@@ -4,15 +4,15 @@
 
 Found while making a film of five 3D scenes.
 
-- **A draft of a 3D scene is drawn sooner.** Blender takes half as many samples for `quality: 'draft'`, and shadows, which are most of a picture's time, are worked out
-  again for each. A draft shows a little more grain; `good` and `best` are drawn as before.
-- **A lamp may throw no shadow**: `shadow: false` in a scene's `look.lights`. In a scene of many lamps each picture is then drawn much sooner. It
+- **A draft of a 3D scene is drawn sooner.** Blender takes half as many samples for `quality: 'draft'`, and the shadows of every lamp are
+  worked out again for each. A draft shows a little more grain; `good` and `best` are drawn as before.
+- **A lamp may throw no shadow**: `shadow: false` in a scene's `look.lights`. In a scene of many lamps each picture is then drawn sooner. It
   shines through walls, so it is for small lamps in a view from far away: `src/render3d/README.md` says when.
 - **A film may give its 3D scenes as many models as it has.** Each scene counts the ones its things name, 32 at the most. A film with 33 was refused.
 - **A model with a body may be a prop**: a statue, or a crowd beside the twelve of the cast, standing with its arms hanging and its eyes open.
 - **Fixed: a prop with eyes had them shut.**
 - **For a renderer of your own**: a light says `shadow`; one with `false` throws none.
-- Frames drawn by Blender with an older version are drawn once more: what draws them has changed.
+- Frames of a 3D scene drawn by an older version are drawn once more: what they are drawn from has changed.
 - Needs `footprint-story` 0.56.0.
 
 ## 0.60.0 — places in words, and someone who feels
