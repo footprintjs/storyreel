@@ -222,6 +222,11 @@ def light(scene, one, place, scale):
         lamp.shadow_soft_size = one['size'] * scale / 2
     if kind == 'SPOT':
         lamp.spot_size, lamp.spot_blend = math.radians(one['cone']), 0.4
+    if not one.get('shadow', True):
+        lamp.use_shadow = False
+        # the path tracer had a switch of its own in older versions
+        if hasattr(getattr(lamp, 'cycles', None), 'cast_shadow'):
+            lamp.cycles.cast_shadow = False
     thing = bpy.data.objects.new('light', lamp)
     scene.collection.objects.link(thing)
     at, to = Vector(place(one['at'])), Vector(place(one['to']))

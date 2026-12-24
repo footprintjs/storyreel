@@ -134,8 +134,8 @@ test('a real Blender draws what the scene says: a red box where it stands, the s
 });
 
 /** One frame of a real Blender: how light a pixel is, 0 to 765, and the picture's size. */
-async function drawnBy(intent, t) {
-  const {frames, size} = await renderScene3d({seconds: 0.1, fps: 10, frame: [240, 240], ...intent}, {out: tempDir('r3d', t), renderer: blenderRenderer({blender: real, bloom: 0}), quality: 'draft'});
+async function drawnBy(intent, t, quality = 'draft') {
+  const {frames, size} = await renderScene3d({seconds: 0.1, fps: 10, frame: [240, 240], ...intent}, {out: tempDir('r3d', t), renderer: blenderRenderer({blender: real, bloom: 0}), quality});
   const ctx = createCanvas(...size).getContext('2d'); ctx.drawImage(await loadImage(frames[0]), 0, 0);
   const {data} = ctx.getImageData(0, 0, ...size); return {size, light: (x, y) => { const i = (y * size[0] + x) * 4; return data[i] + data[i + 1] + data[i + 2]; }};
 }
@@ -147,6 +147,15 @@ test('a real Blender draws a glossy ball with no line down its middle', {skip: r
   let line = 0; for (let y = Math.round(h * 0.55); y < h * 0.9; y++) for (let x = Math.round(w * 0.25); x < w * 0.75; x++) if (light(x, y) - Math.max(light(x - 4, y), light(x + 4, y)) > 3) line++;
   assert.ok(line < 60, `${line} pixels of a line`);
 });
+for (const quality of ['draft', 'best']) test(`a real Blender lets a lamp with no shadow shine through a wall, and no other (${quality})`, {skip: real ? false : 'name one in STORYREEL_TEST_BLENDER'}, async t => {
+  // a wall between the lamp and the floor behind it, seen from above: the floor on the left of the wall is lit, on its right it is not
+  const paints = {white: {colour: '#ffffff', rough: 1}}, models = {floor: {paints, parts: [{box: [6, 0.1, 6], at: [0, 0.05, 0], paint: 'white'}]}, wall: {paints, parts: [{box: [0.1, 1.5, 6], at: [0, 0.75, 0], paint: 'white'}]}};
+  const lit = async shadow => { const {light} = await drawnBy({models, props: [{name: 'floor', model: 'floor'}, {name: 'wall', model: 'wall', at: [0, 0.1, 0]}], look: {sky: '#000000', lights: [{kind: 'bulb', at: [-1.2, 1, 0], size: 0.05, power: 60, ...shadow}]}, shots: [{at: 0, on: 'floor', from: {azimuth: 0, elevation: 80}, size: 0.8, focus: 'all'}]}, t, quality); return {near: light(80, 120), behind: light(150, 120)}; };
+  const usual = await lit({}), through = await lit({shadow: false});
+  assert.ok(usual.near > 150 && usual.behind < usual.near / 5, `usually the floor behind the wall is dark: ${JSON.stringify(usual)}`);
+  assert.ok(through.behind > usual.near / 4 && through.behind > usual.behind * 4, `with no shadow it is lit: ${JSON.stringify(through)}`);
+});
+
 test('a real Blender draws what is looked at from close by on a very wide floor', {skip: real ? false : 'name one in STORYREEL_TEST_BLENDER'}, async t => {
   const {light, size: [w, h]} = await drawnBy({models: {ball}, props: [{name: 'ball', model: 'ball', at: [0, 0, 0]}, {name: 'floor', size: [200, 0.02, 200], at: [0, -0.02, 0]}], look: {light: 'studio', sky: '#dfe6ea'}, shots: [{at: 0, on: 'ball', size: 0.9, lens: 'long', from: {azimuth: 14, elevation: 4}}]}, t);
   assert.ok(light(w / 2, Math.round(h * 0.6)) < light(4, 4) * 0.6, `the dark ball is there: ${light(w / 2, Math.round(h * 0.6))} against ${light(4, 4)} beside it`);

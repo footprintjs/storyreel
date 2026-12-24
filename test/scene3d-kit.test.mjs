@@ -48,6 +48,12 @@ test('a scene in a film is timed by the voice: phrases, or seconds after it star
   assert.ok(timings && storyboard);
 });
 
+test('a film may have more models than one scene takes: each scene has the ones its things name', async () => {
+  const others = Object.fromEntries(Array.from({length: 40}, (_, i) => [`other ${i}`, sign])), film = await compileFilm(films(entry(), {kit: {models: {...others, lamp}}}));
+  assert.equal(typeof film.frame, 'function');
+  await assert.rejects(compileFilm(films(entry({props: [{name: 'lamp', model: 'lampp'}], acts: []}), {kit: {models: {...others, lamp}}})), /"lampp" is not one of the scene's models/, 'and a slip in a name is still told');
+});
+
 test('what the film already says is refused in the scene, with where it goes; a time off the scene too', async () => {
   const {clock} = await compileFilm(films()), on = {clock, shown: {from: clock.start('light'), to: clock.start('end')}, where: 'stage light'}, read = more => () => sceneFor(entry(more), on, {lamp});
   assert.throws(read({seconds: 4}), /stage light: the scene3d kit takes no seconds: the film says how long/); assert.throws(read({fps: 24}), /the render says how many frames/);

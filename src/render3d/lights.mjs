@@ -20,5 +20,5 @@ export function lightsOf(plan) {
   if (!Object.hasOwn(LIGHT_SETS, light)) throw new Error(`renderScene3d: look.light "${light}" is not one of ${Object.keys(LIGHT_SETS).join(', ')}: name one of them, or list the scene's own in look.lights`);
   const set = LIGHT_SETS[light], round = plan.cast.length ? plan.cast : plan.props, tall = Math.max(...round.map(x => x.height ?? Math.max(...(x.size ?? [1, 1, 1]))));
   const middle = [0, 1, 2].map(i => round.reduce((sum, x) => sum + x.at[i], 0) / round.length), to = [middle[0], middle[1] + tall / 2, middle[2]];
-  return {sky: sky ?? set.sky, lights: set.lights.map(l => ({...l, cone: 45, at: l.at.map((v, i) => middle[i] + v * tall), to, size: l.size * tall, power: l.kind === 'sun' ? l.power : l.power * tall * tall}))};
+  return {sky: sky ?? set.sky, lights: set.lights.map(l => ({...l, cone: 45, shadow: true, at: l.at.map((v, i) => middle[i] + v * tall), to, size: l.size * tall, power: l.kind === 'sun' ? l.power : l.power * tall * tall}))};
 }

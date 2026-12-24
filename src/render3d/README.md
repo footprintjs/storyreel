@@ -65,7 +65,7 @@ so is a picture that cannot be shown whole. Each is read once, when the scene is
 A renderer of your own is an object of that shape. It is given shapes, paints, lights and pictures and, for each frame,
 where everything is, which picture is on which sheet (`pictured`) and which holes are open (`holes`: a ball with nothing in
 it, `{at, r}`, and round it a rim `wide` in the paint `object.hole.edge`). A frame with `near` is cut open: nothing nearer to the
-eye than that is seen. It writes one PNG per frame, 8-bit RGB or RGBA,
+eye than that is seen. A light with `shadow: false` throws none. It writes one PNG per frame, 8-bit RGB or RGBA,
 not interlaced. `port.mjs` says exactly what it is given and what it gives back.
 
 A skin is given once, as points, faces, bones and paints, and each frame says where its bones have gone; a cloth's points come
@@ -76,6 +76,10 @@ with each frame. The sketch draws both, and no fur: it shows where a body is, an
 Blender 4.2 or newer, installed by you (blender.org). It is looked for on the PATH and in its usual place; or name it with
 `blenderRenderer({blender: '…'})` or `STORYREEL_BLENDER`. It runs with its factory settings, so your own preferences and
 add-ons never change a frame. `quality`: `draft` and `good` use its real-time engine, `best` its path tracer.
+
+Every lamp's shadows take time to draw, so many lamps make a slow frame. A scene of many small ones is drawn sooner when those give
+`shadow: false` (`look.lights`): they then shine through walls, and what they light stands a little less firmly on its floor. So leave the main lights
+their shadows, and the small ones too in a view from close by.
 
 Fur is grown there, hair by hair, and is most of a frame's time. `draft` draws under a third of the hairs and `good` two
 thirds, each wider to make up for it; one skin has 500,000 at the most.

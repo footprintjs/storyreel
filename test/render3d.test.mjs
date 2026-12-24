@@ -305,6 +305,7 @@ test('a scene is drawn in metres whatever it is written in, and a small change o
 test('a light set is placed round the people and sized to them; the scene\'s own lights are left as they are', () => {
   const look = more => ({cast: [{at: [10, 0, 0], height: 2}, {at: [12, 0, 0], height: 4}], props: [], look: {light: 'studio', ...more}}), {lights, sky} = lightsOf(look());
   assert.deepEqual([lights.length, sky, lights[0].to], [3, LIGHT_SETS.studio.sky, [11, 2, 0]]);
+  assert.ok(lights.every(l => l.shadow === true), 'a set throws its shadows');
   assert.deepEqual(lights[0].at, [11 - 2.4 * 4, 12, 2.8 * 4]);
   const own = [{kind: 'sun'}];
   assert.deepEqual(lightsOf(look({lights: own, sky: '#000000'})), {lights: own, sky: '#000000'});
