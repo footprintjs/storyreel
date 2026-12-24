@@ -77,7 +77,7 @@ Blender 4.2 or newer, installed by you (blender.org). It is looked for on the PA
 `blenderRenderer({blender: '…'})` or `STORYREEL_BLENDER`. It runs with its factory settings, so your own preferences and
 add-ons never change a frame. `quality`: `draft` and `good` use its real-time engine, `best` its path tracer.
 
-Shadows are most of a frame's time there, and every lamp adds its own. A scene of many small lamps is drawn sooner when those give
+Every lamp's shadows take time to draw, so many lamps make a slow frame. A scene of many small ones is drawn sooner when those give
 `shadow: false` (`look.lights`): they then shine through walls, and what they light stands a little less firmly on its floor. So leave the main lights
 their shadows, and the small ones too in a view from close by.
 
