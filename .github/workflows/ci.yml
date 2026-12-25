@@ -86,7 +86,7 @@ jobs:
           trap 'rm -rf -- "$trial"' EXIT
           packed=$(npm pack --silent --ignore-scripts --pack-destination "$trial")
           # The engine, and the Foottrace that reads its record.
-          for pair in '14.11.0 3.3.1' '15.0.0 3.3.1' '16.0.0 4.6.2'; do
+          for pair in '14.11.0 3.3.1' '15.0.0 3.3.1' '16.0.0 4.6.2' '17.0.0 4.6.3'; do
             read -r engine reader <<< "$pair"
             mkdir "$trial/$engine"
             cp scripts/recorded-host.mjs test/fonts.mjs "$trial/$engine/"
@@ -94,7 +94,7 @@ jobs:
               cd "$trial/$engine"
               echo '{"private":true}' > package.json
               npm install --strict-peer-deps --ignore-scripts --no-audit --no-fund "$trial/$packed" \
-                "footprintjs@$engine" footprint-story@0.56.0 "foottrace@$reader"
+                "footprintjs@$engine" footprint-story@0.56.1 "foottrace@$reader"
               npm ls footprint-story footprintjs foottrace --all
               npm query '[name=footprint-story], [name=footprintjs], [name=foottrace]' > owners.json
               node --import ./fonts.mjs recorded-host.mjs "$engine" "$reader"
