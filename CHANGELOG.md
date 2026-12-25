@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.61.1 — films record on FootPrintJS 17
+
+- **Works with FootPrintJS 17.** FootPrintJS 14.11, 15 and 16 stay supported. A film's record is written and read back on
+  14.11.0, 15.0.0, 16.0.0 and 17.0.0.
+- Needs `footprint-story ^0.56.1`, the first that accepts FootPrintJS 17.
+
 ## 0.61.0 — a 3D film with many lamps and many models
 
 Found while making a film of five 3D scenes.
